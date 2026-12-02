@@ -6,10 +6,10 @@ All notable changes. This project is a scaffold; versions are informal.
 
 ### Changed
 - **Restructured artifacts**: source moved out of `designDocs` to repo-root `src/`
-  (`src/main/java`, `src/test/java`); `designDocs/` is documentation only. 
-- `SelfTest` moved to `src/test/java/com/threedjava/SelfTest.java`; `Main` no longer references it;
+  (`src/main/java`); tests in `tests/`; `designDocs/` is documentation only. 
+- `SelfTest` moved to `tests/com/threedjava/SelfTest.java`; `Main` no longer references it;
   `Main --smoke` removed (use `build.sh` / `SelfTest`). 
-- `build.sh` now compiles main -> `build/classes`, test -> `build/test-classes`, runs `SelfTest`. 
+- `build.sh` now compiles main -> `build/classes`, test (`tests/`) -> `build/test-classes`, runs `SelfTest`. 
 - `scaffold/` subfolder removed; optional `pom.xml` at repo root. 
 
 ### Added

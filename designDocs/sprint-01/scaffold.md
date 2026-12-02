@@ -20,8 +20,8 @@ three_d_java/
       io/        ObjExporter ObjImporter
       app/       Main MainFrame ViewportPanel
       util/      IdGenerator
-    test/java/com/threedjava/                 # tests
-      SelfTest.java                            # headless core verification (no JUnit needed)
+  tests/com/threedjava/                      # tests (separate from src/)
+    SelfTest.java                              # headless core verification (no JUnit needed)
   build.sh                                    # javac build (main -> build/classes; test -> build/test-classes) + run tests
   run.sh                                      # build if needed + launch Swing app
   pom.xml                                     # optional Maven build (no external deps)
@@ -113,7 +113,7 @@ java -cp build/classes:build/test-classes com.threedjava.SelfTest   # headless v
 
 ## `build.sh` contract
 - `javac -Xlint:all -Werror`; main -> `build/classes`; test -> `build/test-classes`. 
-- compiles `src/main/java/**`, then `src/test/java/**`. 
+- compiles `src/main/java/**`, then `tests/**`. 
 - runs `java -cp build/classes:build/test-classes com.threedjava.SelfTest`. 
 - prints `ALL SELF-TESTS PASSED`. **No external deps; no network.** 
 

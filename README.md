@@ -36,7 +36,7 @@ java -cp build/classes com.threedjava.app.Main
 
 ```
 src/main/java/com/threedjava/   production source (math/mesh/scene/edit/input/render/io/app/util)
-src/test/java/com/threedjava/   tests (SelfTest)
+tests/                          tests (SelfTest; separate from src/)
 designDocs/                     documentation ONLY (sprints + ROADMAP); source is NOT inside designDocs
 build.sh                        build script
 run.sh                          run script

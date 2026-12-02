@@ -25,7 +25,7 @@ designDocs/
   ROADMAP.md                <- full sub-sprint breakdown
 ```
 
-**Source code lives at repo root in [`src/`](../src/)** (`src/main/java`, `src/test/java`), **not**
+**Source code lives at repo root in [`src/`](../src/)** (`src/main/java`); tests in `tests/`, **not**
 inside `designDocs`. `designDocs` is documentation only. Build: [`build.sh`](../build.sh) +
 [`run.sh`](../run.sh) at repo root; optional [`pom.xml`](../pom.xml).
 

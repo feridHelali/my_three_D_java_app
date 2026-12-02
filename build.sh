@@ -6,7 +6,7 @@ set -euo pipefail
 cd "$(dirname "$0")"
 
 SRC_MAIN="src/main/java"
-SRC_TEST="src/test/java"
+SRC_TEST="tests"
 OUT="build/classes"
 TEST_OUT="build/test-classes"
 
