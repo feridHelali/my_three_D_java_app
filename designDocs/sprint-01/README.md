@@ -14,7 +14,6 @@ rendering pipeline, not a full professional modelling tool.
 | [backlog.md](backlog.md) | User stories with acceptance criteria, estimates, tasks, priorities; sprint + product backlog. |
 | [scaffold.md](scaffold.md) | Concrete scaffold blueprint, file tree, skeletons, build & verify instructions. |
 | [definition-of-done.md](definition-of-done.md) | Definition of Done checklist. |
-| [scaffold/](scaffold/) | **The scaffolded pure-Java project** (compiles with `javac`; `build.sh` provided). |
 
 ## Sprint goal (one sentence)
 
@@ -25,8 +24,8 @@ complete and verified, so Sprint 2 can build real editing tools on top of it.
 ## Try the scaffold
 
 ```bash
-cd designDocs/sprint-01/scaffold
-./build.sh                 # compiles main + tests with javac into build/classes
-java -cp build/classes com.threedjava.app.Main        # launch Swing UI (needs a display)
-java -cp build/classes com.threedjava.SelfTest        # headless core verification
+cd <repo-root>                 # source in src/; scripts at root
+./build.sh                 # compiles main + tests with javac into build/
+./run.sh                    # launch Swing UI (needs a display)
+java -cp build/classes:build/test-classes com.threedjava.SelfTest   # headless verification
 ```

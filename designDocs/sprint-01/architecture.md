@@ -227,9 +227,10 @@ Long ops can move off-EDT later (`SwingWorker`).
 ## 14. Build & run
 
 ```bash
-cd designDocs/sprint-01/scaffold
-./build.sh                                              # javac -> build/classes
-java -cp build/classes com.threedjava.SelfTest          # headless verification
+# repo root (source in src/)
+./build.sh                                              # javac -> build/classes + build/test-classes; runs SelfTest
+./run.sh                                                # build if needed + launch Swing UI
+java -cp build/classes:build/test-classes com.threedjava.SelfTest   # headless verification
 java -cp build/classes com.threedjava.app.Main          # Swing UI
 ```
 `pom.xml` provided for Maven users; **no external dependencies**. See [scaffold.md](scaffold.md).

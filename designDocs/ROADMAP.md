@@ -33,7 +33,7 @@ Order is dependency-driven but flexible. Each sub-sprint has a goal, in/out scop
   undo/redo**; **wireframe** renderer (no shading/shadows); picking; OBJ; Swing scaffold; headless
   `SelfTest`. 
 - **Exit:** clean `-Xlint:all -Werror`; `ALL SELF-TESTS PASSED`; committed. 
-- Docs: `designDocs/sprint-01/`. Code: `designDocs/sprint-01/scaffold/`.
+- Docs: `designDocs/sprint-01/`. Code: repo-root `src/` + `build.sh` + `run.sh`.
 
 ## S02 — Interactive transform tools + rotation control with contextual mouse button  (first pending)
 

@@ -21,14 +21,20 @@ designDocs/
     backlog.md              <- user stories, acceptance criteria, estimates, tasks, priorities
     scaffold.md             <- concrete Java scaffold blueprint + build/verify instructions
     definition-of-done.md   <- Definition of Done checklist
-    scaffold/               <- the actual scaffolded pure-Java project (compiles with javac)
+  sprint-02/                <- Sprint 2: interactive transforms + rotation + contextual mouse button
+  ROADMAP.md                <- full sub-sprint breakdown
 ```
+
+**Source code lives at repo root in [`src/`](../src/)** (`src/main/java`, `src/test/java`), **not**
+inside `designDocs`. `designDocs` is documentation only. Build: [`build.sh`](../build.sh) +
+[`run.sh`](../run.sh) at repo root; optional [`pom.xml`](../pom.xml).
 
 ## Sprints
 
 | Sprint | Folder | Theme |
 |--------|--------|-------|
 | Sprint 1 | [`sprint-01/`](sprint-01/) | Scaffold a pure-Java Blender-style **mesh** editor: math core, mesh model, primitives, minimal enhancement tools, wireframe viewport, undo/redo, OBJ export. |
+| Sprint 2 | [`sprint-02/`](sprint-02/) | Interactive transform tools + rotation control with contextual mouse button. |
 
 ## Conventions used in these docs
 
@@ -40,4 +46,4 @@ designDocs/
   scaffold depends on lights, materials, or a shader pipeline.
 - **Pure JDK 17:** `java`, `javac`, `javax.swing`, `java.awt`. No Maven/Gradle required (a
   `pom.xml` is provided for convenience but the canonical build is `javac`, see
-  [`sprint-01/scaffold/build.sh`](sprint-01/scaffold/build.sh)).
+  [`build.sh`](../build.sh)).

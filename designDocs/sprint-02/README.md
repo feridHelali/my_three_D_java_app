@@ -31,6 +31,6 @@ contextual**.
 ## Build & verify
 
 ```bash
-cd ../sprint-01/scaffold
+# repo root
 ./build.sh
 ```

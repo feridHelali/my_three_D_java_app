@@ -87,16 +87,14 @@ public final class Mesh {
 
     /** Renumber ids, rebuild unique edges, recompute normals. */
     public void rebuild() {
-        renumber();
+        renumberFaces();
         rebuildEdges();
         recomputeNormals();
         topologyDirty = false;
     }
 
-    private void renumber() {
-        for (int i = 0; i < vertices.size(); i++) {
-            // Vertex.id is final; ids already match index because we never remove vertices in-place.
-        }
+    /** Faces renumber to index; vertex ids already match index (vertices never removed in place). */
+    private void renumberFaces() {
         for (int i = 0; i < faces.size(); i++) faces.get(i).id = i;
     }
 
