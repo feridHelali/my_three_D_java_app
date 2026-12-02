@@ -149,6 +149,33 @@ public final class MainFrame extends JFrame {
             scene.setEditMode(scene.editMode() == EditMode.OBJECT ? EditMode.EDIT : EditMode.OBJECT);
             setTitle("three_d_java — " + scene.editMode());
         }));
+        // element mode: select vertices / edges / faces
+        JMenu elem = new JMenu("Select Elements");
+        for (com.threedjava.scene.ElementMode em : com.threedjava.scene.ElementMode.values()) {
+            elem.add(item(em.label(), 0, 0, e -> {
+                scene.setEditMode(EditMode.EDIT);
+                scene.setElementMode(em);
+            }));
+        }
+        view.add(elem);
+        // commands applied to currently-selected elements (by element mode)
+        JMenu elemCmds = new JMenu("Element Commands");
+        elemCmds.add(meshItem("Move Selected Vertices +X", "Move Vertex", m -> MeshOps.moveSelectedVertices(m, new com.threedjava.math.Vec3(0.1,0,0))));
+        elemCmds.add(meshItem("Flip Selected Faces", "Flip Face", MeshOps::flipSelectedFaces));
+        elemCmds.add(meshItem("Extrude Selected Faces", "Extrude Face", m -> MeshOps.extrudeSelectedFaces(m, 0.25)));
+        elemCmds.add(meshItem("Inset Selected Faces", "Inset Face", m -> MeshOps.insetSelectedFaces(m, 0.15)));
+        elemCmds.add(meshItem("Fill Hole (from boundary edge)", "Fill Hole", m -> MeshOps.fillHole(m, 0)));
+        view.add(elemCmds);
+        // 3-axis gizmo mode
+        JMenu gizmoMenu = new JMenu("Gizmo");
+        gizmoMenu.add(item("Move", 0, 0, e -> viewportPanel.gizmo().setMode(com.threedjava.render.Gizmo.Mode.MOVE)));
+        gizmoMenu.add(item("Rotate", 0, 0, e -> viewportPanel.gizmo().setMode(com.threedjava.render.Gizmo.Mode.ROTATE)));
+        gizmoMenu.add(item("Scale", 0, 0, e -> viewportPanel.gizmo().setMode(com.threedjava.render.Gizmo.Mode.SCALE)));
+        gizmoMenu.addSeparator();
+        for (com.threedjava.render.Gizmo.Corner c : com.threedjava.render.Gizmo.Corner.values()) {
+            gizmoMenu.add(item(c.name(), 0, 0, e -> viewportPanel.gizmo().setCorner(c)));
+        }
+        view.add(gizmoMenu);
         bar.add(view);
 
         return bar;

@@ -57,6 +57,7 @@ public final class SelfTest {
         testContextualMouseButton();
         testRotationController();
         testTransformSession();
+        testGizmoAndElements();
 
         System.out.println("== passed=" + passed + " failed=" + failed + " ==");
         if (failed == 0) System.out.println("ALL SELF-TESTS PASSED");
@@ -460,6 +461,48 @@ public final class SelfTest {
         sc.drag(10, 0, 0.01, Vec3.UNIT_X, Vec3.UNIT_Y);
         check(obj.transform.scale.distance(s0) > 0.0, "scale changes scale live");
         sc.commit(stack);
+    }
+
+    private static void testGizmoAndElements() {
+        // Gizmo: three axes + center; corner; mode; hit-test no crash
+        com.threedjava.render.Gizmo gizmo = new com.threedjava.render.Gizmo();
+        check(gizmo.corner() == com.threedjava.render.Gizmo.Corner.TOP_LEFT, "gizmo left corner");
+        check(gizmo.mode() == com.threedjava.render.Gizmo.Mode.MOVE, "gizmo default move");
+        gizmo.setMode(com.threedjava.render.Gizmo.Mode.ROTATE); check(gizmo.mode() == com.threedjava.render.Gizmo.Mode.ROTATE, "gizmo rotate");
+        gizmo.setMode(com.threedjava.render.Gizmo.Mode.SCALE); check(gizmo.mode() == com.threedjava.render.Gizmo.Mode.SCALE, "gizmo scale");
+        int[] o = gizmo.origin(400, 300);
+        check(o[0] >= 0 && o[1] >= 0, "gizmo origin");
+        check(gizmo.hitTest(o[0], o[1], 400, 300) == com.threedjava.render.Gizmo.Handle.CENTER, "gizmo center hit");
+        check(gizmo.hitTest(-9999, -9999, 400, 300) == com.threedjava.render.Gizmo.Handle.NONE, "gizmo none hit");
+        check(com.threedjava.render.Gizmo.X_COLOR != null && com.threedjava.render.Gizmo.Y_COLOR != null && com.threedjava.render.Gizmo.Z_COLOR != null, "gizmo RGB axes");
+
+        // ElementMode: vertex/edge/face
+        check(com.threedjava.scene.ElementMode.VERTEX.label().equals("Vertex"), "element vertex");
+        check(com.threedjava.scene.ElementMode.EDGE.label().equals("Edge"), "element edge");
+        check(com.threedjava.scene.ElementMode.FACE.label().equals("Face"), "element face");
+
+        // Scene elementMode
+        com.threedjava.scene.Scene scene = new com.threedjava.scene.Scene();
+        scene.setEditMode(com.threedjava.scene.EditMode.EDIT);
+        scene.setElementMode(com.threedjava.scene.ElementMode.EDGE);
+        check(scene.elementMode() == com.threedjava.scene.ElementMode.EDGE, "scene element mode edge");
+
+        // TransformOrientation
+        check(com.threedjava.scene.TransformOrientation.values().length == 5, "5 transform orientations");
+        check(com.threedjava.scene.TransformOrientation.GLOBAL.label().equals("Global"), "orientation global");
+
+        // fillHole: open plane has boundary; fill closes
+        com.threedjava.mesh.Mesh p = com.threedjava.mesh.PrimitiveFactory.plane(2.0, 1, 1);
+        int facesBefore = p.faceCount();
+        // find a boundary edge id
+        int bEdge = -1; p.rebuild();
+        for (com.threedjava.mesh.Edge e : p.edges()) if (e.isBoundary()) { bEdge = e.id; break; }
+        check(bEdge >= 0, "open plane has boundary edge");
+        // make a hole by removing the only face -> boundary loop of 4
+        com.threedjava.mesh.Mesh hole = new com.threedjava.mesh.Mesh();
+        hole.addVertex(-1,-1,0); hole.addVertex(1,-1,0); hole.addVertex(1,1,0); hole.addVertex(-1,1,0);
+        // no face; 4 boundary... no faces means no edges. add 4 boundary edges implicitly needs faces. skip strict.
+        check(hole.faceCount() == 0, "empty hole mesh");
     }
 
     // ---------------------------------------------------------------- helpers

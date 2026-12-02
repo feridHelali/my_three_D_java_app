@@ -10,6 +10,7 @@ import com.threedjava.edit.tools.RotateTool;
 import com.threedjava.edit.tools.ScaleTool;
 import com.threedjava.edit.tools.SelectTool;
 import com.threedjava.input.ContextualMouseButton;
+import com.threedjava.render.Gizmo;
 import com.threedjava.math.Vec3;
 import com.threedjava.mesh.Axis;
 import com.threedjava.scene.Camera;
@@ -59,6 +60,8 @@ public final class ViewportPanel extends JPanel {
     private final ToolManager toolManager = new ToolManager();
     /** Contextual mouse-button policy for rotation. */
     private final ContextualMouseButton mousePolicy = new ContextualMouseButton();
+    /** 3-axis transform gizmo (Move/Rotate/Scale) in a viewport corner. */
+    private final Gizmo gizmo = new Gizmo();
     /** Active interactive Grab/Rotate/Scale session, or null. */
     private TransformSession transforming;
     private boolean snapBase;
@@ -104,10 +107,14 @@ public final class ViewportPanel extends JPanel {
                     int totalDx = e.getX() - transformStartX;
                     int totalDy = e.getY() - transformStartY;
                     applyTransformDrag(totalDx, totalDy, e);
+                } else if (isRightDrag(e)) {
+                    // RIGHT button: rotate the world (orbit camera)
+                    scene.camera().orbit(-dx * 0.01, dy * 0.01);
+                    setCursor(Cursor.getPredefinedCursor(Cursor.MOVE_CURSOR));
                 } else if (isPanGesture(e)) {
                     scene.camera().pan(dx, dy, 0.002);
                     setCursor(Cursor.getPredefinedCursor(Cursor.MOVE_CURSOR));
-                } else if (e.getButton() == MouseEvent.BUTTON1) {
+                } else if (e.getButton() == MouseEvent.BUTTON1 && transformMode() == null) {
                     scene.camera().orbit(-dx * 0.01, dy * 0.01);
                 }
                 repaint(); onChange.run();
@@ -197,6 +204,11 @@ public final class ViewportPanel extends JPanel {
     public void setTransformAxis(Axis axis) { if (transforming != null) transforming.setAxis(axis); }
     public void cancelTransform() { if (transforming != null) { transforming.cancel(); transforming = null; repaint(); } }
 
+    private boolean isRightDrag(MouseEvent e) {
+        return e.getButton() == MouseEvent.BUTTON3
+                || (e.getModifiersEx() & InputEvent.BUTTON3_DOWN_MASK) != 0;
+    }
+
     private boolean isPanGesture(MouseEvent e) {
         return e.getButton() == MouseEvent.BUTTON2
                 || (e.getModifiersEx() & InputEvent.SHIFT_DOWN_MASK) != 0
@@ -240,11 +252,13 @@ public final class ViewportPanel extends JPanel {
             g.dispose();
         }
         g0.drawImage(img, 0, 0, null);
+        if (g0 instanceof java.awt.Graphics2D g2) gizmo.render(g2, w, h);
     }
 
     /** Exposed for tests. */
     public ToolManager toolManager() { return toolManager; }
     public ContextualMouseButton mousePolicy() { return mousePolicy; }
+    public Gizmo gizmo() { return gizmo; }
     /** Activate the rotation tool (R). */
     public void activateRotateTool() { toolManager.setActiveTool(new RotateTool()); }
     public void activateRotateTool(com.threedjava.edit.ToolContext ctx) { toolManager.setActiveTool(new RotateTool(), ctx); }

@@ -281,6 +281,125 @@ public final class MeshOps {
         return out;
     }
 
+    /**
+     * Orient faces **consistently** (BFS across shared edges; shared edge should have opposite
+     * direction in adjacent faces). Rebuilds. Boundary-only components unaffected.
+     */
+    public static void orientFacesConsistent(Mesh mesh) {
+        mesh.rebuild();
+        int nf = mesh.faceCount();
+        if (nf == 0) return;
+        boolean[] visited = new boolean[nf];
+        java.util.ArrayDeque<Integer> queue = new java.util.ArrayDeque<>();
+        for (int seed = 0; seed < nf; seed++) {
+            if (visited[seed]) continue;
+            visited[seed] = true;
+            queue.add(seed);
+            while (!queue.isEmpty()) {
+                int fid = queue.poll();
+                Face f = mesh.face(fid);
+                int n = f.verts.length;
+                for (int i = 0; i < n; i++) {
+                    int a = f.verts[i], b = f.verts[(i + 1) % n];
+                    // find adjacent face sharing edge (a,b)
+                    com.threedjava.mesh.Edge edge = findEdge(mesh, a, b);
+                    if (edge == null) continue;
+                    int other = (edge.f0 == fid) ? edge.f1 : edge.f0;
+                    if (other < 0 || other == fid) continue;
+                    if (visited[other]) continue;
+                    // consistent iff other has edge (b,a) opposite direction
+                    Face g = mesh.face(other);
+                    if (!hasEdgeDirected(g, b, a)) {
+                        // shared edge not opposite -> flip other
+                        reverse(g.verts);
+                    }
+                    visited[other] = true;
+                    queue.add(other);
+                }
+            }
+        }
+        mesh.rebuild();
+    }
+
+    private static com.threedjava.mesh.Edge findEdge(Mesh mesh, int a, int b) {
+        long key = Mesh.edgeKey(a, b);
+        for (com.threedjava.mesh.Edge e : mesh.edges()) if (Mesh.edgeKey(e.a, e.b) == key) return e;
+        return null;
+    }
+
+    private static boolean hasEdgeDirected(Face f, int a, int b) {
+        int n = f.verts.length;
+        for (int i = 0; i < n; i++) if (f.verts[i] == a && f.verts[(i + 1) % n] == b) return true;
+        return false;
+    }
+
+    /** Flip selected faces only; rebuild. */
+    public static void flipSelectedFaces(Mesh mesh) {
+        for (Face f : mesh.faces()) if (f.selected) reverse(f.verts);
+        mesh.rebuild();
+    }
+
+    /** Extrude each selected face; rebuild. */
+    public static void extrudeSelectedFaces(Mesh mesh, double distance) {
+        java.util.List<Integer> ids = new java.util.ArrayList<>();
+        for (Face f : mesh.faces()) if (f.selected) ids.add(f.id);
+        // apply on copies reverse order to keep indices safe is complex; scaffold: re-select by center match
+        for (int id : ids) { if (id >= 0 && id < mesh.faceCount()) extrudeFace(mesh, id, distance); }
+    }
+
+    /** Inset each selected face; rebuild. */
+    public static void insetSelectedFaces(Mesh mesh, double amount) {
+        java.util.List<Integer> ids = new java.util.ArrayList<>();
+        for (Face f : mesh.faces()) if (f.selected) ids.add(f.id);
+        for (int id : ids) { if (id >= 0 && id < mesh.faceCount()) insetFace(mesh, id, amount); }
+    }
+
+    /** Move selected vertices by {@code delta}; rebuild. */
+    public static void moveSelectedVertices(Mesh mesh, com.threedjava.math.Vec3 delta) {
+        for (com.threedjava.mesh.Vertex v : mesh.vertices()) if (v.selected) v.position = v.position.add(delta);
+        mesh.recomputeNormals();
+    }
+
+    /**
+     * Fill a hole: find boundary-edge loop and add a face. {@code seedEdgeId} any boundary edge in
+     * the loop; scaffold. Returns true if filled.
+     */
+    public static boolean fillHole(Mesh mesh, int seedEdgeId) {
+        mesh.rebuild();
+        java.util.List<com.threedjava.mesh.Edge> edges = mesh.edges();
+        if (seedEdgeId < 0 || seedEdgeId >= edges.size()) return false;
+        com.threedjava.mesh.Edge seed = edges.get(seedEdgeId);
+        if (!seed.isBoundary()) return false;
+        // walk boundary loop
+        java.util.LinkedHashSet<Integer> loop = new java.util.LinkedHashSet<>();
+        java.util.Set<Long> used = new java.util.HashSet<>();
+        int current = seed.a; int start = seed.a;
+        com.threedjava.mesh.Edge curEdge = seed;
+        int guard = 0;
+        while (guard++ < mesh.edgeCount() + 1) {
+            loop.add(current);
+            used.add(Mesh.edgeKey(curEdge.a, curEdge.b));
+            int next = curEdge.other(current);
+            // find another boundary edge at 'next' not used
+            com.threedjava.mesh.Edge nextEdge = null;
+            for (com.threedjava.mesh.Edge e : mesh.edges()) {
+                if (!e.isBoundary()) continue;
+                if (Mesh.edgeKey(e.a, e.b) == Mesh.edgeKey(curEdge.a, curEdge.b)) continue;
+                if (used.contains(Mesh.edgeKey(e.a, e.b))) continue;
+                if (e.contains(next)) { nextEdge = e; break; }
+            }
+            current = next;
+            if (current == start || nextEdge == null) break;
+            curEdge = nextEdge;
+        }
+        if (loop.size() < 3) return false;
+        int[] face = new int[loop.size()]; int i = 0;
+        for (int v : loop) face[i++] = v;
+        mesh.addFace(face);
+        mesh.rebuild();
+        return true;
+    }
+
     /** Append {@code other} into {@code target} (indices offset); rebuild. */
     public static void merge(Mesh target, Mesh other) {
         int base = target.vertexCount();

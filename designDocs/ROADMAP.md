@@ -6,15 +6,15 @@ Full plan, broken into **sub-sprints**. Product scope is fixed and narrow:
 > rendering pipeline. Not a full professional modelling tool.** Pure JDK 17, no external deps.
 
 Order is dependency-driven but flexible. Each sub-sprint has a goal, in/out scope, and exit criteria.
-"Tackle the first" = **Sprint 1 is done + committed; Sprint 2 is the first pending.**
+Sprints 1–2 done + committed; **Sprint 3 is next.**
 
 ## Status
 
 | Sprint | Title | Status |
 |--------|-------|--------|
 | S01 | Scaffold pure-JDK mesh-editor core | ✅ done + committed (`Sprint 1...`) |
-| S02 | Interactive transform tools + **rotation control with contextual mouse button** | 🔨 first pending |
-| S03 | Element-mode editing (vertex/edge/face) | ⬜ planned |
+| S02 | Interactive transform tools + **rotation control with contextual mouse button** | ✅ done + committed |
+| S03 | Element-mode editing + **orientation techniques** + **building-oriented modelling** | 🔨 next |
 | S04 | Mesh-enhancement depth (bevel, loop cut, extrude variants, Catmull-Clark) | ⬜ planned |
 | S05 | Boolean CSG + half-edge + robust geometry kernel | ⬜ planned |
 | S06 | Selection & navigation | ⬜ planned |
@@ -35,7 +35,7 @@ Order is dependency-driven but flexible. Each sub-sprint has a goal, in/out scop
 - **Exit:** clean `-Xlint:all -Werror`; `ALL SELF-TESTS PASSED`; committed. 
 - Docs: `designDocs/sprint-01/`. Code: repo-root `src/` + `build.sh` + `run.sh`.
 
-## S02 — Interactive transform tools + rotation control with contextual mouse button  (first pending)
+## S02 — Interactive transform tools + rotation control with contextual mouse button  (done)
 
 **Goal:** turn scaffolded tools into real, verifiable interaction. Add **rotation control** whose
 **mouse button is contextual**. 
@@ -51,14 +51,23 @@ scaffold.
 compiles clean; existing `SelfTest` still green; interaction documented. 
 **Docs:** `designDocs/sprint-02/`.
 
-## S03 — Element-mode editing
+## S03 — Element-mode editing + orientation techniques + building-oriented modelling  (next)
 
-**Goal:** edit mesh elements, not just objects. 
-**In:** `EditMode.EDIT`; **vertex/edge/face selection** (+ hover; multi-select; selection modes);
-element transforms (move/rotate/scale elements; pivots); element-level ops applied to selection
-(extrude/inset/subdivide on selected faces; edge/vertex ops); selection convert. 
-**Out:** half-edge (S05); robust non-manifold. 
-**Exit:** element selection + transforms + element-level enhancement tested; object ops still work.
+**Goal:** edit mesh elements, not just objects; add **orientation techniques**; propose
+**building/architectural** modelling helpers. Still no shading/shadows; not a full professional
+modelling tool.
+**In (element mode):** `EditMode.EDIT`; **vertex/edge/face selection** (+hover; multi-select;
+selection modes); element transforms; element-level ops (extrude/inset/subdivide selected; edge/
+vertex ops); selection convert.
+**In (orientation techniques):** `TransformOrientation` (GLOBAL/LOCAL/NORMAL/VIEW/CURSOR);
+**flip/recalculate normals**; **orient faces**; **align-to-view/face**; **snapping**; **mirror**;
+**array**; **pivot** (origin/center/cursor); **world vs local**.
+**In (building-oriented modelling, proposed):** grid-snap; wall/floor/roof/column/stairs/door/
+window/room primitives; **extrude walls**; **inset windows/doors**; **mirror/array** repetition;
+**profile extrude**; **knife** scaffold. (No shading/shadows.)
+**Out:** half-edge (S05); robust non-manifold; shading; rendering; full architectural CAD.
+**Exit:** element selection + transforms + element-level enhancement tested; orientation + building
+helpers tested; object ops still work.
 
 ## S04 — Mesh-enhancement depth
 

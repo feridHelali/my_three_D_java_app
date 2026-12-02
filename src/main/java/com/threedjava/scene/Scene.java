@@ -16,12 +16,15 @@ public final class Scene {
     private final IdGenerator ids = new IdGenerator();
     private SceneObject active;
     private EditMode editMode = EditMode.OBJECT;
+    private ElementMode elementMode = ElementMode.VERTEX;
 
     public Camera camera() { return camera; }
     public List<SceneObject> objects() { return objects; }
     public SceneObject active() { return active; }
     public EditMode editMode() { return editMode; }
     public void setEditMode(EditMode mode) { this.editMode = mode; }
+    public ElementMode elementMode() { return elementMode; }
+    public void setElementMode(ElementMode mode) { this.elementMode = mode; }
 
     public SceneObject add(SceneObject obj) {
         objects.add(obj);
