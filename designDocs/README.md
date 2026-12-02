@@ -1,0 +1,43 @@
+# designDocs
+
+Design documentation for **three_d_java**, a minimal Blender-style 3D *mesh* editor written in pure
+Java (JDK 17, no external dependencies).
+
+The product goal for this codebase is intentionally narrow:
+
+> **Design 3D meshes from primitives with a few mesh-enhancement tools.**
+> No shading. No shadows. No rendering pipeline. Not a full professional modelling suite.
+
+## Layout
+
+```
+designDocs/
+  README.md                 <- you are here
+  sprint-01/                <- Sprint 1: "Scaffold the mesh editor core"
+    README.md               <- sprint index
+    sprint.md               <- sprint plan (goal, scope, capacity, ceremonies, risks, metrics)
+    requirements.md         <- functional + non-functional requirements, in/out of scope
+    architecture.md         <- architecture, package map, data model, rendering, undo/tools
+    backlog.md              <- user stories, acceptance criteria, estimates, tasks, priorities
+    scaffold.md             <- concrete Java scaffold blueprint + build/verify instructions
+    definition-of-done.md   <- Definition of Done checklist
+    scaffold/               <- the actual scaffolded pure-Java project (compiles with javac)
+```
+
+## Sprints
+
+| Sprint | Folder | Theme |
+|--------|--------|-------|
+| Sprint 1 | [`sprint-01/`](sprint-01/) | Scaffold a pure-Java Blender-style **mesh** editor: math core, mesh model, primitives, minimal enhancement tools, wireframe viewport, undo/redo, OBJ export. |
+
+## Conventions used in these docs
+
+- **Units:** 1 unit = 1.0; no fixed real-world scale.
+- **Up axis:** **Z-up** (mimics Blender). Grid lies on the XY plane.
+- **Winding:** front faces are **counter-clockwise (CCW)** when viewed from outside.
+- **Primitives:** centered at the origin, sensible default sizes (e.g. cube size 2.0 like Blender).
+- **No shading / no shadows:** rendering is wireframe + optional flat fills only; nothing in the
+  scaffold depends on lights, materials, or a shader pipeline.
+- **Pure JDK 17:** `java`, `javac`, `javax.swing`, `java.awt`. No Maven/Gradle required (a
+  `pom.xml` is provided for convenience but the canonical build is `javac`, see
+  [`sprint-01/scaffold/build.sh`](sprint-01/scaffold/build.sh)).

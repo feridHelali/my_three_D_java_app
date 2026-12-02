@@ -1,0 +1,70 @@
+package com.threedjava.scene;
+
+import com.threedjava.math.Bounds;
+import com.threedjava.mesh.PrimitiveFactory;
+import com.threedjava.mesh.PrimitiveType;
+import com.threedjava.util.IdGenerator;
+
+import java.util.ArrayList;
+import java.util.List;
+
+/** A scene: list of {@link SceneObject}s + a {@link Camera}. */
+public final class Scene {
+
+    private final List<SceneObject> objects = new ArrayList<>();
+    private final Camera camera = new Camera();
+    private final IdGenerator ids = new IdGenerator();
+    private SceneObject active;
+    private EditMode editMode = EditMode.OBJECT;
+
+    public Camera camera() { return camera; }
+    public List<SceneObject> objects() { return objects; }
+    public SceneObject active() { return active; }
+    public EditMode editMode() { return editMode; }
+    public void setEditMode(EditMode mode) { this.editMode = mode; }
+
+    public SceneObject add(SceneObject obj) {
+        objects.add(obj);
+        if (active == null) active = obj;
+        return obj;
+    }
+
+    public SceneObject addPrimitive(PrimitiveType type, String name) {
+        SceneObject obj = new SceneObject(ids.next(), name, PrimitiveFactory.create(type));
+        obj.mesh.rebuild();
+        return add(obj);
+    }
+
+    public SceneObject addMesh(String name, com.threedjava.mesh.Mesh mesh) {
+        mesh.rebuild();
+        return add(new SceneObject(ids.next(), name, mesh));
+    }
+
+    public void remove(SceneObject obj) {
+        objects.remove(obj);
+        if (active == obj) active = objects.isEmpty() ? null : objects.get(0);
+    }
+
+    public void setActive(SceneObject obj) { this.active = obj; }
+
+    public void clear() { objects.clear(); active = null; }
+
+    /** World bounds of all visible objects. */
+    public Bounds worldBounds() {
+        Bounds b = Bounds.empty();
+        for (SceneObject o : objects) if (o.visible) b.include(o.worldBounds());
+        return b;
+    }
+
+    /** Frame the camera on all objects. */
+    public void frameAll() { camera.frame(worldBounds()); }
+
+    public List<SceneObject> selectedObjects() {
+        List<SceneObject> sel = new ArrayList<>();
+        for (SceneObject o : objects) if (o.selected) sel.add(o);
+        return sel;
+    }
+
+    public void clearSelection() { for (SceneObject o : objects) o.selected = false; }
+    public void selectAll() { for (SceneObject o : objects) o.selected = true; }
+}

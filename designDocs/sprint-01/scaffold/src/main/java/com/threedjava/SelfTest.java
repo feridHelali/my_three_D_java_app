@@ -1,0 +1,354 @@
+package com.threedjava;
+
+import com.threedjava.edit.CommandStack;
+import com.threedjava.edit.MeshEditCommand;
+import com.threedjava.math.Bounds;
+import com.threedjava.math.Mat4;
+import com.threedjava.math.Vec3;
+import com.threedjava.mesh.Axis;
+import com.threedjava.mesh.Face;
+import com.threedjava.mesh.Mesh;
+import com.threedjava.mesh.MeshOps;
+import com.threedjava.mesh.PrimitiveFactory;
+import com.threedjava.mesh.PrimitiveType;
+import com.threedjava.render.Picker;
+import com.threedjava.render.ScreenPoint;
+import com.threedjava.render.Viewport;
+import com.threedjava.scene.Camera;
+import com.threedjava.scene.Scene;
+import com.threedjava.scene.SceneObject;
+
+/**
+ * Headless core verification. Pure Java, no display. Prints results; returns failure count.
+ * Run: {@code java -cp build/classes com.threedjava.SelfTest}
+ */
+public final class SelfTest {
+
+    private static int passed = 0;
+    private static int failed = 0;
+
+    public static void main(String[] args) {
+        int failures = run();
+        System.exit(failures == 0 ? 0 : 1);
+    }
+
+    public static int run() {
+        passed = 0; failed = 0;
+        System.out.println("== three_d_java SelfTest ==");
+
+        testMath();
+        testCube();
+        testPlane();
+        testPrimitives();
+        testExtrude();
+        testInset();
+        testSubdivide();
+        testTriangulate();
+        testFlip();
+        testMirror();
+        testArray();
+        testWeld();
+        testMerge();
+        testBoundsAndTransform();
+        testUndoRedo();
+        testProjection();
+        testPicking();
+        testCopy();
+
+        System.out.println("== passed=" + passed + " failed=" + failed + " ==");
+        if (failed == 0) System.out.println("ALL SELF-TESTS PASSED");
+        else System.out.println("SELF-TESTS FAILED");
+        return failed;
+    }
+
+    // ---------------------------------------------------------------- tests
+
+    private static void testMath() {
+        Vec3 a = new Vec3(1, 2, 3);
+        Vec3 b = new Vec3(4, 5, 6);
+        check(a.add(b).equals(new Vec3(5, 7, 9)), "Vec3.add");
+        check(a.sub(b).equals(new Vec3(-3, -3, -3)), "Vec3.sub");
+        check(a.dot(b) == 32, "Vec3.dot");
+        check(a.cross(b).equals(new Vec3(-3, 6, -3)), "Vec3.cross"); // (2*6-3*5, 3*4-1*6, 1*5-2*4)
+        check(approx(new Vec3(3, 4, 0).length(), 5), "Vec3.length");
+        check(approx(new Vec3(3, 4, 0).normalized().length(), 1), "Vec3.normalized");
+        check(Vec3.UNIT_X.rotate(Vec3.UNIT_Z, Math.PI / 2).approx(Vec3.UNIT_Y, 1e-9), "Vec3.rotate Z 90");
+
+        Mat4 id = Mat4.identity();
+        check(id.transformPoint(a).equals(a), "Mat4.identity");
+        check(Mat4.translation(new Vec3(1, 1, 1)).transformPoint(a).equals(new Vec3(2, 3, 4)), "Mat4.translation");
+        check(Mat4.scaling(new Vec3(2, 2, 2)).transformPoint(a).equals(new Vec3(2, 4, 6)), "Mat4.scaling");
+        Mat4 rot = Mat4.rotation(Vec3.UNIT_Z, Math.PI / 2);
+        check(rot.transformPoint(Vec3.UNIT_X).approx(Vec3.UNIT_Y, 1e-9), "Mat4.rotation Z 90");
+        // identity * x == x
+        check(id.multiply(id).transformPoint(a).equals(a), "Mat4.multiply identity");
+        // translation * scaling composition: scale then translate
+        Mat4 composed = Mat4.translation(new Vec3(1, 0, 0)).multiply(Mat4.scaling(new Vec3(2, 2, 2)));
+        check(composed.transformPoint(Vec3.UNIT_X).approx(new Vec3(3, 0, 0), 1e-9), "Mat4 composition");
+
+        // Z-up lookAt: eye on +Z looking at origin, up=+Z... use eye on +X for stability
+        Mat4 view = Mat4.lookAt(new Vec3(0, -5, 0), Vec3.ZERO, Vec3.UNIT_Z);
+        Vec3 originView = view.transformPoint(Vec3.ZERO);
+        check(approx(originView.z, 5) || approx(originView.z, -5), "lookAt origin distance");
+
+        Bounds bnd = Bounds.empty();
+        check(bnd.isEmpty(), "Bounds empty");
+        bnd.include(new Vec3(-1, -1, -1));
+        bnd.include(new Vec3(1, 1, 1));
+        check(bnd.center().equals(Vec3.ZERO), "Bounds center");
+        check(approx(bnd.size().length(), Math.sqrt(12)), "Bounds size");
+    }
+
+    private static void testCube() {
+        Mesh cube = PrimitiveFactory.cube(2.0);
+        check(cube.vertexCount() == 8, "cube verts==8 (got " + cube.vertexCount() + ")");
+        check(cube.faceCount() == 6, "cube faces==6 (got " + cube.faceCount() + ")");
+        check(cube.edgeCount() == 12, "cube edges==12 (got " + cube.edgeCount() + ")");
+        // no boundary edges on closed cube
+        int boundary = 0;
+        for (com.threedjava.mesh.Edge e : cube.edges()) if (e.isBoundary()) boundary++;
+        check(boundary == 0, "cube no boundary edges (got " + boundary + ")");
+        // normals unit + finite
+        for (com.threedjava.mesh.Vertex v : cube.vertices()) {
+            check(approx(v.normal.length(), 1.0, 1e-6), "cube vertex normal unit");
+        }
+        // cube size 2 spans [-1,1]
+        Bounds b = cube.bounds();
+        check(approx(b.min().x, -1) && approx(b.max().x, 1), "cube bounds");
+    }
+
+    private static void testPlane() {
+        Mesh p = PrimitiveFactory.plane(2.0, 1, 1);
+        check(p.vertexCount() == 4, "plane 1x1 verts==4");
+        check(p.faceCount() == 1, "plane 1x1 faces==1");
+        check(p.edgeCount() == 4, "plane edges==4");
+        // boundary edges on open plane
+        int boundary = 0;
+        for (com.threedjava.mesh.Edge e : p.edges()) if (e.isBoundary()) boundary++;
+        check(boundary == 4, "plane 4 boundary edges (got " + boundary + ")");
+        // subdivided plane
+        Mesh g = PrimitiveFactory.plane(2.0, 4, 4);
+        check(g.vertexCount() == 25, "plane 4x4 verts==25 (got " + g.vertexCount() + ")");
+        check(g.faceCount() == 16, "plane 4x4 faces==16");
+        // plane normal +Z
+        check(g.face(0).normal.approx(Vec3.UNIT_Z, 1e-6), "plane normal +Z");
+    }
+
+    private static void testPrimitives() {
+        checkNoDegenerate(PrimitiveFactory.create(PrimitiveType.CUBE), "CUBE");
+        checkNoDegenerate(PrimitiveFactory.create(PrimitiveType.PLANE), "PLANE");
+        checkNoDegenerate(PrimitiveFactory.create(PrimitiveType.CIRCLE), "CIRCLE");
+        checkNoDegenerate(PrimitiveFactory.create(PrimitiveType.UV_SPHERE), "UV_SPHERE");
+        checkNoDegenerate(PrimitiveFactory.create(PrimitiveType.ICO_SPHERE), "ICO_SPHERE");
+        checkNoDegenerate(PrimitiveFactory.create(PrimitiveType.CYLINDER), "CYLINDER");
+        checkNoDegenerate(PrimitiveFactory.create(PrimitiveType.CONE), "CONE");
+        checkNoDegenerate(PrimitiveFactory.create(PrimitiveType.TORUS), "TORUS");
+        checkNoDegenerate(PrimitiveFactory.create(PrimitiveType.GRID), "GRID");
+
+        Mesh ico = PrimitiveFactory.icoSphere(1.0, 0);
+        check(ico.vertexCount() == 12 && ico.faceCount() == 20, "icosphere base 12/20");
+        // icosphere subdiv1 -> 4x tris, more verts
+        Mesh ico1 = PrimitiveFactory.icoSphere(1.0, 1);
+        check(ico1.faceCount() == 80, "icosphere subdiv1 faces==80 (got " + ico1.faceCount() + ")");
+
+        Mesh cyl = PrimitiveFactory.cylinder(1.0, 2.0, 8, true);
+        checkNoDegenerate(cyl, "cylinder seg8");
+
+        Mesh torus = PrimitiveFactory.torus(1.0, 0.25, 16, 8);
+        checkNoDegenerate(torus, "torus");
+
+        // primitive centered at origin
+        check(PrimitiveFactory.cube(2.0).bounds().center().approx(Vec3.ZERO, 1e-9), "cube centered");
+    }
+
+    private static void testExtrude() {
+        Mesh cube = PrimitiveFactory.cube(2.0);
+        int before = cube.faceCount();
+        int topFace = findFaceWithNormal(cube, Vec3.UNIT_Z);
+        MeshOps.extrudeFace(cube, topFace, 1.0);
+        check(cube.faceCount() == before + 4, "extrude adds 4 faces (got " + cube.faceCount() + ")");
+        checkNoDegenerate(cube, "extruded cube");
+        // top moved up
+        Bounds b = cube.bounds();
+        check(approx(b.max().z, 2.0), "extrude top z==2 (got " + b.max().z + ")");
+    }
+
+    private static void testInset() {
+        Mesh cube = PrimitiveFactory.cube(2.0);
+        int before = cube.faceCount();
+        int top = findFaceWithNormal(cube, Vec3.UNIT_Z);
+        MeshOps.insetFace(cube, top, 0.25);
+        check(cube.faceCount() == before + 4, "inset adds 4 faces");
+        checkNoDegenerate(cube, "inset cube");
+    }
+
+    private static void testSubdivide() {
+        Mesh cube = PrimitiveFactory.cube(2.0);
+        MeshOps.subdivideLinear(cube);
+        check(cube.faceCount() == 24, "subdivide cube faces==24 (got " + cube.faceCount() + ")");
+        check(cube.vertexCount() == 26, "subdivide cube verts==26 (got " + cube.vertexCount() + ")");
+        checkNoDegenerate(cube, "subdivided cube");
+    }
+
+    private static void testTriangulate() {
+        Mesh cube = PrimitiveFactory.cube(2.0);
+        MeshOps.triangulate(cube);
+        check(cube.faceCount() == 12, "triangulate cube faces==12");
+        for (Face f : cube.faces()) check(f.size() == 3, "triangulated face size 3");
+    }
+
+    private static void testFlip() {
+        Mesh p = PrimitiveFactory.plane(2.0, 1, 1);
+        Vec3 n0 = p.face(0).normal;
+        MeshOps.flipNormals(p);
+        check(p.face(0).normal.approx(n0.neg(), 1e-6), "flip normals inverts");
+    }
+
+    private static void testMirror() {
+        Mesh cube = PrimitiveFactory.cube(2.0);
+        int v0 = cube.vertexCount(), f0 = cube.faceCount();
+        MeshOps.mirror(cube, Axis.X, false);
+        check(cube.vertexCount() == v0 * 2, "mirror doubles verts");
+        check(cube.faceCount() == f0 * 2, "mirror doubles faces");
+        checkNoDegenerate(cube, "mirrored");
+    }
+
+    private static void testArray() {
+        Mesh cube = PrimitiveFactory.cube(2.0);
+        int v0 = cube.vertexCount(), f0 = cube.faceCount();
+        MeshOps.array(cube, 3, new Vec3(3, 0, 0));
+        check(cube.vertexCount() == v0 * 3, "array 3x verts");
+        check(cube.faceCount() == f0 * 3, "array 3x faces");
+    }
+
+    private static void testWeld() {
+        Mesh cube = PrimitiveFactory.cube(2.0);
+        MeshOps.mirror(cube, Axis.X, false); // mirroring a centered cube duplicates it -> 16 verts
+        check(cube.vertexCount() == 16, "mirror centered cube duplicates -> 16");
+        int removed = MeshOps.mergeVerticesByDistance(cube, 1e-4);
+        check(removed == 8, "weld removes 8 duplicate verts (got " + removed + ")");
+        check(cube.vertexCount() == 8, "welded back to 8 verts");
+        checkNoDegenerate(cube, "welded");
+    }
+
+    private static void testMerge() {
+        Mesh a = PrimitiveFactory.cube(2.0);
+        Mesh b = PrimitiveFactory.cube(2.0);
+        b.translate(new Vec3(5, 0, 0));
+        int va = a.vertexCount();
+        MeshOps.merge(a, b);
+        check(a.vertexCount() == va * 2, "merge verts");
+        check(a.faceCount() == 12, "merge faces");
+    }
+
+    private static void testBoundsAndTransform() {
+        Mesh cube = PrimitiveFactory.cube(2.0);
+        cube.translate(new Vec3(10, 0, 0));
+        check(approx(cube.bounds().center().x, 10), "translate bounds");
+        Mesh c2 = PrimitiveFactory.cube(2.0);
+        c2.scale(new Vec3(2, 2, 2), Vec3.ZERO);
+        check(approx(c2.bounds().size().x, 4), "scale bounds");
+        Mesh c3 = PrimitiveFactory.cube(2.0);
+        c3.transform(Mat4.translation(new Vec3(0, 0, 5)));
+        check(approx(c3.bounds().center().z, 5), "transform Mat4 bounds");
+    }
+
+    private static void testUndoRedo() {
+        Scene scene = new Scene();
+        SceneObject cube = scene.addPrimitive(PrimitiveType.CUBE, "Cube");
+        CommandStack stack = new CommandStack();
+        int facesBefore = cube.mesh.faceCount();
+
+        stack.execute(new MeshEditCommand(cube, "Subdivide", MeshOps::subdivideLinear));
+        check(cube.mesh.faceCount() == 24, "after subdivide 24");
+        check(stack.canUndo(), "canUndo");
+
+        stack.undo();
+        check(cube.mesh.faceCount() == facesBefore, "undo restores face count");
+        check(stack.canRedo(), "canRedo");
+
+        stack.redo();
+        check(cube.mesh.faceCount() == 24, "redo reapplies");
+
+        // new command clears redo
+        stack.undo();
+        stack.execute(new MeshEditCommand(cube, "Triangulate", MeshOps::triangulate));
+        check(!stack.canRedo(), "new command clears redo");
+    }
+
+    private static void testProjection() {
+        Camera cam = new Camera();
+        cam.target = Vec3.ZERO;
+        cam.distance = 5;
+        cam.yaw = 0; cam.pitch = 0; // eye at (+X)
+        Viewport vp = new Viewport(200, 200, cam);
+        // project the target (origin): should land at screen center
+        ScreenPoint center = vp.projectToScreen(Vec3.ZERO, vp.viewProjection());
+        check(!center.behindCamera(), "origin not behind camera");
+        check(approx(center.x, 100, 1.0) && approx(center.y, 100, 1.0),
+                "origin projects to center (got " + center.x + "," + center.y + ")");
+    }
+
+    private static void testPicking() {
+        Scene scene = new Scene();
+        scene.addPrimitive(PrimitiveType.CUBE, "Cube");
+        scene.frameAll();
+        Viewport vp = new Viewport(400, 400, scene.camera());
+        // pick at center of screen -> should hit the cube
+        SceneObject hit = Picker.pickObject(scene, vp, 200, 200);
+        check(hit != null, "pick center hits cube");
+        // empty scene -> nothing picked
+        Scene empty = new Scene();
+        check(Picker.pickObject(empty, vp, 200, 200) == null, "pick empty scene returns null");
+    }
+
+    private static void testCopy() {
+        Mesh cube = PrimitiveFactory.cube(2.0);
+        Mesh c = cube.copy();
+        check(c.vertexCount() == cube.vertexCount(), "copy verts");
+        check(c.faceCount() == cube.faceCount(), "copy faces");
+        check(c.edgeCount() == cube.edgeCount(), "copy edges");
+        // mutate copy; original unaffected
+        c.translate(new Vec3(100, 0, 0));
+        check(approx(cube.bounds().center().x, 0), "copy independent");
+    }
+
+    // ---------------------------------------------------------------- helpers
+
+    private static int findFaceWithNormal(Mesh m, Vec3 normal) {
+        for (Face f : m.faces()) if (f.normal.approx(normal, 1e-6)) return f.id;
+        return 0;
+    }
+
+    private static void checkNoDegenerate(Mesh m, String label) {
+        boolean ok = true;
+        for (Face f : m.faces()) {
+            if (f.size() < 3) { ok = false; break; }
+            // nonzero area via Newell length
+            double nx = 0, ny = 0, nz = 0;
+            int n = f.size();
+            for (int i = 0; i < n; i++) {
+                Vec3 cur = m.vertex(f.verts[i]).position;
+                Vec3 next = m.vertex(f.verts[(i + 1) % n]).position;
+                nx += (cur.y - next.y) * (cur.z + next.z);
+                ny += (cur.z - next.z) * (cur.x + next.x);
+                nz += (cur.x - next.x) * (cur.y + next.y);
+            }
+            if (Math.sqrt(nx * nx + ny * ny + nz * nz) < 1e-9) { ok = false; break; }
+            for (int v : f.verts) if (v < 0 || v >= m.vertexCount()) { ok = false; break; }
+        }
+        check(ok, "no degenerate faces: " + label);
+        // finite verts
+        boolean finite = true;
+        for (com.threedjava.mesh.Vertex v : m.vertices()) if (!v.position.isFinite()) { finite = false; break; }
+        check(finite, "finite verts: " + label);
+    }
+
+    private static boolean approx(double a, double b) { return approx(a, b, 1e-9); }
+    private static boolean approx(double a, double b, double eps) { return Math.abs(a - b) <= eps; }
+
+    private static void check(boolean cond, String msg) {
+        if (cond) { passed++; }
+        else { failed++; System.out.println("  FAIL: " + msg); }
+    }
+}

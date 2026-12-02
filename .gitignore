@@ -1,0 +1,14 @@
+# build outputs
+build/
+target/
+out/
+*.class
+
+# IDE
+.idea/
+*.iml
+.vscode/
+.DS_Store
+
+# scaffold local artifacts
+designDocs/sprint-01/scaffold/build/

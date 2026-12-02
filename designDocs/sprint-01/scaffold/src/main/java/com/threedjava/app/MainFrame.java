@@ -1,0 +1,246 @@
+package com.threedjava.app;
+
+import com.threedjava.edit.AddPrimitiveCommand;
+import com.threedjava.edit.CommandStack;
+import com.threedjava.edit.MeshEditCommand;
+import com.threedjava.edit.RemoveObjectCommand;
+import com.threedjava.io.ObjExporter;
+import com.threedjava.mesh.Axis;
+import com.threedjava.mesh.MeshOps;
+import com.threedjava.mesh.PrimitiveType;
+import com.threedjava.scene.EditMode;
+import com.threedjava.scene.Scene;
+import com.threedjava.scene.SceneObject;
+
+import javax.swing.AbstractAction;
+import javax.swing.BorderFactory;
+import javax.swing.DefaultListModel;
+import javax.swing.JButton;
+import javax.swing.JFileChooser;
+import javax.swing.JFrame;
+import javax.swing.JList;
+import javax.swing.JMenu;
+import javax.swing.JMenuBar;
+import javax.swing.JMenuItem;
+import javax.swing.JOptionPane;
+import javax.swing.JScrollPane;
+import javax.swing.JSplitPane;
+import javax.swing.JToolBar;
+import javax.swing.KeyStroke;
+import javax.swing.ListSelectionModel;
+import javax.swing.SwingConstants;
+import java.awt.BorderLayout;
+import java.awt.event.ActionEvent;
+import java.awt.event.InputEvent;
+import java.awt.event.KeyEvent;
+import java.io.File;
+
+/**
+ * Minimal Swing shell. Menus File/Edit/Add/Mesh/View, toolbar, outliner, viewport. No
+ * shading/shadows. Actions go through {@link CommandStack}.
+ */
+@SuppressWarnings("serial")
+public final class MainFrame extends JFrame {
+    private static final long serialVersionUID = 1L;
+
+    private final Scene scene = new Scene();
+    private final CommandStack commandStack = new CommandStack();
+    private final ViewportPanel viewportPanel = new ViewportPanel(scene, commandStack);
+    private final DefaultListModel<SceneObject> outlinerModel = new DefaultListModel<>();
+    private final JList<SceneObject> outliner = new JList<>(outlinerModel);
+
+    public MainFrame() {
+        super("three_d_java — mesh editor (no shading)");
+        setDefaultCloseOperation(JFrame.EXIT_ON_CLOSE);
+        setSize(1100, 720);
+
+        // seed a cube
+        scene.addPrimitive(PrimitiveType.CUBE, "Cube");
+        scene.frameAll();
+
+        viewportPanel.setOnChange(this::refreshOutliner);
+
+        outliner.setSelectionMode(ListSelectionModel.SINGLE_SELECTION);
+        outliner.addListSelectionListener(e -> {
+            if (e.getValueIsAdjusting()) return;
+            SceneObject sel = outliner.getSelectedValue();
+            scene.clearSelection();
+            if (sel != null) { sel.selected = true; scene.setActive(sel); }
+            viewportPanel.repaint();
+        });
+
+        JSplitPane split = new JSplitPane(JSplitPane.HORIZONTAL_SPLIT,
+                new JScrollPane(outliner), viewportPanel);
+        split.setDividerLocation(220);
+        outliner.setBorder(BorderFactory.createTitledBorder("Outliner"));
+
+        setJMenuBar(buildMenuBar());
+        add(buildToolBar(), BorderLayout.NORTH);
+        add(split, BorderLayout.CENTER);
+
+        refreshOutliner();
+    }
+
+    // ---------------------------------------------------------------- menus
+
+    private JMenuBar buildMenuBar() {
+        JMenuBar bar = new JMenuBar();
+
+        JMenu file = new JMenu("File");
+        file.add(item("New", KeyEvent.VK_N, InputEvent.CTRL_DOWN_MASK, e -> {
+            scene.clear(); commandStack.clear(); refreshOutliner(); viewportPanel.repaint();
+        }));
+        file.add(item("Export OBJ...", KeyEvent.VK_S, InputEvent.CTRL_DOWN_MASK, e -> exportObj()));
+        file.addSeparator();
+        file.add(item("Exit", KeyEvent.VK_Q, InputEvent.CTRL_DOWN_MASK, e -> dispose()));
+        bar.add(file);
+
+        JMenu edit = new JMenu("Edit");
+        edit.add(item("Undo", KeyEvent.VK_Z, InputEvent.CTRL_DOWN_MASK, e -> { viewportPanel.undo(); }));
+        edit.add(item("Redo", KeyEvent.VK_Y, InputEvent.CTRL_DOWN_MASK, e -> { viewportPanel.redo(); }));
+        edit.add(item("Redo (Ctrl+Shift+Z)", KeyEvent.VK_Z, InputEvent.CTRL_DOWN_MASK | InputEvent.SHIFT_DOWN_MASK, e -> { viewportPanel.redo(); }));
+        edit.addSeparator();
+        edit.add(item("Delete", KeyEvent.VK_X, 0, e -> deleteSelected()));
+        edit.add(item("Select All", KeyEvent.VK_A, InputEvent.CTRL_DOWN_MASK, e -> { scene.selectAll(); viewportPanel.repaint(); }));
+        edit.add(item("Clear Selection", KeyEvent.VK_A, InputEvent.CTRL_DOWN_MASK | InputEvent.SHIFT_DOWN_MASK, e -> { scene.clearSelection(); viewportPanel.repaint(); }));
+        bar.add(edit);
+
+        JMenu add = new JMenu("Add");
+        for (PrimitiveType t : PrimitiveType.values()) {
+            add.add(item(t.label(), 0, 0, e -> addPrimitive(t)));
+        }
+        // Blender Shift+A
+        add.setMnemonic(KeyEvent.VK_A);
+        bar.add(add);
+
+        JMenu mesh = new JMenu("Mesh");
+        mesh.add(meshItem("Extrude Face", "Extrude Face", m -> MeshOps.extrudeFace(m, firstFace(m), 0.25)));
+        mesh.add(meshItem("Inset Face", "Inset Face", m -> MeshOps.insetFace(m, firstFace(m), 0.15)));
+        mesh.add(meshItem("Subdivide", "Subdivide", MeshOps::subdivideLinear));
+        mesh.add(meshItem("Triangulate", "Triangulate", MeshOps::triangulate));
+        mesh.add(meshItem("Flip Normals", "Flip Normals", MeshOps::flipNormals));
+        mesh.add(meshItem("Recalculate Normals", "Recalculate Normals", MeshOps::recalculateNormals));
+        mesh.addSeparator();
+        mesh.add(meshItem("Mirror X", "Mirror X", m -> MeshOps.mirror(m, Axis.X, true)));
+        mesh.add(meshItem("Mirror Y", "Mirror Y", m -> MeshOps.mirror(m, Axis.Y, true)));
+        mesh.add(meshItem("Mirror Z", "Mirror Z", m -> MeshOps.mirror(m, Axis.Z, true)));
+        mesh.add(meshItem("Array", "Array", m -> MeshOps.array(m, 3, new com.threedjava.math.Vec3(2.5, 0, 0))));
+        mesh.add(meshItem("Merge by Distance", "Merge by Distance", m -> MeshOps.mergeVerticesByDistance(m, 1e-4)));
+        bar.add(mesh);
+
+        JMenu view = new JMenu("View");
+        view.add(item("Frame All", KeyEvent.VK_F, 0, e -> viewportPanel.frameAll()));
+        view.addSeparator();
+        view.add(item("Perspective", 0, 0, e -> { scene.camera().orthographic = false; viewportPanel.repaint(); }));
+        view.add(item("Orthographic", 0, 0, e -> { scene.camera().orthographic = true; viewportPanel.repaint(); }));
+        view.addSeparator();
+        view.add(item("Toggle Grid", 0, 0, e -> { viewportPanel.renderer().style.grid ^= true; viewportPanel.repaint(); }));
+        view.add(item("Toggle Flat Fill (unlit)", 0, 0, e -> { viewportPanel.renderer().style.flatFill ^= true; viewportPanel.repaint(); }));
+        view.addSeparator();
+        view.add(item("Edit Mode Toggle", KeyEvent.VK_TAB, 0, e -> {
+            scene.setEditMode(scene.editMode() == EditMode.OBJECT ? EditMode.EDIT : EditMode.OBJECT);
+            setTitle("three_d_java — " + scene.editMode());
+        }));
+        bar.add(view);
+
+        return bar;
+    }
+
+    private JMenuItem item(String label, int key, int modifiers, java.awt.event.ActionListener l) {
+        JMenuItem it = new JMenuItem(label);
+        if (key != 0) it.setAccelerator(KeyStroke.getKeyStroke(key, modifiers));
+        it.addActionListener(l);
+        return it;
+    }
+
+    private JMenuItem meshItem(String label, String commandName, java.util.function.Consumer<com.threedjava.mesh.Mesh> op) {
+        JMenuItem it = new JMenuItem(label);
+        it.addActionListener(e -> applyMeshOp(commandName, op));
+        return it;
+    }
+
+    // ---------------------------------------------------------------- toolbar
+
+    private JToolBar buildToolBar() {
+        JToolBar bar = new JToolBar("Tools");
+        bar.setFloatable(false);
+        bar.add(toolButton("Select", e -> { }));
+        bar.add(toolButton("Move (G)", e -> { }));
+        bar.add(toolButton("Rotate (R)", e -> { }));
+        bar.add(toolButton("Scale (S)", e -> { }));
+        bar.addSeparator();
+        bar.add(toolButton("+Cube", e -> addPrimitive(PrimitiveType.CUBE)));
+        bar.add(toolButton("+Sphere", e -> addPrimitive(PrimitiveType.UV_SPHERE)));
+        bar.add(toolButton("+Cylinder", e -> addPrimitive(PrimitiveType.CYLINDER)));
+        bar.addSeparator();
+        bar.add(toolButton("Extrude", e -> applyMeshOp("Extrude Face", m -> MeshOps.extrudeFace(m, firstFace(m), 0.25))));
+        bar.add(toolButton("Subdivide", e -> applyMeshOp("Subdivide", MeshOps::subdivideLinear)));
+        bar.addSeparator();
+        bar.add(toolButton("Undo", e -> viewportPanel.undo()));
+        bar.add(toolButton("Redo", e -> viewportPanel.redo()));
+        bar.add(toolButton("Frame", e -> viewportPanel.frameAll()));
+        return bar;
+    }
+
+    private JButton toolButton(String label, java.awt.event.ActionListener l) {
+        JButton b = new JButton(label);
+        b.setHorizontalAlignment(SwingConstants.CENTER);
+        b.addActionListener(l);
+        return b;
+    }
+
+    // ---------------------------------------------------------------- actions
+
+    private void addPrimitive(PrimitiveType type) {
+        String name = type.label() + "_" + (scene.objects().size() + 1);
+        viewportPanel.execute(new AddPrimitiveCommand(scene, type, name));
+        scene.frameAll();
+        viewportPanel.repaint();
+    }
+
+    private void applyMeshOp(String name, java.util.function.Consumer<com.threedjava.mesh.Mesh> op) {
+        SceneObject obj = scene.active();
+        if (obj == null) return;
+        viewportPanel.execute(new MeshEditCommand(obj, name, op));
+    }
+
+    private void deleteSelected() {
+        SceneObject obj = scene.active();
+        if (obj == null) return;
+        viewportPanel.execute(new RemoveObjectCommand(scene, obj));
+    }
+
+    private static int firstFace(com.threedjava.mesh.Mesh m) {
+        return m.faceCount() == 0 ? 0 : 0;
+    }
+
+    private void exportObj() {
+        JFileChooser chooser = new JFileChooser();
+        chooser.setSelectedFile(new File("mesh.obj"));
+        if (chooser.showSaveDialog(this) != JFileChooser.APPROVE_OPTION) return;
+        try {
+            ObjExporter.export(scene, chooser.getSelectedFile().toPath());
+            JOptionPane.showMessageDialog(this, "Exported OBJ:\n" + chooser.getSelectedFile());
+        } catch (Exception ex) {
+            JOptionPane.showMessageDialog(this, "Export failed: " + ex.getMessage(),
+                    "Error", JOptionPane.ERROR_MESSAGE);
+        }
+    }
+
+    // ---------------------------------------------------------------- outliner
+
+    private void refreshOutliner() {
+        SceneObject selected = outliner.getSelectedValue();
+        outlinerModel.clear();
+        for (SceneObject o : scene.objects()) outlinerModel.addElement(o);
+        if (selected != null && scene.objects().contains(selected)) outliner.setSelectedValue(selected, false);
+    }
+
+    // keep AbstractAction referenced (scaffold convenience)
+    @SuppressWarnings("unused")
+    private static AbstractAction action(String name, java.util.function.Consumer<ActionEvent> fn) {
+        return new AbstractAction(name) {
+            @Override public void actionPerformed(ActionEvent e) { fn.accept(e); }
+        };
+    }
+}
