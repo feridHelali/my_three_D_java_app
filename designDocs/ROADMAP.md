@@ -14,14 +14,15 @@ Sprints 1–2 done + committed; **Sprint 3 is next.**
 |--------|-------|--------|
 | S01 | Scaffold pure-JDK mesh-editor core | ✅ done + committed (`Sprint 1...`) |
 | S02 | Interactive transform tools + **rotation control with contextual mouse button** | ✅ done + committed |
-| S03 | Element-mode editing + **orientation techniques** + **building-oriented modelling** | 🔨 next |
-| S04 | Mesh-enhancement depth (bevel, loop cut, extrude variants, Catmull-Clark) | ⬜ planned |
-| S05 | Boolean CSG + half-edge + robust geometry kernel | ⬜ planned |
-| S06 | Selection & navigation | ⬜ planned |
-| S07 | Persistence & IO | ⬜ planned |
-| S08 | UX & undo depth | ⬜ planned |
-| S09 | QA, packaging, docs | ⬜ planned |
-| S10 | Performance & scale | ⬜ planned |
+| S03 | Element-mode editing + orientation + building-oriented modelling | ✅ done |
+| S04 | Oriented modelling + gizmos + element commands + building-oriented modelling | ⬜ planned |
+| S05 | Mesh-enhancement depth (bevel, loop cut, extrude variants, Catmull-Clark) | ⬜ planned |
+| S06 | Boolean CSG + half-edge + robust geometry kernel | ⬜ planned |
+| S07 | Selection & navigation | ⬜ planned |
+| S08 | Persistence & IO | ⬜ planned |
+| S09 | UX & undo depth | ⬜ planned |
+| S10 | QA, packaging, docs | ⬜ planned |
+| S11 | Performance & scale | ⬜ planned |
 
 ---
 
@@ -51,7 +52,7 @@ scaffold.
 compiles clean; existing `SelfTest` still green; interaction documented. 
 **Docs:** `designDocs/sprint-02/`.
 
-## S03 — Element-mode editing + orientation techniques + building-oriented modelling  (next)
+## S03 — Element-mode editing + orientation techniques + building-oriented modelling  (done)
 
 **Goal:** edit mesh elements, not just objects; add **orientation techniques**; propose
 **building/architectural** modelling helpers. Still no shading/shadows; not a full professional
@@ -65,20 +66,30 @@ vertex ops); selection convert.
 **In (building-oriented modelling, proposed):** grid-snap; wall/floor/roof/column/stairs/door/
 window/room primitives; **extrude walls**; **inset windows/doors**; **mirror/array** repetition;
 **profile extrude**; **knife** scaffold. (No shading/shadows.)
-**Out:** half-edge (S05); robust non-manifold; shading; rendering; full architectural CAD.
+**Out:** half-edge (S06); robust non-manifold; shading; rendering; full architectural CAD.
 **Exit:** element selection + transforms + element-level enhancement tested; orientation + building
 helpers tested; object ops still work.
 
-## S04 — Mesh-enhancement depth
+## S04 — Oriented modelling + gizmos + element commands + building-oriented modelling
+
+**Goal:** **right-button world orbit**; **3-axis gizmo**; **element commands**; **orientation
+techniques**; **building-oriented** modelling. No shading/shadows.
+**In:** right-drag orbit; `render.Gizmo` 3-axis + center (MOVE/ROTATE/SCALE, left corner);
+`scene.ElementMode` VERTEX/EDGE/FACE; `render.ElementPicker`; selected-element commands; `fillHole`;
+`scene.TransformOrientation`; `MeshOps.orientFacesConsistent`; `mesh.BuildingPrimitives`.
+**Out:** full individual-arrow gizmo drag; half-edge; boolean; shading; rendering; full CAD.
+**Exit:** pure-Java + tested. **Docs:** `designDocs/sprint-04/`.
+
+## S05 — Mesh-enhancement depth
 
 **Goal:** richer, robust enhancement tools. 
 **In:** **Bevel** (vertex/edge/face); **loop cut / ring cut**; **edge extrude**; **vertex extrude**;
 **Catmull-Clark** smooth subdivision; **Inset/Extrude** robustness (multi-face, boundary); **Knife**
 scaffold; **Bridge**; **Fill**; **Spin**; **Bend**? (maybe S-later). Rebuild invariants kept. 
-**Out:** boolean (S05); shading. 
+**Out:** boolean (S06); shading. 
 **Exit:** each op has deterministic tests (counts/topology/normals); no degenerate introduction.
 
-## S05 — Boolean CSG + half-edge + robust geometry kernel
+## S06 — Boolean CSG + half-edge + robust geometry kernel
 
 **Goal:** robust topology. 
 **In:** **half-edge** mesh upgrade; **CSG union/subtract/intersect**; exact predicates (or robust
@@ -87,7 +98,7 @@ fallbacks); non-manifold handling; self-intersection repair; `mergeVertices` rob
 **Out:** shading/shadows; full professional kernel. 
 **Exit:** boolean tests on canonical shapes; invariants hold; performance acceptable.
 
-## S06 — Selection & navigation
+## S07 — Selection & navigation
 
 **Goal:** fluent selection + camera. 
 **In:** **box select**; multi-select; select by mode; invert; select loop/ring (edit mode); 
@@ -97,7 +108,7 @@ fallbacks); non-manifold handling; self-intersection repair; `mergeVertices` rob
 **Out:** shading. 
 **Exit:** selection state tested; camera math tested.
 
-## S07 — Persistence & IO
+## S08 — Persistence & IO
 
 **Goal:** save/load + interop. 
 **In:** **native scene** save/load (JSON); **OBJ** full import + export; **STL**; **glTF** export 
@@ -105,7 +116,7 @@ fallbacks); non-manifold handling; self-intersection repair; `mergeVertices` rob
 **Out:** cloud; rendering output. 
 **Exit:** round-trip tests; format validation.
 
-## S08 — UX & undo depth
+## S09 — UX & undo depth
 
 **Goal:** polished workflow + robust history. 
 **In:** **named undo history**; **undo grouping/merging**; **redo**; **preferences** persistence; 
@@ -115,7 +126,7 @@ contextual mouse button); **status bar**; **outliner** features; **accessibility
 **Out:** shading. 
 **Exit:** prefs round-trip; keymap tested.
 
-## S09 — QA, packaging, docs
+## S10 — QA, packaging, docs
 
 **Goal:** ship-quality. 
 **In:** expanded `SelfTest`; **JUnit5** wiring (optional); CI script; **packaging** (jpackage 
@@ -124,7 +135,7 @@ scaffold); **installer** scaffold; full **docs**; `LICENSE`; `CHANGELOG`; `CONTR
 **Out:** external store. 
 **Exit:** clean build; tests; package produced.
 
-## S10 — Performance & scale
+## S11 — Performance & scale
 
 **Goal:** larger meshes. 
 **In:** render **culling**; **LOD**?; **vertex batching**; off-EDT async (`SwingWorker`); 
