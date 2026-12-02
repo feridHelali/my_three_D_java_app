@@ -441,6 +441,18 @@ public final class SelfTest {
         check(obj.transform.rotation.distance(r0) > 0.0, "rotate moves euler live");
         rot.commit(stack);
 
+        // GRAB total-drag accumulation (not per-event increments)
+        com.threedjava.edit.TransformSession acc = new com.threedjava.edit.TransformSession(
+                obj, com.threedjava.edit.TransformSession.Mode.GRAB, null, false);
+        Vec3 a0 = obj.transform.position;
+        acc.drag(10, 0, 0.01, Vec3.UNIT_X, Vec3.UNIT_Y);    // total +10
+        Vec3 after10 = obj.transform.position;
+        acc.drag(20, 0, 0.01, Vec3.UNIT_X, Vec3.UNIT_Y);    // total +20 (not +10 more)
+        Vec3 after20 = obj.transform.position;
+        // after total +20 is further than after total +10; not reset to +increment
+        check(after20.distance(a0) > after10.distance(a0), "grab accumulates total drag (fluid)");
+        acc.cancel();
+
         // SCALE
         com.threedjava.edit.TransformSession sc = new com.threedjava.edit.TransformSession(
                 obj, com.threedjava.edit.TransformSession.Mode.SCALE, null, false);

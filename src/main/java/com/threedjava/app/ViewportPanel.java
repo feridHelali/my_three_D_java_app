@@ -52,6 +52,7 @@ public final class ViewportPanel extends JPanel {
     private final Viewport viewport;
 
     private int lastX, lastY;
+    private int transformStartX, transformStartY;
     private Runnable onChange = () -> { };
 
     /** Active editing tool (rotation/move/scale...). */
@@ -78,8 +79,11 @@ public final class ViewportPanel extends JPanel {
                     pickAt(e.getX(), e.getY());
                     // begin interactive Grab/Rotate/Scale if a transform tool is active
                     TransformSession.Mode mode = transformMode();
-                    if (mode != null && scene.active() != null) {
-                        transforming = new TransformSession(scene.active(), mode, null, snapBase);
+                    SceneObject sel = scene.active();
+                    if (mode != null && sel != null && sel.selected) {
+                        transforming = new TransformSession(sel, mode, null, snapBase);
+                        transformStartX = e.getX();
+                        transformStartY = e.getY();
                         setCursor(Cursor.getPredefinedCursor(Cursor.CROSSHAIR_CURSOR));
                     }
                 }
@@ -96,7 +100,10 @@ public final class ViewportPanel extends JPanel {
                 int dx = e.getX() - lastX, dy = e.getY() - lastY;
                 lastX = e.getX(); lastY = e.getY();
                 if (transforming != null) {
-                    applyTransformDrag(dx, dy, e);
+                    // ABSOLUTE total drag from press; TransformSession applies once from original 'before'
+                    int totalDx = e.getX() - transformStartX;
+                    int totalDy = e.getY() - transformStartY;
+                    applyTransformDrag(totalDx, totalDy, e);
                 } else if (isPanGesture(e)) {
                     scene.camera().pan(dx, dy, 0.002);
                     setCursor(Cursor.getPredefinedCursor(Cursor.MOVE_CURSOR));
