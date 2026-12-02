@@ -1,0 +1,144 @@
+# Roadmap — three_d_java
+
+Full plan, broken into **sub-sprints**. Product scope is fixed and narrow:
+
+> **Design 3D meshes from primitives + a few mesh-enhancement tools.** **No shading. No shadows. No
+> rendering pipeline. Not a full professional modelling tool.** Pure JDK 17, no external deps.
+
+Order is dependency-driven but flexible. Each sub-sprint has a goal, in/out scope, and exit criteria.
+"Tackle the first" = **Sprint 1 is done + committed; Sprint 2 is the first pending.**
+
+## Status
+
+| Sprint | Title | Status |
+|--------|-------|--------|
+| S01 | Scaffold pure-JDK mesh-editor core | ✅ done + committed (`Sprint 1...`) |
+| S02 | Interactive transform tools + **rotation control with contextual mouse button** | 🔨 first pending |
+| S03 | Element-mode editing (vertex/edge/face) | ⬜ planned |
+| S04 | Mesh-enhancement depth (bevel, loop cut, extrude variants, Catmull-Clark) | ⬜ planned |
+| S05 | Boolean CSG + half-edge + robust geometry kernel | ⬜ planned |
+| S06 | Selection & navigation | ⬜ planned |
+| S07 | Persistence & IO | ⬜ planned |
+| S08 | UX & undo depth | ⬜ planned |
+| S09 | QA, packaging, docs | ⬜ planned |
+| S10 | Performance & scale | ⬜ planned |
+
+---
+
+## S01 — Scaffold pure-JDK mesh-editor core  (done)
+
+- Pure JDK 17; `javac`; no external deps; layered `math/mesh/scene/edit/render/app`. 
+- Math; shared-vertex `Mesh` + rebuilt edges + normals; Blender **primitives**; **MeshOps**
+  (extrude/inset/subdivide/triangulate/flip/mirror/array/weld/merge); scene + camera; **command-stack
+  undo/redo**; **wireframe** renderer (no shading/shadows); picking; OBJ; Swing scaffold; headless
+  `SelfTest`. 
+- **Exit:** clean `-Xlint:all -Werror`; `ALL SELF-TESTS PASSED`; committed. 
+- Docs: `designDocs/sprint-01/`. Code: `designDocs/sprint-01/scaffold/`.
+
+## S02 — Interactive transform tools + rotation control with contextual mouse button  (first pending)
+
+**Goal:** turn scaffolded tools into real, verifiable interaction. Add **rotation control** whose
+**mouse button is contextual**. 
+
+**In:** `MoveTool`/`RotateTool`/`ScaleTool` (object mode first); pivot; axis constraints (X/Y/Z +
+view); **snapping** (e.g. 15° angles; grid translate); **`RotationController`**; 
+**`ContextualMouseButton`** policy (which button starts rotation + `RotationTarget`
+VIEW/OBJECT/ELEMENT; configurable; Blender-style defaults); `TransformCommand` wiring; viewport
+integration; hover/picking context; shortcuts (G/R/S; X/Y/Z; Shift snap-invert); numeric entry
+scaffold. 
+**Out:** element-mode (S03); full 3-axis gizmo rendering polish; snapping UI panels; physics. 
+**Exit:** pure-Java core + policy unit-tested; rotation correctness tested (axis, snap, pivot);
+compiles clean; existing `SelfTest` still green; interaction documented. 
+**Docs:** `designDocs/sprint-02/`.
+
+## S03 — Element-mode editing
+
+**Goal:** edit mesh elements, not just objects. 
+**In:** `EditMode.EDIT`; **vertex/edge/face selection** (+ hover; multi-select; selection modes);
+element transforms (move/rotate/scale elements; pivots); element-level ops applied to selection
+(extrude/inset/subdivide on selected faces; edge/vertex ops); selection convert. 
+**Out:** half-edge (S05); robust non-manifold. 
+**Exit:** element selection + transforms + element-level enhancement tested; object ops still work.
+
+## S04 — Mesh-enhancement depth
+
+**Goal:** richer, robust enhancement tools. 
+**In:** **Bevel** (vertex/edge/face); **loop cut / ring cut**; **edge extrude**; **vertex extrude**;
+**Catmull-Clark** smooth subdivision; **Inset/Extrude** robustness (multi-face, boundary); **Knife**
+scaffold; **Bridge**; **Fill**; **Spin**; **Bend**? (maybe S-later). Rebuild invariants kept. 
+**Out:** boolean (S05); shading. 
+**Exit:** each op has deterministic tests (counts/topology/normals); no degenerate introduction.
+
+## S05 — Boolean CSG + half-edge + robust geometry kernel
+
+**Goal:** robust topology. 
+**In:** **half-edge** mesh upgrade; **CSG union/subtract/intersect**; exact predicates (or robust
+fallbacks); non-manifold handling; self-intersection repair; `mergeVertices` robust; weld; 
+`recalculateNormals` robust. 
+**Out:** shading/shadows; full professional kernel. 
+**Exit:** boolean tests on canonical shapes; invariants hold; performance acceptable.
+
+## S06 — Selection & navigation
+
+**Goal:** fluent selection + camera. 
+**In:** **box select**; multi-select; select by mode; invert; select loop/ring (edit mode); 
+**view presets** (front/back/left/right/top/bottom + numeric pad); **frame selection/all**; 
+**orbit styles**; **perspective/ortho** toggle; **snapping** (also S02); cursor/pivot; 
+**zoom region**; align view. 
+**Out:** shading. 
+**Exit:** selection state tested; camera math tested.
+
+## S07 — Persistence & IO
+
+**Goal:** save/load + interop. 
+**In:** **native scene** save/load (JSON); **OBJ** full import + export; **STL**; **glTF** export 
+(scaffold); autosave; units; **mesh** save/load; recent files. 
+**Out:** cloud; rendering output. 
+**Exit:** round-trip tests; format validation.
+
+## S08 — UX & undo depth
+
+**Goal:** polished workflow + robust history. 
+**In:** **named undo history**; **undo grouping/merging**; **redo**; **preferences** persistence; 
+**keymap** customization; **theming**; **toolbar/tool** polish; **context menus** (see S02 
+contextual mouse button); **status bar**; **outliner** features; **accessibility** basics; 
+**localization** scaffold. 
+**Out:** shading. 
+**Exit:** prefs round-trip; keymap tested.
+
+## S09 — QA, packaging, docs
+
+**Goal:** ship-quality. 
+**In:** expanded `SelfTest`; **JUnit5** wiring (optional); CI script; **packaging** (jpackage 
+scaffold); **installer** scaffold; full **docs**; `LICENSE`; `CHANGELOG`; `CONTRIBUTING`; 
+**README**. 
+**Out:** external store. 
+**Exit:** clean build; tests; package produced.
+
+## S10 — Performance & scale
+
+**Goal:** larger meshes. 
+**In:** render **culling**; **LOD**?; **vertex batching**; off-EDT async (`SwingWorker`); 
+**spatial index** for picking; memory profiling; **dirty-region** render. 
+**Out:** GPU/shaders. 
+**Exit:** perf targets met; no regressions.
+
+---
+
+## Cross-cutting constraints (all sprints)
+
+- Pure JDK 17; no external runtime deps. 
+- **No shading / no shadows / no materials / no lights / no shader pipeline.** Wireframe + optional
+  **unlit** flat fill. 
+- **Not a full professional modelling tool.** 
+- Core (`math/mesh/scene/edit/io`) free of AWT/Swing. 
+- `rebuild()` invariant; CCW; **Z-up**; determinism. 
+- Definition of Done applies each sprint (`sprint-01/definition-of-done.md`). 
+
+## Sprint-2 rotation requirement (added)
+
+**"add rotation control with contextual mouse button"** → see `sprint-02/`. 
+- **Rotation control** = object/element rotation tool + `RotationController`. 
+- **Contextual mouse button** = `ContextualMouseButton` policy choosing which `MouseButton` starts
+  rotation + `RotationTarget`, from `MouseContext`. **Not hard-coded.** Defaults documented; mapping
+  configurable. _(Interpretation note in chat; adjust mapping if needed.)_

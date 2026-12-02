@@ -54,6 +54,8 @@ public final class SelfTest {
         testProjection();
         testPicking();
         testCopy();
+        testContextualMouseButton();
+        testRotationController();
 
         System.out.println("== passed=" + passed + " failed=" + failed + " ==");
         if (failed == 0) System.out.println("ALL SELF-TESTS PASSED");
@@ -311,6 +313,99 @@ public final class SelfTest {
         // mutate copy; original unaffected
         c.translate(new Vec3(100, 0, 0));
         check(approx(cube.bounds().center().x, 0), "copy independent");
+    }
+
+    private static void testContextualMouseButton() {
+        com.threedjava.input.ContextualMouseButton policy = new com.threedjava.input.ContextualMouseButton();
+
+        // rotate tool active + selection => OBJECT (or ELEMENT in edit mode)
+        com.threedjava.input.MouseContext rotateObj = new com.threedjava.input.MouseContext(
+                true, true, false, false, false, true, false, com.threedjava.input.MouseButton.LEFT);
+        check(policy.rotationTarget(rotateObj) == com.threedjava.input.RotationTarget.OBJECT,
+                "ctx rotate tool + selection => OBJECT");
+        check(policy.startsRotation(com.threedjava.input.MouseButton.LEFT, rotateObj),
+                "ctx startsRotation LEFT when rotate tool active");
+
+        com.threedjava.input.MouseContext rotateElem = new com.threedjava.input.MouseContext(
+                true, true, false, false, true, true, false, com.threedjava.input.MouseButton.LEFT);
+        check(policy.rotationTarget(rotateElem) == com.threedjava.input.RotationTarget.ELEMENT,
+                "ctx edit mode => ELEMENT");
+
+        // gizmo hover => object/element rotation
+        com.threedjava.input.MouseContext gizmo = new com.threedjava.input.MouseContext(
+                true, false, true, false, false, false, false, com.threedjava.input.MouseButton.LEFT);
+        check(policy.rotationTarget(gizmo) == com.threedjava.input.RotationTarget.OBJECT, "ctx over gizmo => OBJECT");
+        check(policy.rotationButton(gizmo) == com.threedjava.input.MouseButton.LEFT, "ctx gizmo => LEFT");
+
+        // empty space, no selection => VIEW
+        com.threedjava.input.MouseContext empty = new com.threedjava.input.MouseContext(
+                false, false, false, true, false, false, false, com.threedjava.input.MouseButton.MIDDLE);
+        check(policy.rotationTarget(empty) == com.threedjava.input.RotationTarget.VIEW, "ctx empty => VIEW");
+        check(!policy.startsRotation(com.threedjava.input.MouseButton.MIDDLE, empty),
+                "ctx VIEW target => not object rotation");
+
+        // default view-orbit button is MIDDLE
+        check(policy.viewOrbitButton() == com.threedjava.input.MouseButton.MIDDLE, "view orbit default MIDDLE");
+
+        // configurable forced rotation button
+        policy.setRotationButton(com.threedjava.input.MouseButton.RIGHT);
+        check(policy.rotationButton(rotateObj) == com.threedjava.input.MouseButton.RIGHT, "forced rotation button");
+        policy.setRotationButton(null);
+
+        // rotationTargetFor injects active button
+        check(policy.rotationTargetFor(com.threedjava.input.MouseButton.MIDDLE, rotateObj) != null, "rotationTargetFor no crash");
+
+        // builder
+        com.threedjava.input.MouseContext built = com.threedjava.input.MouseContext.builder()
+                .hasSelection(true).overSelectedObject(true).rotateToolActive(true).build();
+        check(policy.rotationTarget(built) == com.threedjava.input.RotationTarget.OBJECT, "builder context");
+
+        // MouseButton.fromSwing
+        check(com.threedjava.input.MouseButton.fromSwing(1) == com.threedjava.input.MouseButton.LEFT, "fromSwing LEFT");
+        check(com.threedjava.input.MouseButton.fromSwing(2) == com.threedjava.input.MouseButton.MIDDLE, "fromSwing MIDDLE");
+        check(com.threedjava.input.MouseButton.fromSwing(3) == com.threedjava.input.MouseButton.RIGHT, "fromSwing RIGHT");
+        check(com.threedjava.input.MouseButton.fromSwing(0) == com.threedjava.input.MouseButton.NONE, "fromSwing NONE");
+    }
+
+    private static void testRotationController() {
+        com.threedjava.edit.RotationController rc = new com.threedjava.edit.RotationController();
+
+        // snapping
+        check(approx(rc.snapAngleRad(Math.toRadians(20), 15, true), Math.toRadians(15), 1e-9), "snap 20->15");
+        check(approx(rc.snapAngleRad(Math.toRadians(7), 15, true), 0.0, 1e-9), "snap 7->0");
+        check(approx(rc.snapAngleRad(Math.toRadians(20), 15, false), Math.toRadians(20), 1e-9), "snap off");
+        check(approx(rc.snapAngleRad(Math.toRadians(23), 15, true), Math.toRadians(15), 1e-9)
+                || approx(rc.snapAngleRad(Math.toRadians(23), 15, true), Math.toRadians(30), 1e-9), "snap 23 -> 15/30");
+
+        // euler snap
+        Vec3 snapped = rc.snapEuler(new Vec3(Math.toRadians(16), Math.toRadians(44), Math.toRadians(46)), 15, true);
+        check(approx(snapped.x, Math.toRadians(15), 1e-9), "snapEuler x");
+        check(approx(snapped.y, Math.toRadians(45), 1e-9), "snapEuler y");
+        check(approx(snapped.z, Math.toRadians(45), 1e-9), "snapEuler z");
+
+        // axis
+        check(rc.eulerDeltaForAxis(com.threedjava.mesh.Axis.X, 1.0).approx(new Vec3(1, 0, 0), 1e-9), "delta X");
+        check(rc.eulerDeltaForAxis(com.threedjava.mesh.Axis.Y, 1.0).approx(new Vec3(0, 1, 0), 1e-9), "delta Y");
+        check(rc.eulerDeltaForAxis(com.threedjava.mesh.Axis.Z, 1.0).approx(new Vec3(0, 0, 1), 1e-9), "delta Z");
+        check(rc.axisVector(com.threedjava.mesh.Axis.Z).approx(Vec3.UNIT_Z, 1e-9), "axisVector Z");
+
+        // rotatedTransform
+        com.threedjava.scene.Transform before = new com.threedjava.scene.Transform();
+        com.threedjava.scene.Transform after = rc.rotatedTransform(before, new Vec3(0, 0, Math.PI / 2));
+        check(approx(after.rotation.z, Math.PI / 2, 1e-9), "rotatedTransform adds euler");
+        check(approx(before.rotation.z, 0.0, 1e-9), "rotatedTransform does not mutate before");
+
+        // rotateObjectAroundAxis + undo via TransformCommand + CommandStack
+        com.threedjava.scene.SceneObject obj = new com.threedjava.scene.SceneObject(
+                0, "cube", com.threedjava.mesh.PrimitiveFactory.cube(2.0));
+        CommandStack stack = new CommandStack();
+        rc.rotateObjectAroundAxis(obj, com.threedjava.mesh.Axis.Z, Math.PI / 2, false, stack);
+        check(approx(obj.transform.rotation.z, Math.PI / 2, 1e-9), "rotateObjectAroundAxis applies");
+        check(stack.canUndo(), "rotation command recorded");
+        stack.undo();
+        check(approx(obj.transform.rotation.z, 0.0, 1e-9), "undo restores rotation");
+        stack.redo();
+        check(approx(obj.transform.rotation.z, Math.PI / 2, 1e-9), "redo reapplies rotation");
     }
 
     // ---------------------------------------------------------------- helpers

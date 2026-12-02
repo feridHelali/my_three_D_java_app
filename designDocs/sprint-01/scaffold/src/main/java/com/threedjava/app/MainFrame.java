@@ -164,10 +164,10 @@ public final class MainFrame extends JFrame {
     private JToolBar buildToolBar() {
         JToolBar bar = new JToolBar("Tools");
         bar.setFloatable(false);
-        bar.add(toolButton("Select", e -> { }));
-        bar.add(toolButton("Move (G)", e -> { }));
-        bar.add(toolButton("Rotate (R)", e -> { }));
-        bar.add(toolButton("Scale (S)", e -> { }));
+        bar.add(toolButton("Select", e -> viewportPanel.toolManager().setActiveTool(new com.threedjava.edit.tools.SelectTool())));
+        bar.add(toolButton("Move (G)", e -> viewportPanel.toolManager().setActiveTool(new com.threedjava.edit.tools.MoveTool())));
+        bar.add(toolButton("Rotate (R)", e -> viewportPanel.activateRotateTool()));
+        bar.add(toolButton("Scale (S)", e -> viewportPanel.toolManager().setActiveTool(new com.threedjava.edit.tools.ScaleTool())));
         bar.addSeparator();
         bar.add(toolButton("+Cube", e -> addPrimitive(PrimitiveType.CUBE)));
         bar.add(toolButton("+Sphere", e -> addPrimitive(PrimitiveType.UV_SPHERE)));

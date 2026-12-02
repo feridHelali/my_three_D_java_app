@@ -2,6 +2,9 @@ package com.threedjava.app;
 
 import com.threedjava.edit.Command;
 import com.threedjava.edit.CommandStack;
+import com.threedjava.edit.ToolManager;
+import com.threedjava.edit.tools.RotateTool;
+import com.threedjava.input.ContextualMouseButton;
 import com.threedjava.math.Mat4;
 import com.threedjava.render.Picker;
 import com.threedjava.render.Viewport;
@@ -38,6 +41,11 @@ public final class ViewportPanel extends JPanel {
 
     private int lastX, lastY;
     private Runnable onChange = () -> { };
+
+    /** Active editing tool (rotation/move/scale...). */
+    private final ToolManager toolManager = new ToolManager();
+    /** Contextual mouse-button policy for rotation. */
+    private final ContextualMouseButton mousePolicy = new ContextualMouseButton();
 
     public ViewportPanel(Scene scene, CommandStack commandStack) {
         this.scene = scene;
@@ -131,6 +139,12 @@ public final class ViewportPanel extends JPanel {
     }
 
     /** Exposed for tests. */
+    public ToolManager toolManager() { return toolManager; }
+    public ContextualMouseButton mousePolicy() { return mousePolicy; }
+    /** Activate the rotation tool (R). */
+    public void activateRotateTool() { toolManager.setActiveTool(new RotateTool()); }
+    public void activateRotateTool(com.threedjava.edit.ToolContext ctx) { toolManager.setActiveTool(new RotateTool(), ctx); }
+
     public Viewport viewport() { return viewport; }
     public Mat4 viewProjectionForTest() { return viewport.viewProjection(); }
 }
