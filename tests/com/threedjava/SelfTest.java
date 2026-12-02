@@ -56,6 +56,7 @@ public final class SelfTest {
         testCopy();
         testContextualMouseButton();
         testRotationController();
+        testTransformSession();
 
         System.out.println("== passed=" + passed + " failed=" + failed + " ==");
         if (failed == 0) System.out.println("ALL SELF-TESTS PASSED");
@@ -406,6 +407,47 @@ public final class SelfTest {
         check(approx(obj.transform.rotation.z, 0.0, 1e-9), "undo restores rotation");
         stack.redo();
         check(approx(obj.transform.rotation.z, Math.PI / 2, 1e-9), "redo reapplies rotation");
+    }
+
+    private static void testTransformSession() {
+        // GRAB
+        com.threedjava.scene.SceneObject obj = new com.threedjava.scene.SceneObject(
+                0, "cube", com.threedjava.mesh.PrimitiveFactory.cube(2.0));
+        CommandStack stack = new CommandStack();
+        com.threedjava.edit.TransformSession grab = new com.threedjava.edit.TransformSession(
+                obj, com.threedjava.edit.TransformSession.Mode.GRAB, null, false);
+        Vec3 beforePos = obj.transform.position;
+        grab.drag(10, 0, 0.01, Vec3.UNIT_X, Vec3.UNIT_Y);   // drag +x
+        check(obj.transform.position.distance(beforePos) > 0.0, "grab moves object live");
+        grab.commit(stack);
+        check(stack.canUndo(), "grab commits one undoable command");
+        stack.undo();
+        check(obj.transform.position.approx(beforePos, 1e-9), "grab undo restores position");
+
+        // axis constraint X
+        com.threedjava.edit.TransformSession ax = new com.threedjava.edit.TransformSession(
+                obj, com.threedjava.edit.TransformSession.Mode.GRAB, com.threedjava.mesh.Axis.X, false);
+        Vec3 p0 = obj.transform.position;
+        ax.drag(10, 10, 0.01, Vec3.UNIT_X, Vec3.UNIT_Y);
+        check(approx(obj.transform.position.y, p0.y, 1e-9) && approx(obj.transform.position.z, p0.z, 1e-9), "grab X constraint only moves X");
+        ax.cancel();
+        check(obj.transform.position.approx(p0, 1e-9), "cancel restores");
+
+        // ROTATE
+        com.threedjava.edit.TransformSession rot = new com.threedjava.edit.TransformSession(
+                obj, com.threedjava.edit.TransformSession.Mode.ROTATE, com.threedjava.mesh.Axis.Z, false);
+        Vec3 r0 = obj.transform.rotation;
+        rot.drag(10, 0, 0.01, Vec3.UNIT_X, Vec3.UNIT_Y);
+        check(obj.transform.rotation.distance(r0) > 0.0, "rotate moves euler live");
+        rot.commit(stack);
+
+        // SCALE
+        com.threedjava.edit.TransformSession sc = new com.threedjava.edit.TransformSession(
+                obj, com.threedjava.edit.TransformSession.Mode.SCALE, null, false);
+        Vec3 s0 = obj.transform.scale;
+        sc.drag(10, 0, 0.01, Vec3.UNIT_X, Vec3.UNIT_Y);
+        check(obj.transform.scale.distance(s0) > 0.0, "scale changes scale live");
+        sc.commit(stack);
     }
 
     // ---------------------------------------------------------------- helpers

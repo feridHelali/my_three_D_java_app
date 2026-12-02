@@ -46,6 +46,7 @@ public final class MainFrame extends JFrame {
     private final Scene scene = new Scene();
     private final CommandStack commandStack = new CommandStack();
     private final ViewportPanel viewportPanel = new ViewportPanel(scene, commandStack);
+    private final ThemeManager themeManager = new ThemeManager();
     private final DefaultListModel<SceneObject> outlinerModel = new DefaultListModel<>();
     private final JList<SceneObject> outliner = new JList<>(outlinerModel);
 
@@ -78,6 +79,7 @@ public final class MainFrame extends JFrame {
         add(buildToolBar(), BorderLayout.NORTH);
         add(split, BorderLayout.CENTER);
 
+        applyTheme(Theme.best());
         refreshOutliner();
     }
 
@@ -136,6 +138,12 @@ public final class MainFrame extends JFrame {
         view.addSeparator();
         view.add(item("Toggle Grid", 0, 0, e -> { viewportPanel.renderer().style.grid ^= true; viewportPanel.repaint(); }));
         view.add(item("Toggle Flat Fill (unlit)", 0, 0, e -> { viewportPanel.renderer().style.flatFill ^= true; viewportPanel.repaint(); }));
+        view.addSeparator();
+        JMenu themeMenu = new JMenu("Theme");
+        for (Theme t : Theme.values()) {
+            themeMenu.add(item(t.label(), 0, 0, e -> applyTheme(t)));
+        }
+        view.add(themeMenu);
         view.addSeparator();
         view.add(item("Edit Mode Toggle", KeyEvent.VK_TAB, 0, e -> {
             scene.setEditMode(scene.editMode() == EditMode.OBJECT ? EditMode.EDIT : EditMode.OBJECT);
@@ -226,6 +234,14 @@ public final class MainFrame extends JFrame {
                     "Error", JOptionPane.ERROR_MESSAGE);
         }
     }
+
+    public void applyTheme(Theme theme) {
+        themeManager.apply(theme, this);
+        themeManager.renderStyle(theme, viewportPanel.renderer().style);
+        viewportPanel.repaint();
+    }
+
+    public ThemeManager themeManager() { return themeManager; }
 
     // ---------------------------------------------------------------- outliner
 

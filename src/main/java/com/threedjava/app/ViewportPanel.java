@@ -2,9 +2,17 @@ package com.threedjava.app;
 
 import com.threedjava.edit.Command;
 import com.threedjava.edit.CommandStack;
+import com.threedjava.edit.Tool;
 import com.threedjava.edit.ToolManager;
+import com.threedjava.edit.TransformSession;
+import com.threedjava.edit.tools.MoveTool;
 import com.threedjava.edit.tools.RotateTool;
+import com.threedjava.edit.tools.ScaleTool;
+import com.threedjava.edit.tools.SelectTool;
 import com.threedjava.input.ContextualMouseButton;
+import com.threedjava.math.Vec3;
+import com.threedjava.mesh.Axis;
+import com.threedjava.scene.Camera;
 import com.threedjava.math.Mat4;
 import com.threedjava.render.Picker;
 import com.threedjava.render.Viewport;
@@ -24,6 +32,10 @@ import java.awt.event.InputEvent;
 import java.awt.event.MouseAdapter;
 import java.awt.event.MouseEvent;
 import java.awt.event.MouseWheelEvent;
+import java.awt.event.KeyEvent;
+import javax.swing.AbstractAction;
+import javax.swing.JComponent;
+import javax.swing.KeyStroke;
 import java.awt.image.BufferedImage;
 
 /**
@@ -46,6 +58,9 @@ public final class ViewportPanel extends JPanel {
     private final ToolManager toolManager = new ToolManager();
     /** Contextual mouse-button policy for rotation. */
     private final ContextualMouseButton mousePolicy = new ContextualMouseButton();
+    /** Active interactive Grab/Rotate/Scale session, or null. */
+    private TransformSession transforming;
+    private boolean snapBase;
 
     public ViewportPanel(Scene scene, CommandStack commandStack) {
         this.scene = scene;
@@ -57,17 +72,32 @@ public final class ViewportPanel extends JPanel {
 
         MouseAdapter ma = new MouseAdapter() {
             @Override public void mousePressed(MouseEvent e) {
-                lastX = e.getX(); lastY = e.getY(); 
+                lastX = e.getX(); lastY = e.getY();
                 requestFocusInWindow();
                 if (e.getButton() == MouseEvent.BUTTON1 && !isPanGesture(e)) {
                     pickAt(e.getX(), e.getY());
+                    // begin interactive Grab/Rotate/Scale if a transform tool is active
+                    TransformSession.Mode mode = transformMode();
+                    if (mode != null && scene.active() != null) {
+                        transforming = new TransformSession(scene.active(), mode, null, snapBase);
+                        setCursor(Cursor.getPredefinedCursor(Cursor.CROSSHAIR_CURSOR));
+                    }
                 }
             }
-            @Override public void mouseReleased(MouseEvent e) {  setCursor(Cursor.getDefaultCursor()); }
+            @Override public void mouseReleased(MouseEvent e) {
+                if (transforming != null) {
+                    transforming.commit(commandStack);
+                    transforming = null;
+                    repaint(); onChange.run();
+                }
+                setCursor(Cursor.getDefaultCursor());
+            }
             @Override public void mouseDragged(MouseEvent e) {
                 int dx = e.getX() - lastX, dy = e.getY() - lastY;
                 lastX = e.getX(); lastY = e.getY();
-                if (isPanGesture(e)) {
+                if (transforming != null) {
+                    applyTransformDrag(dx, dy, e);
+                } else if (isPanGesture(e)) {
                     scene.camera().pan(dx, dy, 0.002);
                     setCursor(Cursor.getPredefinedCursor(Cursor.MOVE_CURSOR));
                 } else if (e.getButton() == MouseEvent.BUTTON1) {
@@ -91,7 +121,74 @@ public final class ViewportPanel extends JPanel {
                 repaint();
             }
         });
+
+        installKeyBindings();
     }
+
+    private void installKeyBindings() {
+        JComponent root = this;
+        // Blender-style: G grab, R rotate, S scale, Tab edit-mode toggle placeholder
+        bind(root, "g", () -> activateTransformTool(TransformSession.Mode.GRAB));
+        bind(root, "G", () -> activateTransformTool(TransformSession.Mode.GRAB));
+        bind(root, "r", () -> activateTransformTool(TransformSession.Mode.ROTATE));
+        bind(root, "R", () -> activateTransformTool(TransformSession.Mode.ROTATE));
+        bind(root, "s", () -> activateTransformTool(TransformSession.Mode.SCALE));
+        bind(root, "S", () -> activateTransformTool(TransformSession.Mode.SCALE));
+        // axis constraints during transform + standalone
+        bind(root, "x", () -> setTransformAxis(Axis.X));
+        bind(root, "y", () -> setTransformAxis(Axis.Y));
+        bind(root, "z", () -> setTransformAxis(Axis.Z));
+        bind(root, "X", () -> setTransformAxis(Axis.X));
+        bind(root, "Y", () -> setTransformAxis(Axis.Y));
+        bind(root, "Z", () -> setTransformAxis(Axis.Z));
+        // snap toggle
+        bind(root, "shift S", () -> { snapBase = !snapBase; });
+        // cancel
+        bind(root, "ESCAPE", this::cancelTransform);
+    }
+
+    private static void bind(JComponent root, String keyStroke, Runnable action) {
+        String name = "kb_" + keyStroke + "_" + Integer.toHexString(System.identityHashCode(action));
+        root.getInputMap(JComponent.WHEN_FOCUSED).put(KeyStroke.getKeyStroke(keyStroke), name);
+        root.getActionMap().put(name, new AbstractAction() {
+            @Override public void actionPerformed(java.awt.event.ActionEvent e) { action.run(); }
+        });
+    }
+
+    private TransformSession.Mode transformMode() {
+        Tool t = toolManager.activeTool();
+        if (t instanceof MoveTool) return TransformSession.Mode.GRAB;
+        if (t instanceof RotateTool) return TransformSession.Mode.ROTATE;
+        if (t instanceof ScaleTool) return TransformSession.Mode.SCALE;
+        return null;
+    }
+
+    private void applyTransformDrag(int dx, int dy, MouseEvent e) {
+        Camera cam = scene.camera();
+        Vec3 fwd = cam.target.sub(cam.eye()).normalized();
+        Vec3 right = fwd.cross(cam.up).normalized();
+        Vec3 upv = right.cross(fwd).normalized();
+        double worldPerPixel = Math.max(0.0001, cam.distance) * 0.002;
+        boolean snapInvert = (e.getModifiersEx() & InputEvent.SHIFT_DOWN_MASK) != 0;
+        transforming.setSnap(snapBase != snapInvert);
+        transforming.drag(dx, dy, worldPerPixel, right, upv);
+    }
+
+    /** Activate a transform tool by mode. */
+    public void activateTransformTool(TransformSession.Mode mode) {
+        Tool t = switch (mode) {
+            case GRAB -> new MoveTool();
+            case ROTATE -> new RotateTool();
+            case SCALE -> new ScaleTool();
+        };
+        toolManager.setActiveTool(t);
+    }
+
+    public void activateSelectTool() { toolManager.setActiveTool(new SelectTool()); }
+
+    /** Constrain active transform to an axis (X/Y/Z), or null. */
+    public void setTransformAxis(Axis axis) { if (transforming != null) transforming.setAxis(axis); }
+    public void cancelTransform() { if (transforming != null) { transforming.cancel(); transforming = null; repaint(); } }
 
     private boolean isPanGesture(MouseEvent e) {
         return e.getButton() == MouseEvent.BUTTON2
