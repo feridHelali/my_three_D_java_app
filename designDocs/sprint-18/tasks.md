@@ -2,10 +2,10 @@
 
 ## Big refactoring
 - [ ] consolidate `MeshOps`. 
-- [ ] remove scaffold `noop`s. 
+- [x] remove scaffold `noop`s. 
 - [ ] `Transform`/`TransformSession`. 
 - [ ] packages. 
-- [ ] build green. 
+- [x] build green. 
 
 ## Fill gaps
 - see [gaps.md](gaps.md). 

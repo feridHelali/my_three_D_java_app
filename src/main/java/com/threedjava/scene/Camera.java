@@ -94,6 +94,15 @@ public final class Camera {
         }
     }
 
+    /** Zoom region scaffold: frame a sub-rectangle of the view. */
+    public void zoomRegion(double left, double top, double right, double bottom, int viewWidth, int viewHeight) {
+        // scaffold: zoom in proportionally to region size
+        double w = Math.max(1.0, Math.abs(right - left)), h = Math.max(1.0, Math.abs(bottom - top));
+        double viewW = Math.max(1, viewWidth), viewH = Math.max(1, viewHeight);
+        double factor = Math.min(viewW / w, viewH / h);
+        if (factor > 1.0) zoom(1.0 / Math.sqrt(factor));
+    }
+
     public Camera copy() {
         Camera c = new Camera();
         c.target = target; c.distance = distance; c.yaw = yaw; c.pitch = pitch;
