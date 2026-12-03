@@ -47,6 +47,7 @@ public final class MainFrame extends JFrame {
     private final CommandStack commandStack = new CommandStack();
     private final ViewportPanel viewportPanel = new ViewportPanel(scene, commandStack);
     private final ThemeManager themeManager = new ThemeManager();
+    private TimelinePanel timelinePanel;
     private final DefaultListModel<SceneObject> outlinerModel = new DefaultListModel<>();
     private final JList<SceneObject> outliner = new JList<>(outlinerModel);
 
@@ -85,7 +86,9 @@ public final class MainFrame extends JFrame {
         add(buildToolBar(), BorderLayout.NORTH);
         add(buildLeftToolBar(), BorderLayout.WEST);
         add(split, BorderLayout.CENTER);
-        add(new TimelinePanel(), BorderLayout.SOUTH);
+        timelinePanel = new TimelinePanel();
+        timelinePanel.onFrame = () -> { /* apply animation to scene */ viewportPanel.repaint(); };
+        add(timelinePanel, BorderLayout.SOUTH);
 
         applyTheme(Theme.best());
         refreshOutliner();
@@ -323,9 +326,14 @@ public final class MainFrame extends JFrame {
     }
 
     private void addTwoAtoms() {
-        com.threedjava.animation.Atom.twoAtoms(scene);   // 2 atoms; 12 electrons each; orbit
+        java.util.List<com.threedjava.animation.Atom> atoms = com.threedjava.animation.Atom.twoAtoms(scene);
+        // ensure meshes rebuilt + visible + nothing hidden
+        for (SceneObject o : scene.objects()) { o.visible = true; o.mesh.rebuild(); }
+        scene.clearSelection();
+        if (!scene.objects().isEmpty()) scene.objects().get(0).selected = true;
         scene.frameAll();
         viewportPanel.repaint(); onChangeNoop();
+        setTitle("three_d_java — two atoms (" + scene.objects().size() + " objects)");
     }
 
     private void onChangeNoop() { }
