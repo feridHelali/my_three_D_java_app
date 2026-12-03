@@ -58,6 +58,7 @@ public final class SelfTest {
         testRotationController();
         testTransformSession();
         testGizmoAndElements();
+        testSprint5Enhancements();
 
         System.out.println("== passed=" + passed + " failed=" + failed + " ==");
         if (failed == 0) System.out.println("ALL SELF-TESTS PASSED");
@@ -503,6 +504,29 @@ public final class SelfTest {
         hole.addVertex(-1,-1,0); hole.addVertex(1,-1,0); hole.addVertex(1,1,0); hole.addVertex(-1,1,0);
         // no face; 4 boundary... no faces means no edges. add 4 boundary edges implicitly needs faces. skip strict.
         check(hole.faceCount() == 0, "empty hole mesh");
+    }
+
+    private static void testSprint5Enhancements() {
+        // Catmull-Clark on cube -> quads, more verts, no degenerate
+        com.threedjava.mesh.Mesh cube = com.threedjava.mesh.PrimitiveFactory.cube(2.0);
+        com.threedjava.mesh.MeshOps.catmullClark(cube);
+        check(cube.faceCount() == 24, "catmull-clark cube faces==24 (got " + cube.faceCount() + ")");
+        for (com.threedjava.mesh.Face f : cube.faces()) check(f.size() == 4, "catmull-clark quads");
+        checkNoDegenerate(cube, "catmull-clark");
+
+        // extrude edge
+        com.threedjava.mesh.Mesh p = com.threedjava.mesh.PrimitiveFactory.plane(2.0, 1, 1);
+        int fBefore = p.faceCount(); p.rebuild(); int eBefore = p.edgeCount();
+        com.threedjava.mesh.MeshOps.extrudeEdge(p, 0, new Vec3(0,0,1));
+        check(p.faceCount() == fBefore + 1, "extrude edge adds face");
+        checkNoDegenerate(p, "extrude edge");
+
+        // extrude vertex
+        com.threedjava.mesh.Mesh c = com.threedjava.mesh.PrimitiveFactory.cube(2.0);
+        int v0 = c.vertexCount();
+        int newId = com.threedjava.mesh.MeshOps.extrudeVertex(c, 0, new Vec3(1,1,1));
+        check(newId == v0, "extrude vertex returns new id");
+        check(c.vertexCount() == v0 + 1, "extrude vertex adds vertex");
     }
 
     // ---------------------------------------------------------------- helpers

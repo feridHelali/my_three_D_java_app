@@ -120,6 +120,131 @@ public final class MeshOps {
 
     // ---------------------------------------------------------------- triangulate
 
+    /**
+     * Catmull-Clark smooth subdivision (scaffold-grade). n-gon -> quads; smooths original vertices.
+     * Keeps boundary-ish behavior simplified; rebuilds. 
+     */
+    public static void catmullClark(Mesh mesh) {
+        mesh.rebuild();
+        int origV = mesh.vertexCount();
+        java.util.List<Vec3> origPos = new java.util.ArrayList<>();
+        for (int i = 0; i < origV; i++) origPos.add(mesh.vertex(i).position);
+        java.util.List<int[]> originals = new java.util.ArrayList<>();
+        for (Face f : mesh.faces()) originals.add(f.verts.clone());
+        int origF = originals.size();
+
+        // face points
+        java.util.List<Vec3> facePt = new java.util.ArrayList<>();
+        for (int[] fv : originals) {
+            Vec3 c = Vec3.ZERO; for (int v : fv) c = c.add(origPos.get(v)); facePt.add(c.div(fv.length));
+        }
+
+        // edge info: key -> [v0,v1, faceA, faceB, midIndex?] ; collect adjacent faces
+        java.util.Map<Long, int[]> edgeFaces = new java.util.HashMap<>(); // key -> [fA,fB]
+        for (int fi = 0; fi < origF; fi++) {
+            int[] fv = originals.get(fi); int n = fv.length;
+            for (int i = 0; i < n; i++) {
+                int a = fv[i], b = fv[(i + 1) % n]; long key = Mesh.edgeKey(a, b);
+                int[] slot = edgeFaces.get(key);
+                if (slot == null) { edgeFaces.put(key, new int[]{fi, -1}); }
+                else if (slot[1] < 0) slot[1] = fi;
+            }
+        }
+
+        // We will build a fresh mesh
+        Mesh out = new Mesh();
+        // new vertex layout: smoothed originals [0,origV), face points, edge points
+        // compute smoothed original positions
+        // incident face count + edge neighbors per original vertex
+        java.util.List<java.util.List<Integer>> vFaces = new java.util.ArrayList<>();
+        java.util.List<java.util.List<Integer>> vEdges = new java.util.ArrayList<>(); // neighbor vertex ids
+        for (int i = 0; i < origV; i++) { vFaces.add(new java.util.ArrayList<>()); vEdges.add(new java.util.ArrayList<>()); }
+        for (int fi = 0; fi < origF; fi++) {
+            int[] fv = originals.get(fi);
+            for (int v : fv) vFaces.get(v).add(fi);
+        }
+        for (long key : edgeFaces.keySet()) {
+            int lo = (int) (key >>> 32); int hi = (int) (key & 0xffffffffL);
+            vEdges.get(lo).add(hi); vEdges.get(hi).add(lo);
+        }
+
+        // smoothed original vertices -> append to out first
+        for (int i = 0; i < origV; i++) {
+            Vec3 p = origPos.get(i);
+            java.util.List<Integer> faces = vFaces.get(i);
+            java.util.List<Integer> edges = vEdges.get(i);
+            int n = faces.size();
+            if (n == 0 || edges.size() <= 1) { out.addVertex(p); continue; } // boundary/isolated scaffold
+            // F = avg of incident face points
+            Vec3 F = Vec3.ZERO; for (int fi : faces) F = F.add(facePt.get(fi)); F = F.div(n);
+            // R = avg of incident edge midpoints
+            Vec3 R = Vec3.ZERO; for (int nb : edges) R = R.add(origPos.get(nb).add(p).mul(0.5)); R = R.div(edges.size());
+            // smoothed = (F + 2R + (n-3)P)/n
+            Vec3 smoothed = F.add(R.mul(2.0)).add(p.mul(n - 3)).div(n);
+            out.addVertex(smoothed);
+        }
+
+        // face points append
+        java.util.Map<Integer, Integer> facePtIdx = new java.util.HashMap<>();
+        for (int fi = 0; fi < origF; fi++) { facePtIdx.put(fi, out.addVertex(facePt.get(fi))); }
+
+        // edge points append
+        java.util.Map<Long, Integer> edgePtIdx = new java.util.HashMap<>();
+        for (var entry : edgeFaces.entrySet()) {
+            long key = entry.getKey(); int[] fs = entry.getValue();
+            int lo = (int) (key >>> 32); int hi = (int) (key & 0xffffffffL);
+            Vec3 mid = origPos.get(lo).add(origPos.get(hi)).mul(0.5);
+            Vec3 ep;
+            if (fs[1] < 0) ep = mid; // boundary
+            else ep = origPos.get(lo).add(origPos.get(hi)).add(facePt.get(fs[0])).add(facePt.get(fs[1])).mul(0.25);
+            edgePtIdx.put(key, out.addVertex(ep));
+        }
+
+        // quads: for each original vertex corner, face-point, edge-points
+        for (int fi = 0; fi < origF; fi++) {
+            int[] fv = originals.get(fi); int n = fv.length; int fp = facePtIdx.get(fi);
+            for (int i = 0; i < n; i++) {
+                int cur = fv[i];
+                int prev = fv[(i - 1 + n) % n];
+                int next = fv[(i + 1) % n];
+                int ePrev = edgePtIdx.get(Mesh.edgeKey(prev, cur));
+                int eCur = edgePtIdx.get(Mesh.edgeKey(cur, next));
+                out.addFace(cur, eCur, fp, ePrev);
+            }
+        }
+
+        out.rebuild();
+        // replace contents of mesh
+        mesh.clear();
+        for (com.threedjava.mesh.Vertex v : out.vertices()) mesh.addVertex(v.position);
+        for (Face f : out.faces()) mesh.addFace(f.verts.clone());
+        mesh.rebuild();
+    }
+
+    /** Extrude an edge outward by {@code amount}; creates a quad. */
+    public static void extrudeEdge(Mesh mesh, int edgeId, com.threedjava.math.Vec3 amount) {
+        mesh.rebuild();
+        java.util.List<com.threedjava.mesh.Edge> edges = mesh.edges();
+        if (edgeId < 0 || edgeId >= edges.size()) return;
+        com.threedjava.mesh.Edge e = edges.get(edgeId);
+        int a = e.a, b = e.b;
+        Vec3 pa = mesh.vertex(a).position, pb = mesh.vertex(b).position;
+        int a2 = mesh.addVertex(pa.add(amount));
+        int b2 = mesh.addVertex(pb.add(amount));
+        mesh.addFace(a, b, b2, a2);
+        mesh.rebuild();
+    }
+
+    /** Extrude a vertex by {@code amount}; scaffold: adds a new vertex + (no loose-edge in scaffold). */
+    public static int extrudeVertex(Mesh mesh, int vertexId, com.threedjava.math.Vec3 amount) {
+        mesh.rebuild();
+        if (vertexId < 0 || vertexId >= mesh.vertexCount()) return -1;
+        Vec3 p = mesh.vertex(vertexId).position;
+        int id = mesh.addVertex(p.add(amount));
+        mesh.rebuild();
+        return id;
+    }
+
     /** Convert all n-gons to triangles (fan). */
     public static void triangulate(Mesh mesh) {
         List<int[]> originals = new ArrayList<>();
