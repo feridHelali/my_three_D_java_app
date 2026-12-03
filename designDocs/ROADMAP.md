@@ -2,8 +2,9 @@
 
 Full plan, broken into **sub-sprints**. Product scope is fixed and narrow:
 
-> **Design 3D meshes from primitives + a few mesh-enhancement tools.** **No shading. No shadows. No
-> rendering pipeline. Not a full professional modelling tool.** Pure JDK 17, no external deps.
+> **Design 3D meshes from primitives + a few mesh-enhancement tools.** Mesh-editing core has no
+> shading; **Sprint 11 adds an optional rendering layer** (lights/shaders/shadows); **Sprint 12
+> adds an MCP server**. Pure JDK 17, no external deps.
 
 Order is dependency-driven but flexible. Each sub-sprint has a goal, in/out scope, and exit criteria.
 Sprints 1–2 done + committed; **Sprint 3 is next.**
@@ -22,7 +23,9 @@ Sprints 1–2 done + committed; **Sprint 3 is next.**
 | S08 | Persistence & IO | 🔨 in progress |
 | S09 | UX & undo depth | 🔨 in progress |
 | S10 | QA, packaging, docs | 🔨 in progress |
-| S11 | Performance & scale | ⬜ planned |
+| S11 | Rendering (lights / shaders / shadows) | ⬜ planned (scope change) |
+| S12 | MCP server (used by you / any Agent) | ⬜ planned |
+| S13 | Performance & scale | ⬜ planned |
 
 ---
 
@@ -135,7 +138,7 @@ scaffold); **installer** scaffold; full **docs**; `LICENSE`; `CHANGELOG`; `CONTR
 **Out:** external store. 
 **Exit:** clean build; tests; package produced.
 
-## S11 — Performance & scale
+## S13 — Performance & scale
 
 **Goal:** larger meshes. 
 **In:** render **culling**; **LOD**?; **vertex batching**; off-EDT async (`SwingWorker`); 
