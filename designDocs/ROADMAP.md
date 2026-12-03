@@ -19,7 +19,7 @@ Sprints 1–2 done + committed; **Sprint 3 is next.**
 | S05 | Mesh-enhancement depth (bevel, loop cut, extrude variants, Catmull-Clark) | 🔨 in progress |
 | S06 | Boolean CSG + half-edge + robust geometry kernel | 🔨 in progress |
 | S07 | Selection & navigation | 🔨 in progress |
-| S08 | Persistence & IO | ⬜ planned |
+| S08 | Persistence & IO | 🔨 in progress |
 | S09 | UX & undo depth | ⬜ planned |
 | S10 | QA, packaging, docs | ⬜ planned |
 | S11 | Performance & scale | ⬜ planned |

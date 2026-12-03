@@ -63,7 +63,8 @@ public final class TransformSession {
     }
 
     private void grab(double dx, double dy, double worldPerPixel, Vec3 right, Vec3 up) {
-        Vec3 move = right.mul(-dx * worldPerPixel).add(up.mul(dy * worldPerPixel));
+        // move object WITH the mouse: +screen-x -> +right; +screen-y(down) -> -up
+        Vec3 move = right.mul(dx * worldPerPixel).add(up.mul(-dy * worldPerPixel));
         move = constrainVector(move);
         Vec3 newPos = before.position.add(move);
         if (snap && snapGrid > 0) newPos = snapVec(newPos, snapGrid);

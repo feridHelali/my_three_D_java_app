@@ -54,6 +54,9 @@ public final class MainFrame extends JFrame {
         super("three_d_java — mesh editor (no shading)");
         setDefaultCloseOperation(JFrame.EXIT_ON_CLOSE);
         setSize(1100, 720);
+        // fullscreen on launch
+        setUndecorated(true);
+        setExtendedState(JFrame.MAXIMIZED_BOTH);
 
         // seed a cube
         scene.addPrimitive(PrimitiveType.CUBE, "Cube");
