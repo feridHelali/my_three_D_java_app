@@ -1,14 +1,21 @@
 package com.threedjava.edit;
 
+import com.threedjava.math.Mat4;
 import com.threedjava.math.Vec3;
 import com.threedjava.mesh.Axis;
+import com.threedjava.mesh.Edge;
+import com.threedjava.mesh.Face;
+import com.threedjava.mesh.Vertex;
 import com.threedjava.scene.SceneObject;
 import com.threedjava.scene.Transform;
 
+import java.util.LinkedHashSet;
+import java.util.Set;
+
 /**
  * Interactive transform session for **Grab (G) / Rotate (R) / Scale (S)**. Mutates the object
- * live; produces a **single** undoable {@link TransformCommand} on {@link #commit}; {@link #cancel}
- * restores. Pure Java (no AWT). No shading/shadows.
+ * or selected mesh elements live; produces a **single** undoable command on {@link #commit};
+ * {@link #cancel} restores. Pure Java (no AWT).
  */
 public final class TransformSession {
 
@@ -17,11 +24,17 @@ public final class TransformSession {
     private final SceneObject object;
     private final Transform before;
     private final Mode mode;
-    private Axis axis = null;          // constraint: null = free/view; X/Y/Z world
+    private Axis axis = null;
     private boolean snap = false;
     private final double snapIncrementDeg;
     private final double snapGrid;
     private final RotationController rotation = new RotationController();
+
+    // element-mode: transform selected mesh vertices instead of object transform
+    private final boolean elementMode;
+    private final int[] affectedVerts;
+    private final Vec3[] beforeLocalPos;
+    private final Vec3 elementCenterLocal;
 
     public TransformSession(SceneObject object, Mode mode, Axis axis, boolean snap) {
         this.object = object;
@@ -31,6 +44,28 @@ public final class TransformSession {
         this.snap = snap;
         this.snapIncrementDeg = rotation.snapIncrementDeg;
         this.snapGrid = 1.0;
+
+        int[] verts = collectSelectedVerts(object);
+        this.elementMode = verts.length > 0;
+        this.affectedVerts = verts;
+        this.beforeLocalPos = new Vec3[verts.length];
+        Vec3 center = Vec3.ZERO;
+        for (int i = 0; i < verts.length; i++) {
+            Vec3 p = object.mesh.vertex(verts[i]).position;
+            beforeLocalPos[i] = p;
+            center = center.add(p);
+        }
+        this.elementCenterLocal = verts.length == 0 ? Vec3.ZERO : center.mul(1.0 / verts.length);
+    }
+
+    private static int[] collectSelectedVerts(SceneObject obj) {
+        Set<Integer> set = new LinkedHashSet<>();
+        for (Vertex v : obj.mesh.vertices()) if (v.selected) set.add(v.id);
+        for (Edge e : obj.mesh.edges()) if (e.selected) { set.add(e.a); set.add(e.b); }
+        for (Face f : obj.mesh.faces()) if (f.selected) for (int vi : f.verts) set.add(vi);
+        int[] a = new int[set.size()]; int i = 0;
+        for (int v : set) a[i++] = v;
+        return a;
     }
 
     // ---------------------------------------------------------------- state
@@ -40,6 +75,7 @@ public final class TransformSession {
     public Transform before() { return before; }
     public Axis axis() { return axis; }
     public boolean snap() { return snap; }
+    public boolean elementMode() { return elementMode; }
     public void setAxis(Axis axis) { this.axis = axis; }
     public void clearAxis() { this.axis = null; }
     public void setSnap(boolean snap) { this.snap = snap; }
@@ -47,23 +83,24 @@ public final class TransformSession {
 
     // ---------------------------------------------------------------- drag
 
-    /**
-     * @param dx screen drag x (pixels, +right)
-     * @param dy screen drag y (pixels, +down)
-     * @param worldPerPixel world units per screen pixel
-     * @param right camera right (world)
-     * @param up camera up (world)
-     */
     public void drag(double dx, double dy, double worldPerPixel, Vec3 right, Vec3 up) {
-        switch (mode) {
-            case GRAB -> grab(dx, dy, worldPerPixel, right, up);
-            case ROTATE -> rotate(dx, dy);
-            case SCALE -> scale(dx, dy);
+        if (elementMode) dragElements(dx, dy, worldPerPixel, right, up);
+        else switch (mode) {
+            case GRAB -> grabObject(dx, dy, worldPerPixel, right, up);
+            case ROTATE -> rotateObject(dx, dy);
+            case SCALE -> scaleObject(dx, dy);
         }
     }
 
-    private void grab(double dx, double dy, double worldPerPixel, Vec3 right, Vec3 up) {
-        // move object WITH the mouse: +screen-x -> +right; +screen-y(down) -> -up
+    private void dragElements(double dx, double dy, double worldPerPixel, Vec3 right, Vec3 up) {
+        switch (mode) {
+            case GRAB -> grabElements(dx, dy, worldPerPixel, right, up);
+            case ROTATE -> rotateElements(dx, dy);
+            case SCALE -> scaleElements(dx, dy);
+        }
+    }
+
+    private void grabObject(double dx, double dy, double worldPerPixel, Vec3 right, Vec3 up) {
         Vec3 move = right.mul(dx * worldPerPixel).add(up.mul(-dy * worldPerPixel));
         move = constrainVector(move);
         Vec3 newPos = before.position.add(move);
@@ -71,9 +108,20 @@ public final class TransformSession {
         object.transform.position = newPos;
     }
 
-    private void rotate(double dx, double dy) {
+    private void grabElements(double dx, double dy, double worldPerPixel, Vec3 right, Vec3 up) {
+        Vec3 worldMove = right.mul(dx * worldPerPixel).add(up.mul(-dy * worldPerPixel));
+        worldMove = constrainVector(worldMove);
+        Mat4 invModel = object.modelMatrix().inverse();
+        Vec3 localDelta = invModel.transformVector(worldMove);
+        if (snap && snapGrid > 0) localDelta = snapVec(localDelta, snapGrid);
+        for (int i = 0; i < affectedVerts.length; i++) {
+            object.mesh.vertex(affectedVerts[i]).position = beforeLocalPos[i].add(localDelta);
+        }
+        object.mesh.rebuild();
+    }
+
+    private void rotateObject(double dx, double dy) {
         double angle = (dx + dy) * 0.01;
-        // apply around principal axis if constrained, else view-ish (apply to all euler? use Z for free scaffold)
         if (axis != null) {
             Vec3 delta = rotation.eulerDeltaForAxis(axis, angle);
             object.transform.rotation = before.rotation.add(delta);
@@ -83,11 +131,23 @@ public final class TransformSession {
         if (snap) object.transform.rotation = rotation.snapEuler(object.transform.rotation, snapIncrementDeg, true);
     }
 
-    private void scale(double dx, double dy) {
+    private void rotateElements(double dx, double dy) {
+        double angle = (dx + dy) * 0.01;
+        if (snap) angle = Math.toRadians(Math.round(Math.toDegrees(angle) / snapIncrementDeg) * snapIncrementDeg);
+        Vec3 ax = axis == null ? Vec3.UNIT_Z : switch (axis) { case X -> Vec3.UNIT_X; case Y -> Vec3.UNIT_Y; case Z -> Vec3.UNIT_Z; };
+        // rotate around element center in local space
+        for (int i = 0; i < affectedVerts.length; i++) {
+            Vec3 p = beforeLocalPos[i].sub(elementCenterLocal);
+            Vec3 r = rotateAroundAxis(p, ax, angle);
+            object.mesh.vertex(affectedVerts[i]).position = elementCenterLocal.add(r);
+        }
+        object.mesh.rebuild();
+    }
+
+    private void scaleObject(double dx, double dy) {
         double factor = Math.max(0.01, 1.0 + (dx - dy) * 0.005);
         Vec3 newScale;
         if (axis != null) {
-            newScale = before.scale;
             double s = Math.max(0.01, switch (axis) {
                 case X -> before.scale.x; case Y -> before.scale.y; case Z -> before.scale.z;
             } * factor);
@@ -102,6 +162,28 @@ public final class TransformSession {
         object.transform.scale = newScale;
     }
 
+    private void scaleElements(double dx, double dy) {
+        double factor = Math.max(0.01, 1.0 + (dx - dy) * 0.005);
+        for (int i = 0; i < affectedVerts.length; i++) {
+            Vec3 p = beforeLocalPos[i].sub(elementCenterLocal);
+            Vec3 s;
+            if (axis == null) s = p.mul(factor);
+            else s = switch (axis) {
+                case X -> new Vec3(p.x * factor, p.y, p.z);
+                case Y -> new Vec3(p.x, p.y * factor, p.z);
+                case Z -> new Vec3(p.x, p.y, p.z * factor);
+            };
+            object.mesh.vertex(affectedVerts[i]).position = elementCenterLocal.add(s);
+        }
+        object.mesh.rebuild();
+    }
+
+    private static Vec3 rotateAroundAxis(Vec3 v, Vec3 axis, double angle) {
+        // Rodrigues' rotation
+        double c = Math.cos(angle), s = Math.sin(angle);
+        return v.mul(c).add(axis.cross(v).mul(s)).add(axis.mul(axis.dot(v) * (1 - c)));
+    }
+
     private Vec3 constrainVector(Vec3 v) {
         if (axis == null) return v;
         Vec3 a = switch (axis) { case X -> Vec3.UNIT_X; case Y -> Vec3.UNIT_Y; case Z -> Vec3.UNIT_Z; };
@@ -114,18 +196,55 @@ public final class TransformSession {
 
     // ---------------------------------------------------------------- finish
 
-    /** Commit as a single undoable {@link TransformCommand}. */
     public void commit(CommandStack stack) {
-        if (stack != null) {
+        if (stack == null) return;
+        if (elementMode) {
+            Vec3[] afterPos = new Vec3[affectedVerts.length];
+            for (int i = 0; i < affectedVerts.length; i++) afterPos[i] = object.mesh.vertex(affectedVerts[i]).position;
+            // only commit if changed
+            boolean changed = false;
+            for (int i = 0; i < affectedVerts.length; i++) {
+                if (beforeLocalPos[i].distance(afterPos[i]) > 1e-12) { changed = true; break; }
+            }
+            if (!changed) return;
+            stack.execute(new ElementMoveCommand(object, affectedVerts, beforeLocalPos, afterPos, name()));
+        } else {
             stack.execute(new TransformCommand(object, before, object.transform.copy(), name()));
         }
     }
 
-    /** Restore original transform. */
-    public void cancel() { object.transform.copyFrom(before); }
+    public void cancel() {
+        if (elementMode) {
+            for (int i = 0; i < affectedVerts.length; i++) object.mesh.vertex(affectedVerts[i]).position = beforeLocalPos[i];
+            object.mesh.rebuild();
+        } else {
+            object.transform.copyFrom(before);
+        }
+    }
 
     public String name() {
-        return switch (mode) { case GRAB -> "Grab"; case ROTATE -> "Rotate"; case SCALE -> "Scale"; }
-                + " " + object.name;
+        String base = switch (mode) { case GRAB -> "Grab"; case ROTATE -> "Rotate"; case SCALE -> "Scale"; };
+        return base + (elementMode ? " Elements" : "") + " " + object.name;
+    }
+
+    /** Undoable element vertex-position command. */
+    static final class ElementMoveCommand implements Command {
+        private final SceneObject obj;
+        private final int[] verts;
+        private final Vec3[] before;
+        private final Vec3[] after;
+        private final String name;
+        ElementMoveCommand(SceneObject obj, int[] verts, Vec3[] before, Vec3[] after, String name) {
+            this.obj = obj; this.verts = verts; this.before = before; this.after = after; this.name = name;
+        }
+        @Override public void execute() { apply(after); }
+        @Override public void undo() { apply(before); }
+        @Override public String name() { return name; }
+        private void apply(Vec3[] pos) {
+            for (int i = 0; i < verts.length; i++) {
+                if (verts[i] < obj.mesh.vertexCount()) obj.mesh.vertex(verts[i]).position = pos[i];
+            }
+            obj.mesh.rebuild();
+        }
     }
 }

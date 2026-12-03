@@ -675,6 +675,22 @@ public final class SelfTest {
         com.threedjava.render.ScreenPoint spF = vp.projectToScreen(fc, vpMat, obj.modelMatrix());
         int fi = com.threedjava.render.ElementPicker.pickFace(obj, vp, (int)spF.x, (int)spF.y);
         check(fi >= 0, "pick face returns id");
+
+        // Element transform: G moves selected vertex
+        com.threedjava.scene.SceneObject obj2 = scene.addPrimitive(com.threedjava.mesh.PrimitiveType.CUBE, "Cube2");
+        scene.setActive(obj2);
+        for (com.threedjava.mesh.Vertex v : obj2.mesh.vertices()) v.selected = false;
+        obj2.mesh.vertex(0).selected = true;
+        com.threedjava.math.Vec3 v0before = obj2.mesh.vertex(0).position;
+        com.threedjava.edit.TransformSession ts = new com.threedjava.edit.TransformSession(obj2, com.threedjava.edit.TransformSession.Mode.GRAB, null, false);
+        check(ts.elementMode(), "transform session detects element mode");
+        ts.drag(20, 0, 0.01, com.threedjava.math.Vec3.UNIT_X, com.threedjava.math.Vec3.UNIT_Y);
+        check(obj2.mesh.vertex(0).position.distance(v0before) > 1e-6, "element grab moves selected vertex");
+        com.threedjava.edit.CommandStack cs2 = new com.threedjava.edit.CommandStack();
+        ts.commit(cs2);
+        check(cs2.canUndo(), "element grab commits undo");
+        cs2.undo();
+        check(obj2.mesh.vertex(0).position.distance(v0before) < 1e-6, "element grab undo restores");
     }
 
     private static void checkNoDegenerate(Mesh m, String label) {

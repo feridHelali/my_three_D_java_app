@@ -21,3 +21,6 @@
 
 ## Refactor
 - see [gaps.md](gaps.md). 
+
+## Element transforms
+- [x] TransformSession element mode: grab/rotate/scale selected vertices/edges/faces with undo.
