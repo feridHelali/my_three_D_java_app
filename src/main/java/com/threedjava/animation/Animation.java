@@ -22,6 +22,8 @@ public final class Animation {
 
     private final List<Keyframe> keyframes = new ArrayList<>();
 
+    public Interpolation interpolation = Interpolation.LINEAR;
+
     public void insertKeyframe(int frame, Transform transform) {
         keyframes.removeIf(k -> k.frame == frame);
         keyframes.add(new Keyframe(frame, transform));
@@ -29,6 +31,8 @@ public final class Animation {
     }
 
     public List<Keyframe> keyframes() { return keyframes; }
+
+    public void removeKeyframe(int frame) { keyframes.removeIf(k -> k.frame == frame); }
 
     /** Sample interpolated transform at {@code frame} (linear between keyframes; clamped ends). */
     public Transform sample(int frame) {
@@ -41,6 +45,7 @@ public final class Animation {
             Keyframe a = keyframes.get(i), b = keyframes.get(i + 1);
             if (frame >= a.frame && frame <= b.frame) {
                 double t = b.frame == a.frame ? 0 : (double) (frame - a.frame) / (b.frame - a.frame);
+                t = ease(t);
                 Transform out = new Transform();
                 out.position = a.transform.position.lerp(b.transform.position, t);
                 out.rotation = a.transform.rotation.lerp(b.transform.rotation, t);
@@ -53,6 +58,16 @@ public final class Animation {
 
     public void setCurrentFrame(int frame) { this.currentFrame = Math.max(0, Math.min(frameCount, frame)); }
     public Transform sampleCurrent() { return sample(currentFrame); }
+
+    private double ease(double t) {
+        return switch (interpolation == null ? Interpolation.LINEAR : interpolation) {
+            case LINEAR, BEZIER -> t; // bezier scaffold
+            case STEP -> 0.0;
+            case EASE_IN -> t * t;
+            case EASE_OUT -> 1 - (1 - t) * (1 - t);
+            case EASE_IN_OUT -> t < 0.5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2;
+        };
+    }
 
     /** Apply sampled transform at {@code frame} to a scene object. */
     public void applyTo(com.threedjava.scene.SceneObject obj, int frame) {
