@@ -52,14 +52,15 @@ public final class MainFrame extends JFrame {
     private final JList<SceneObject> outliner = new JList<>(outlinerModel);
 
     public MainFrame() {
-        super("three_d_java — mesh editor (no shading)");
+        super("three_d_java — mesh editor");
         setDefaultCloseOperation(JFrame.EXIT_ON_CLOSE);
         setSize(1100, 720);
         // fullscreen on launch
         setUndecorated(true);
         setExtendedState(JFrame.MAXIMIZED_BOTH);
 
-        // seed a cube
+        // just a cube on the scene
+        scene.clear();
         scene.addPrimitive(PrimitiveType.CUBE, "Cube");
         scene.frameAll();
 
