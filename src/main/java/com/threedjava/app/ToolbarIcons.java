@@ -3,36 +3,62 @@ package com.threedjava.app;
 import javax.swing.Icon;
 import javax.swing.ImageIcon;
 import java.awt.Color;
-import java.awt.Component;
 import java.awt.Graphics2D;
+import java.awt.RenderingHints;
 import java.awt.image.BufferedImage;
 
-/** Simple procedural icons (no external assets). 16x16. */
+/** Simple procedural icons (no external assets). Contrast + fallback; renders reliably. */
 public final class ToolbarIcons {
 
-    public static final int SIZE = 16;
+    public static final int SIZE = 24;
 
     private ToolbarIcons() { }
 
-    public static Icon forCommand(String id) {
-        BufferedImage img = new BufferedImage(SIZE, SIZE, BufferedImage.TYPE_INT_ARGB);
+    public static Icon forCommand(String id) { return new ImageIcon(render(id)); }
+
+    public static BufferedImage render(String id) {
+        BufferedImage img = new BufferedImage(SIZE, SIZE, BufferedImage.TYPE_INT_RGB);
         Graphics2D g = img.createGraphics();
-        g.setColor(Color.WHITE);
-        switch (id) {
-            case "select" -> { g.drawRect(3,3,9,9); }
-            case "move" -> { g.drawLine(8,2,8,14); g.drawLine(2,8,14,8); g.drawLine(8,2,6,4); g.drawLine(8,2,10,4); g.drawLine(8,14,6,12); g.drawLine(8,14,10,12); }
-            case "rotate" -> { g.drawArc(3,3,10,10,30,240); }
-            case "scale" -> { g.drawRect(3,3,5,5); g.drawRect(8,8,5,5); }
-            case "add" -> { g.drawRect(3,3,10,10); g.drawLine(8,5,8,11); g.drawLine(5,8,11,8); }
-            case "extrude" -> { g.drawRect(3,8,6,5); g.drawLine(6,8,6,3); g.drawLine(6,3,10,3); }
-            case "subdivide" -> { g.drawRect(3,3,10,10); g.drawLine(8,3,8,13); g.drawLine(3,8,13,8); }
-            case "mesh" -> { g.drawRect(3,3,10,10); g.drawLine(3,8,13,8); g.drawLine(8,3,8,13); }
-            default -> { g.drawRect(3,3,10,10); }
-        }
-        g.dispose();
-        return new ImageIcon(img);
+        try {
+            g.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+            // background chip for contrast on any LAF/theme
+            g.setColor(new Color(0xF0F0F0));
+            g.fillRect(0, 0, SIZE, SIZE);
+            g.setColor(new Color(0xC8C8C8));
+            g.drawRect(0, 0, SIZE - 1, SIZE - 1);
+            g.setColor(new Color(0x202020)); // dark foreground
+            g.setStroke(new java.awt.BasicStroke(2.0f));
+            drawGlyph(g, id == null ? "" : id);
+            // fallback letter if unknown
+            if (!known(id)) {
+                g.setColor(new Color(0x202020));
+                g.setFont(g.getFont().deriveFont(java.awt.Font.BOLD, 12f));
+                String ch = (id == null || id.isEmpty()) ? "?" : id.substring(0, 1).toUpperCase();
+                g.drawString(ch, 7, 17);
+            }
+        } finally { g.dispose(); }
+        return img;
     }
 
-    // referenced to keep Component import
-    @SuppressWarnings("unused") private static Component noop() { return null; }
+    private static boolean known(String id) {
+        return switch (id == null ? "" : id) {
+            case "select","move","rotate","scale","add","extrude","subdivide","mesh" -> true;
+            default -> false;
+        };
+    }
+
+    private static void drawGlyph(Graphics2D g, String id) {
+        int s = SIZE;
+        switch (id) {
+            case "select" -> { int[] xs={5,5,17,11,17,5}; int[] ys={4,19,13,13,19,4}; g.fillPolygon(xs,ys,6); }
+            case "move" -> { g.drawLine(s/2,3,s/2,s-3); g.drawLine(3,s/2,s-3,s/2); g.drawLine(s/2,3,s/2-3,6); g.drawLine(s/2,3,s/2+3,6); g.drawLine(s/2,s-3,s/2-3,s-6); g.drawLine(s/2,s-3,s/2+3,s-6); g.drawLine(3,s/2,6,s/2-3); g.drawLine(3,s/2,6,s/2+3); g.drawLine(s-3,s/2,s-6,s/2-3); g.drawLine(s-3,s/2,s-6,s/2+3); }
+            case "rotate" -> { g.drawArc(4,4,s-8,s-8,30,240); g.drawLine(s-6,6,s-4,9); g.drawLine(s-6,6,s-3,4); }
+            case "scale" -> { g.drawRect(4,4,5,5); g.drawRect(s-9,s-9,5,5); g.drawLine(9,9,s-9,s-9); }
+            case "add" -> { g.drawRect(4,4,s-8,s-8); g.drawLine(s/2,7,s/2,s-7); g.drawLine(7,s/2,s-7,s/2); }
+            case "extrude" -> { g.drawRect(4,11,8,8); g.drawLine(8,11,8,4); g.drawLine(8,4,14,4); }
+            case "subdivide" -> { g.drawRect(4,4,s-8,s-8); g.drawLine(s/2,4,s/2,s-4); g.drawLine(4,s/2,s-4,s/2); }
+            case "mesh" -> { g.drawRect(4,4,s-8,s-8); g.drawLine(4,s/2,s-4,s/2); g.drawLine(s/2,4,s/2,s-4); }
+            default -> { }
+        }
+    }
 }

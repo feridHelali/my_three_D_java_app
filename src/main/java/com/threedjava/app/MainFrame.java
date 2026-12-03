@@ -82,6 +82,7 @@ public final class MainFrame extends JFrame {
         add(buildToolBar(), BorderLayout.NORTH);
         add(buildLeftToolBar(), BorderLayout.WEST);
         add(split, BorderLayout.CENTER);
+        add(new TimelinePanel(), BorderLayout.SOUTH);
 
         applyTheme(Theme.best());
         refreshOutliner();
@@ -246,8 +247,17 @@ public final class MainFrame extends JFrame {
     }
 
     private javax.swing.JButton iconButton(String id, String tooltip, java.awt.event.ActionListener l) {
-        javax.swing.JButton b = new javax.swing.JButton(ToolbarIcons.forCommand(id));
-        b.setToolTipText(tooltip); b.setFocusable(false);
+        javax.swing.JButton b = new javax.swing.JButton(tooltip, ToolbarIcons.forCommand(id));
+        b.setToolTipText(tooltip);
+        b.setFocusable(false);
+        b.setOpaque(true);
+        b.setBorderPainted(true);
+        b.setContentAreaFilled(true);
+        b.setHorizontalAlignment(javax.swing.SwingConstants.LEFT);
+        b.setIconTextGap(6);
+        b.setPreferredSize(new java.awt.Dimension(150, 32));
+        b.setMinimumSize(new java.awt.Dimension(150, 32));
+        b.setMargin(new java.awt.Insets(2, 6, 2, 6));
         if (l != null) b.addActionListener(l);
         return b;
     }

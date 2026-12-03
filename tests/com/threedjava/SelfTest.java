@@ -62,6 +62,7 @@ public final class SelfTest {
         testHalfEdge();
         testCSG();
         testAnimation();
+        testToolbarIcons();
 
         System.out.println("== passed=" + passed + " failed=" + failed + " ==");
         if (failed == 0) System.out.println("ALL SELF-TESTS PASSED");
@@ -576,6 +577,21 @@ public final class SelfTest {
         check(approx(mid.position.x, 5.0, 1e-9), "animation linear sample mid=5 (got " + mid.position.x + ")");
         check(approx(anim.sample(0).position.x, 0.0) && approx(anim.sample(100).position.x, 10.0), "animation clamp ends");
         check(approx(anim.sample(9999).position.x, 10.0), "animation clamp beyond last");
+    }
+
+    private static void testToolbarIcons() {
+        java.awt.image.BufferedImage img = com.threedjava.app.ToolbarIcons.render("move");
+        check(img.getWidth() == com.threedjava.app.ToolbarIcons.SIZE, "icon width");
+        check(img.getHeight() == com.threedjava.app.ToolbarIcons.SIZE, "icon height");
+        // non-blank: has background + dark foreground pixels
+        boolean hasBg = false, hasFg = false;
+        for (int y = 0; y < img.getHeight(); y++) for (int x = 0; x < img.getWidth(); x++) {
+            int rgb = img.getRGB(x, y) & 0xFFFFFF;
+            if (rgb == 0xF0F0F0) hasBg = true;
+            if (rgb == 0x202020) hasFg = true;
+        }
+        check(hasBg && hasFg, "icon rendered non-blank");
+        check(com.threedjava.app.ToolbarIcons.forCommand("select") != null, "forCommand returns icon");
     }
 
     // ---------------------------------------------------------------- helpers
