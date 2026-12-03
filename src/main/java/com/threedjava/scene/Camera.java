@@ -81,6 +81,19 @@ public final class Camera {
         orthoScale = r * 1.2;
     }
 
+    /** Apply a Blender-style view preset (numeric pad). Keeps target/distance. */
+    public void applyViewPreset(ViewPreset preset) {
+        switch (preset == null ? ViewPreset.FRONT_RIGHT_TOP_USER : preset) {
+            case FRONT -> { yaw = Math.toRadians(90); pitch = 0; }      // look along +Y? front
+            case BACK -> { yaw = Math.toRadians(-90); pitch = 0; }
+            case LEFT -> { yaw = Math.toRadians(180); pitch = 0; }
+            case RIGHT -> { yaw = 0; pitch = 0; }
+            case TOP -> { yaw = 0; pitch = Math.toRadians(89.5); }
+            case BOTTOM -> { yaw = 0; pitch = Math.toRadians(-89.5); }
+            case FRONT_RIGHT_TOP_USER -> { yaw = Math.toRadians(45); pitch = Math.toRadians(30); }
+        }
+    }
+
     public Camera copy() {
         Camera c = new Camera();
         c.target = target; c.distance = distance; c.yaw = yaw; c.pitch = pitch;

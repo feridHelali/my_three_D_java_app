@@ -17,6 +17,8 @@ public final class Scene {
     private SceneObject active;
     private EditMode editMode = EditMode.OBJECT;
     private ElementMode elementMode = ElementMode.VERTEX;
+    private final Cursor3D cursor = new Cursor3D();
+    private Pivot pivot = Pivot.OBJECT_ORIGIN;
 
     public Camera camera() { return camera; }
     public List<SceneObject> objects() { return objects; }
@@ -68,6 +70,10 @@ public final class Scene {
         return sel;
     }
 
+    public Cursor3D cursor() { return cursor; }
+    public Pivot pivot() { return pivot; }
+    public void setPivot(Pivot pivot) { this.pivot = pivot; }
     public void clearSelection() { for (SceneObject o : objects) o.selected = false; }
     public void selectAll() { for (SceneObject o : objects) o.selected = true; }
+    public void invertSelection() { for (SceneObject o : objects) o.selected = !o.selected; }
 }
