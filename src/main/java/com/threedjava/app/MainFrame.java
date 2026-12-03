@@ -74,9 +74,11 @@ public final class MainFrame extends JFrame {
             viewportPanel.repaint();
         });
 
+        // outliner on the RIGHT
         JSplitPane split = new JSplitPane(JSplitPane.HORIZONTAL_SPLIT,
-                new JScrollPane(outliner), viewportPanel);
-        split.setDividerLocation(220);
+                viewportPanel, new JScrollPane(outliner));
+        split.setDividerLocation(880);
+        split.setResizeWeight(1.0);
         outliner.setBorder(BorderFactory.createTitledBorder("Outliner"));
 
         setJMenuBar(buildMenuBar());
@@ -182,6 +184,11 @@ public final class MainFrame extends JFrame {
             gizmoMenu.add(item(c.name(), 0, 0, e -> viewportPanel.gizmo().setCorner(c)));
         }
         view.add(gizmoMenu);
+        JMenu renderModeMenu = new JMenu("Render Mode");
+        renderModeMenu.add(item("Wireframe", 0, 0, e -> viewportPanel.renderer().renderMode = com.threedjava.render.RenderMode.WIREFRAME));
+        renderModeMenu.add(item("Solid", 0, 0, e -> viewportPanel.renderer().renderMode = com.threedjava.render.RenderMode.SOLID));
+        renderModeMenu.add(item("Edit", 0, 0, e -> { viewportPanel.renderer().renderMode = com.threedjava.render.RenderMode.EDIT; scene.setEditMode(EditMode.EDIT); }));
+        view.add(renderModeMenu);
         bar.add(view);
 
         return bar;
@@ -231,6 +238,11 @@ public final class MainFrame extends JFrame {
         bar.add(iconButton("move", "Move (G)", e -> viewportPanel.activateTransformTool(com.threedjava.edit.TransformSession.Mode.GRAB)));
         bar.add(iconButton("rotate", "Rotate (R)", e -> viewportPanel.activateTransformTool(com.threedjava.edit.TransformSession.Mode.ROTATE)));
         bar.add(iconButton("scale", "Scale (S)", e -> viewportPanel.activateTransformTool(com.threedjava.edit.TransformSession.Mode.SCALE)));
+        bar.addSeparator();
+        // element selection modes: vertex / edge / hole(face) + icons + shortcuts
+        bar.add(iconButton("select-vertex", "Select Vertex", e -> selectElementMode(com.threedjava.scene.ElementMode.VERTEX)));
+        bar.add(iconButton("select-edge", "Select Edge", e -> selectElementMode(com.threedjava.scene.ElementMode.EDGE)));
+        bar.add(iconButton("select-hole", "Select Hole / Face", e -> selectElementMode(com.threedjava.scene.ElementMode.FACE)));
         bar.addSeparator();
         // sub-menu: add primitives
         javax.swing.JPopupMenu addMenu = new javax.swing.JPopupMenu();
@@ -306,6 +318,12 @@ public final class MainFrame extends JFrame {
             JOptionPane.showMessageDialog(this, "Export failed: " + ex.getMessage(),
                     "Error", JOptionPane.ERROR_MESSAGE);
         }
+    }
+
+    private void selectElementMode(com.threedjava.scene.ElementMode em) {
+        scene.setEditMode(EditMode.EDIT);
+        scene.setElementMode(em);
+        viewportPanel.repaint();
     }
 
     private void installContextMenus() {

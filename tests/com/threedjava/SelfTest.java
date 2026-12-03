@@ -63,6 +63,7 @@ public final class SelfTest {
         testCSG();
         testAnimation();
         testToolbarIcons();
+        testTwoAtoms();
 
         System.out.println("== passed=" + passed + " failed=" + failed + " ==");
         if (failed == 0) System.out.println("ALL SELF-TESTS PASSED");
@@ -592,6 +593,25 @@ public final class SelfTest {
         }
         check(hasBg && hasFg, "icon rendered non-blank");
         check(com.threedjava.app.ToolbarIcons.forCommand("select") != null, "forCommand returns icon");
+    }
+
+    private static void testTwoAtoms() {
+        com.threedjava.scene.Scene scene = new com.threedjava.scene.Scene();
+        java.util.List<com.threedjava.animation.Atom> atoms = com.threedjava.animation.Atom.twoAtoms(scene);
+        check(atoms.size() == 2, "two atoms");
+        check(com.threedjava.animation.Atom.ELECTRON_COUNT == 12, "12 electrons each");
+        check(com.threedjava.animation.Atom.DEFAULT_FRAMES == 1200, "atom 1200 frames");
+        for (com.threedjava.animation.Atom a : atoms) check(a.electrons.size() == 12, "atom has 12 electrons");
+        // electrons navigate around nucleus
+        com.threedjava.animation.Atom a = atoms.get(0);
+        Vec3 c = a.center; double r = a.orbitRadius;
+        Vec3 e0 = a.orbitPosition(0, 0, c, r); Vec3 e0mid = a.orbitPosition(0, 600, c, r);
+        check(approx(e0.distance(c), r, 1e-6) || e0.distance(c) < r * 2, "electron orbit radius-ish");
+        check(e0.distance(e0mid) > 0.01, "electron navigates (moves over frames)");
+        // applyFrame moves electrons
+        Vec3 before = a.electrons.get(0).transform.position; a.applyFrame(100); Vec3 after = a.electrons.get(0).transform.position;
+        check(before.distance(after) > 0.001, "applyFrame moves electrons");
+        check(a.buildAnimations().size() == 12, "12 animations");
     }
 
     // ---------------------------------------------------------------- helpers

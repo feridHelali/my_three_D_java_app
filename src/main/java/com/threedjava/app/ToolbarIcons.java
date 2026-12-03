@@ -42,7 +42,7 @@ public final class ToolbarIcons {
 
     private static boolean known(String id) {
         return switch (id == null ? "" : id) {
-            case "select","move","rotate","scale","add","extrude","subdivide","mesh" -> true;
+            case "select","move","rotate","scale","add","extrude","subdivide","mesh","select-vertex","select-edge","select-hole","select-face" -> true;
             default -> false;
         };
     }
@@ -58,6 +58,9 @@ public final class ToolbarIcons {
             case "extrude" -> { g.drawRect(4,11,8,8); g.drawLine(8,11,8,4); g.drawLine(8,4,14,4); }
             case "subdivide" -> { g.drawRect(4,4,s-8,s-8); g.drawLine(s/2,4,s/2,s-4); g.drawLine(4,s/2,s-4,s/2); }
             case "mesh" -> { g.drawRect(4,4,s-8,s-8); g.drawLine(4,s/2,s-4,s/2); g.drawLine(s/2,4,s/2,s-4); }
+            case "select-vertex" -> { g.fillOval(s/2-3,s/2-3,6,6); g.drawRect(4,4,s-8,s-8); }
+            case "select-edge" -> { g.drawRect(4,4,s-8,s-8); g.setColor(new java.awt.Color(0x0063E1)); g.setStroke(new java.awt.BasicStroke(3f)); g.drawLine(4,4,s-4,4); }
+            case "select-hole", "select-face" -> { g.drawRect(4,4,s-8,s-8); g.setColor(new java.awt.Color(0x0063E1)); g.fillRect(8,8,s-16,s-16); }
             default -> { }
         }
     }

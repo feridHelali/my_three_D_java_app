@@ -20,6 +20,8 @@ import java.awt.RenderingHints;
 public final class WireframeRenderer implements Renderer {
 
     public final RenderStyle style = new RenderStyle();
+    /** render mode. */
+    public com.threedjava.render.RenderMode renderMode = com.threedjava.render.RenderMode.WIREFRAME;
 
     @Override public void render(Scene scene, Viewport viewport, Graphics2D g) {
         if (viewport.width <= 0 || viewport.height <= 0) return;
@@ -60,8 +62,8 @@ public final class WireframeRenderer implements Renderer {
 
         boolean sel = obj.selected;
 
-        // optional UNLIT flat fill (no shading)
-        if (style.flatFill) {
+        // optional fill; SOLID => fill; UNLIT unless shading layer
+        if (style.flatFill || renderMode == com.threedjava.render.RenderMode.SOLID) {
             g.setColor(style.flatFillColor);
             for (int[] tri : mesh.triangulated()) {
                 ScreenPoint a = pts[tri[0]], b = pts[tri[1]], c = pts[tri[2]];
