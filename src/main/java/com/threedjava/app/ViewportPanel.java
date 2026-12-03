@@ -92,7 +92,7 @@ public final class ViewportPanel extends JPanel {
                 if (e.getButton() == MouseEvent.BUTTON1 && !isPanGesture(e)) {
                     // 3-axis gizmo first: grab an arrow/center to control transform
                     com.threedjava.render.Gizmo.Handle h = gizmo.hitTest(
-                            e.getX(), e.getY(), Math.max(1, getWidth()), Math.max(1, getHeight()));
+                            e.getX(), e.getY(), Math.max(1, getWidth()), Math.max(1, getHeight()), scene.camera());
                     SceneObject sel = scene.active();
                     if (h != com.threedjava.render.Gizmo.Handle.NONE && sel != null && sel.selected) {
                         transforming = new TransformSession(sel, gizmoMode(), axisForHandle(h), snapBase);
@@ -348,7 +348,7 @@ public final class ViewportPanel extends JPanel {
             g.dispose();
         }
         g0.drawImage(img, 0, 0, null);
-        if (g0 instanceof java.awt.Graphics2D g2) gizmo.render(g2, w, h);
+        if (g0 instanceof java.awt.Graphics2D g2) gizmo.render(g2, w, h, scene.camera());
     }
 
     /** Exposed for tests. */

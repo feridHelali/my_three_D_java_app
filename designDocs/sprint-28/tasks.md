@@ -4,7 +4,7 @@
 - [x] absolute-total-drag; move-with-mouse; single undo on release. 
 - [x] gizmo `hitTest` -> `TransformSession`. 
 - [x] right-orbit; G/R/S. 
-- [ ] full gizmo rendering (still gap). 
+- [x] view-synced gizmo rendering/hit-test (camera-aware); drag wired. (polish ongoing)
 
 ## Rendering
 - [x] `RenderMode` WIREFRAME/SOLID/EDIT. 

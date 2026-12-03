@@ -69,6 +69,7 @@ Focus: control, rendering, editing, one element selection.
 ## Known
 - control / rendering / editing / one element selection not working as expected
 ## Fixed in this pass
+- [x] Gizmo: view-synced render/hitTest (camera-aware axes, foreshortening), backward-compatible overloads.
 - [x] RenderMode menu items repaint viewport; Wireframe/Solid/Edit sync flatFill.
 - [x] Edit mode / element mode menu items repaint.
 - [x] Gizmo menu items repaint.
