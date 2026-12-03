@@ -21,7 +21,7 @@ Sprints 1–2 done + committed; **Sprint 3 is next.**
 | S07 | Selection & navigation | 🔨 in progress |
 | S08 | Persistence & IO | 🔨 in progress |
 | S09 | UX & undo depth | 🔨 in progress |
-| S10 | QA, packaging, docs | ⬜ planned |
+| S10 | QA, packaging, docs | 🔨 in progress |
 | S11 | Performance & scale | ⬜ planned |
 
 ---
