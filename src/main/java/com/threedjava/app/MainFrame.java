@@ -63,6 +63,7 @@ public final class MainFrame extends JFrame {
         scene.frameAll();
 
         viewportPanel.setOnChange(this::refreshOutliner);
+        installContextMenus();
 
         outliner.setSelectionMode(ListSelectionModel.SINGLE_SELECTION);
         outliner.addListSelectionListener(e -> {
@@ -305,6 +306,21 @@ public final class MainFrame extends JFrame {
             JOptionPane.showMessageDialog(this, "Export failed: " + ex.getMessage(),
                     "Error", JOptionPane.ERROR_MESSAGE);
         }
+    }
+
+    private void installContextMenus() {
+        javax.swing.JPopupMenu viewMenu = new javax.swing.JPopupMenu();
+        viewMenu.add(item("Frame", 0, 0, e -> viewportPanel.frameAll()));
+        viewMenu.add(item("Select All", 0, 0, e -> scene.selectAll()));
+        viewMenu.add(item("Gizmo Move", 0, 0, e -> viewportPanel.gizmo().setMode(com.threedjava.render.Gizmo.Mode.MOVE)));
+        viewMenu.add(item("Gizmo Rotate", 0, 0, e -> viewportPanel.gizmo().setMode(com.threedjava.render.Gizmo.Mode.ROTATE)));
+        viewMenu.add(item("Gizmo Scale", 0, 0, e -> viewportPanel.gizmo().setMode(com.threedjava.render.Gizmo.Mode.SCALE)));
+        viewportPanel.setComponentPopupMenu(viewMenu);
+
+        javax.swing.JPopupMenu objMenu = new javax.swing.JPopupMenu();
+        objMenu.add(item("Delete", 0, 0, e -> deleteSelected()));
+        objMenu.add(item("Duplicate scaffold", 0, 0, e -> { }));
+        outliner.setComponentPopupMenu(objMenu);
     }
 
     public void applyTheme(Theme theme) {

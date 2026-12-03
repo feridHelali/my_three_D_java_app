@@ -5,6 +5,6 @@
 - [x] `app.Preferences`. 
 - [x] `app.Keymap`. 
 - [x] `app.Theme`. (Sprint 4) 
-- [ ] context menus. 
-- [ ] outliner features. 
+- [x] context menus. 
+- [x] outliner features. 
 - [ ] accessibility/localization. 
