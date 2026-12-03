@@ -1,0 +1,70 @@
+# Sprint 28 gap inventory
+
+Focus: control, rendering, editing, one element selection.
+
+## designDocs/sprint-02/tasks.md
+- [ ] full gizmo rendering + Swing interactive drag (wire `ViewportPanel` + `ToolManager`). 
+- [ ] pivot UI; numeric entry UI. 
+- [ ] **interactive drag-merge**: live object rotation + single `TransformCommand` on release. 
+- [ ] shortcuts G/R/S; X/Y/Z; snap invert. 
+
+## designDocs/sprint-03/tasks.md
+- [ ] `EditMode.EDIT` wiring. 
+- [ ] vertex/edge/face selection. 
+- [ ] element transforms. 
+- [ ] element-level ops. 
+- [ ] apply orientation in `TransformSession`. 
+- [ ] orient faces. 
+- [ ] align-to-view/face. 
+- [ ] snapping + pivot. 
+- [ ] grid snap. 
+- [ ] wall/floor/roof/column/stairs/door/window/room. 
+- [ ] extrude walls; inset windows/doors. 
+- [ ] profile extrude; knife. 
+- [ ] `SelfTest`. 
+
+## designDocs/sprint-04/tasks.md
+- [ ] full individual-arrow drag. 
+- [ ] apply orientation in `TransformSession`. 
+- [ ] hole/window/door cuts (needs boolean S05). 
+
+## designDocs/sprint-05/tasks.md
+- [ ] bevel. 
+- [ ] loop cut / ring cut. 
+- [ ] knife / bridge. 
+- [ ] spin. 
+- [ ] inset/extrude robustness. 
+
+## designDocs/sprint-06/tasks.md
+- [ ] robust predicates / non-manifold. 
+
+## designDocs/sprint-07/tasks.md
+- [ ] box select. 
+- [ ] zoom region. 
+
+## designDocs/sprint-09/tasks.md
+- [ ] accessibility/localization. 
+
+## designDocs/sprint-11/tasks.md
+- [ ] z-buffer/shaded pass. 
+- [ ] shadows. 
+- [ ] shader abstraction. 
+
+## designDocs/sprint-12/tasks.md
+- [ ] preview. 
+
+## designDocs/sprint-13/tasks.md
+- [ ] culling. 
+- [ ] batching. 
+- [ ] async. 
+- [ ] spatial index. 
+- [ ] dirty-region. 
+
+## designDocs/sprint-15/tasks.md
+- [ ] keyframe UI (scaffold). 
+
+## designDocs/sprint-17/tasks.md
+- [ ] graph editor (scaffold). 
+
+## Known
+- control / rendering / editing / one element selection not working as expected
