@@ -60,6 +60,7 @@ public final class SelfTest {
         testGizmoAndElements();
         testSprint5Enhancements();
         testHalfEdge();
+        testCSG();
 
         System.out.println("== passed=" + passed + " failed=" + failed + " ==");
         if (failed == 0) System.out.println("ALL SELF-TESTS PASSED");
@@ -541,6 +542,24 @@ public final class SelfTest {
         // next/prev consistency
         boolean ok = true; for (com.threedjava.mesh.HalfEdge he : hem.halfEdges) if (he.next == null || he.prev == null || he.next.prev != he) { ok=false; break; }
         check(ok, "half-edge next/prev consistent");
+    }
+
+    private static void testCSG() {
+        com.threedjava.mesh.Mesh a = com.threedjava.mesh.PrimitiveFactory.cube(2.0);
+        com.threedjava.mesh.Mesh b = com.threedjava.mesh.PrimitiveFactory.cube(2.0);
+        b.translate(new Vec3(5,0,0)); // disjoint
+
+        // union combines
+        com.threedjava.mesh.Mesh u = com.threedjava.mesh.CSG.union(a, b);
+        check(u.vertexCount() >= a.vertexCount(), "csg union");
+        // disjoint subtract returns A
+        com.threedjava.mesh.Mesh s = com.threedjava.mesh.CSG.subtract(a, b);
+        check(s.faceCount() == a.faceCount(), "csg subtract disjoint returns A");
+        // disjoint intersect empty
+        com.threedjava.mesh.Mesh i = com.threedjava.mesh.CSG.intersect(a, b);
+        check(i.faceCount() == 0, "csg intersect disjoint empty");
+        // boundsIntersect
+        check(com.threedjava.mesh.CSG.boundsIntersect(a.bounds(), a.bounds()), "bounds intersect self");
     }
 
     // ---------------------------------------------------------------- helpers
