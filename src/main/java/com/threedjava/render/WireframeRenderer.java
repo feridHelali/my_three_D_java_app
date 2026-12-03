@@ -66,13 +66,26 @@ public final class WireframeRenderer implements Renderer {
         boolean solid = renderMode == com.threedjava.render.RenderMode.SOLID;
         boolean edit = renderMode == com.threedjava.render.RenderMode.EDIT || (scene != null && scene.editMode() == com.threedjava.scene.EditMode.EDIT);
         if (style.flatFill || solid) {
-            g.setColor(style.flatFillColor);
-            for (int[] tri : mesh.triangulated()) {
-                ScreenPoint a = pts[tri[0]], b = pts[tri[1]], c = pts[tri[2]];
-                if (a.behindCamera || b.behindCamera || c.behindCamera) continue;
-                int[] xs = {(int) Math.round(a.x), (int) Math.round(b.x), (int) Math.round(c.x)};
-                int[] ys = {(int) Math.round(a.y), (int) Math.round(b.y), (int) Math.round(c.y)};
-                g.fillPolygon(xs, ys, 3);
+            Vec3 lightDir = new Vec3(0.4, 0.3, 0.85).normalized();
+            java.awt.Color base = style.flatFillColor;
+            for (com.threedjava.mesh.Face f : mesh.faces()) {
+                // simple Lambert shading for solid mode
+                java.awt.Color fc = base;
+                if (solid) {
+                    Vec3 wn = model.transformVector(f.normal).normalized();
+                    double diff = Math.max(0.0, wn.dot(lightDir));
+                    double shade = 0.25 + 0.75 * diff;
+                    fc = shadeColor(base, shade);
+                }
+                g.setColor(fc);
+                int[] vIds = f.verts;
+                for (int i = 1; i + 1 < vIds.length; i++) {
+                    ScreenPoint a = pts[vIds[0]], b = pts[vIds[i]], c = pts[vIds[i + 1]];
+                    if (a.behindCamera || b.behindCamera || c.behindCamera) continue;
+                    int[] xs = {(int) Math.round(a.x), (int) Math.round(b.x), (int) Math.round(c.x)};
+                    int[] ys = {(int) Math.round(a.y), (int) Math.round(b.y), (int) Math.round(c.y)};
+                    g.fillPolygon(xs, ys, 3);
+                }
             }
         }
 
@@ -158,6 +171,13 @@ public final class WireframeRenderer implements Renderer {
         ScreenPoint pb = vp.projectToScreen(b, viewProj);
         if (pa.behindCamera || pb.behindCamera) return;
         g.drawLine((int) Math.round(pa.x), (int) Math.round(pa.y), (int) Math.round(pb.x), (int) Math.round(pb.y));
+    }
+
+    private static java.awt.Color shadeColor(java.awt.Color c, double factor) {
+        int r = (int) Math.max(0, Math.min(255, c.getRed() * factor));
+        int g = (int) Math.max(0, Math.min(255, c.getGreen() * factor));
+        int b = (int) Math.max(0, Math.min(255, c.getBlue() * factor));
+        return new java.awt.Color(r, g, b, c.getAlpha());
     }
 
 }

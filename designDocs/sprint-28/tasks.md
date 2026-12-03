@@ -8,7 +8,7 @@
 
 ## Rendering
 - [x] `RenderMode` WIREFRAME/SOLID/EDIT. 
-- [ ] shaded rendering polish (still gap). 
+- [x] basic Lambert shaded solid (fixed light, face normal); full S11 shadows/shaders still planned.
 
 ## Editing
 - [x] `EditMode`. 
