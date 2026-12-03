@@ -40,7 +40,7 @@ public final class WireframeRenderer implements Renderer {
 
         for (SceneObject obj : scene.objects()) {
             if (!obj.visible) continue;
-            renderObject(obj, viewport, vp, g);
+            renderObject(scene, obj, viewport, vp, g);
         }
 
         g.setRenderingHints(hints);
@@ -48,7 +48,7 @@ public final class WireframeRenderer implements Renderer {
 
     // ---------------------------------------------------------------- object
 
-    private void renderObject(SceneObject obj, Viewport vp, Mat4 viewProj, Graphics2D g) {
+    private void renderObject(Scene scene, SceneObject obj, Viewport vp, Mat4 viewProj, Graphics2D g) {
         Mesh mesh = obj.mesh;
         mesh.rebuild();
         int n = mesh.vertexCount();
@@ -62,8 +62,10 @@ public final class WireframeRenderer implements Renderer {
 
         boolean sel = obj.selected;
 
-        // optional fill; SOLID => fill; UNLIT unless shading layer
-        if (style.flatFill || renderMode == com.threedjava.render.RenderMode.SOLID) {
+        // render mode: WIREFRAME=no fill; SOLID=fill; EDIT=wireframe+elements
+        boolean solid = renderMode == com.threedjava.render.RenderMode.SOLID;
+        boolean edit = renderMode == com.threedjava.render.RenderMode.EDIT || (obj.mesh != null && scene.editMode() == com.threedjava.scene.EditMode.EDIT);
+        if (style.flatFill || solid) {
             g.setColor(style.flatFillColor);
             for (int[] tri : mesh.triangulated()) {
                 ScreenPoint a = pts[tri[0]], b = pts[tri[1]], c = pts[tri[2]];
@@ -74,7 +76,7 @@ public final class WireframeRenderer implements Renderer {
             }
         }
 
-        // edges
+        // edges (wireframe + edit; solid keeps outline too)
         g.setStroke(new BasicStroke(1.0f));
         for (Edge e : mesh.edges()) {
             ScreenPoint a = pts[e.a];
@@ -86,7 +88,7 @@ public final class WireframeRenderer implements Renderer {
         }
 
         // vertices
-        if (style.vertices) {
+        if (style.vertices || edit) {
             int r = sel ? 3 : 2;
             for (ScreenPoint p : pts) {
                 if (p.behindCamera) continue;
@@ -94,7 +96,6 @@ public final class WireframeRenderer implements Renderer {
                 g.fillRect((int) Math.round(p.x) - r, (int) Math.round(p.y) - r, r * 2, r * 2);
             }
         }
-
     }
 
     // ---------------------------------------------------------------- grid

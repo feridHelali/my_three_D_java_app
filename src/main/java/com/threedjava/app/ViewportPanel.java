@@ -1,5 +1,6 @@
 package com.threedjava.app;
 
+import com.threedjava.mesh.Mesh;
 import com.threedjava.edit.Command;
 import com.threedjava.edit.CommandStack;
 import com.threedjava.edit.Tool;
@@ -180,6 +181,30 @@ public final class ViewportPanel extends JPanel {
         });
     }
 
+    private void pickElement(int x, int y) {
+        SceneObject obj = scene.active();
+        if (obj == null) { // pick object first if none active
+            SceneObject hit = Picker.pickObject(scene, viewport, x, y);
+            if (hit == null) return;
+            scene.clearSelection(); hit.selected = true; scene.setActive(hit); obj = hit;
+        }
+        Mesh mesh = obj.mesh; mesh.rebuild();
+        for (com.threedjava.mesh.Vertex v : mesh.vertices()) v.selected = false;
+        for (com.threedjava.mesh.Edge ed : mesh.edges()) ed.selected = false;
+        for (com.threedjava.mesh.Face f : mesh.faces()) f.selected = false;
+        com.threedjava.scene.ElementMode em = scene.elementMode();
+        if (em == com.threedjava.scene.ElementMode.VERTEX) {
+            int vi = com.threedjava.render.ElementPicker.pickVertex(obj, viewport, x, y, 10.0);
+            if (vi >= 0) mesh.vertex(vi).selected = true;
+        } else if (em == com.threedjava.scene.ElementMode.EDGE) {
+            int ei = com.threedjava.render.ElementPicker.pickEdge(obj, viewport, x, y, 10.0);
+            if (ei >= 0 && ei < mesh.edgeCount()) mesh.edges().get(ei).selected = true;
+        } else { // FACE / hole
+            int fi = com.threedjava.render.ElementPicker.pickFace(obj, viewport, x, y);
+            if (fi >= 0 && fi < mesh.faceCount()) mesh.face(fi).selected = true;
+        }
+    }
+
     private TransformSession.Mode gizmoMode() {
         return switch (gizmo.mode()) {
             case MOVE -> TransformSession.Mode.GRAB;
@@ -242,6 +267,12 @@ public final class ViewportPanel extends JPanel {
 
     private void pickAt(int x, int y) {
         viewport.resize(Math.max(1, getWidth()), Math.max(1, getHeight()));
+        // element selection in EDIT mode
+        if (scene.editMode() == com.threedjava.scene.EditMode.EDIT) {
+            pickElement(x, y);
+            repaint(); onChange.run();
+            return;
+        }
         SceneObject hit = Picker.pickObject(scene, viewport, x, y);
         scene.clearSelection();
         if (hit != null) { hit.selected = true; scene.setActive(hit); }
