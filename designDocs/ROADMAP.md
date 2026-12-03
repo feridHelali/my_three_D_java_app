@@ -17,7 +17,7 @@ Sprints 1–2 done + committed; **Sprint 3 is next.**
 | S03 | Element-mode editing + orientation + building-oriented modelling | ✅ done |
 | S04 | Oriented modelling + gizmos + element commands + building-oriented modelling | ⬜ planned |
 | S05 | Mesh-enhancement depth (bevel, loop cut, extrude variants, Catmull-Clark) | 🔨 in progress |
-| S06 | Boolean CSG + half-edge + robust geometry kernel | ⬜ planned |
+| S06 | Boolean CSG + half-edge + robust geometry kernel | 🔨 in progress |
 | S07 | Selection & navigation | ⬜ planned |
 | S08 | Persistence & IO | ⬜ planned |
 | S09 | UX & undo depth | ⬜ planned |

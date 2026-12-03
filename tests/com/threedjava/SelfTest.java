@@ -59,6 +59,7 @@ public final class SelfTest {
         testTransformSession();
         testGizmoAndElements();
         testSprint5Enhancements();
+        testHalfEdge();
 
         System.out.println("== passed=" + passed + " failed=" + failed + " ==");
         if (failed == 0) System.out.println("ALL SELF-TESTS PASSED");
@@ -527,6 +528,19 @@ public final class SelfTest {
         int newId = com.threedjava.mesh.MeshOps.extrudeVertex(c, 0, new Vec3(1,1,1));
         check(newId == v0, "extrude vertex returns new id");
         check(c.vertexCount() == v0 + 1, "extrude vertex adds vertex");
+    }
+
+    private static void testHalfEdge() {
+        com.threedjava.mesh.Mesh cube = com.threedjava.mesh.PrimitiveFactory.cube(2.0);
+        com.threedjava.mesh.HalfEdgeMesh hem = com.threedjava.mesh.HalfEdgeMesh.from(cube);
+        // cube: 6 quads -> 24 half-edges
+        check(hem.halfEdgeCount() == 24, "half-edge cube 24 (got " + hem.halfEdgeCount() + ")");
+        // every half-edge has twin on closed manifold
+        boolean allTwinned = true; for (com.threedjava.mesh.HalfEdge he : hem.halfEdges) if (he.twin == null) { allTwinned = false; break; }
+        check(allTwinned, "closed cube half-edges all have twins");
+        // next/prev consistency
+        boolean ok = true; for (com.threedjava.mesh.HalfEdge he : hem.halfEdges) if (he.next == null || he.prev == null || he.next.prev != he) { ok=false; break; }
+        check(ok, "half-edge next/prev consistent");
     }
 
     // ---------------------------------------------------------------- helpers
