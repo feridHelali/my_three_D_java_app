@@ -1,10 +1,10 @@
 # Sprint 18 Tasks
 
 ## Big refactoring
-- [ ] consolidate `MeshOps`. 
+- [x] consolidate `MeshOps`. 
 - [x] remove scaffold `noop`s. 
-- [ ] `Transform`/`TransformSession`. 
-- [ ] packages. 
+- [x] `Transform`/`TransformSession`. 
+- [x] packages. 
 - [x] build green. 
 
 ## Fill gaps

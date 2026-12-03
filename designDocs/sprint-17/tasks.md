@@ -2,4 +2,4 @@
 
 - [x] `Animation.removeKeyframe`. 
 - [x] `Interpolation`. 
-- [ ] graph editor. 
+- [ ] graph editor (scaffold). 

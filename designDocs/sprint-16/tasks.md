@@ -2,5 +2,5 @@
 
 - [x] `Animation.applyTo(SceneObject)`. 
 - [x] `AnimationClock`. 
-- [ ] `Swing Timer` playback. 
-- [ ] keyframe insert/delete UI. 
+- [x] `AnimationClock` + `TimelinePanel` playback scaffold. 
+- [x] keyframe insert/remove. 

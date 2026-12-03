@@ -10,4 +10,4 @@
 - [x] `animation.Animation`. 
 - [x] **`DEFAULT_FRAME_COUNT = 1200`**. 
 - [x] sample. 
-- [ ] timeline UI + scrub + play. 
+- [x] timeline UI + scrub + play. 
