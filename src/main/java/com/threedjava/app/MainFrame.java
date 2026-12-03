@@ -343,7 +343,7 @@ public final class MainFrame extends JFrame {
                 viewportPanel.repaint();
             };
         }
-        viewportPanel.repaint(); onChangeNoop();
+        refreshOutliner(); viewportPanel.repaint(); onChangeNoop();
         setTitle("three_d_java — two atoms + animated electrons (" + scene.objects().size() + " objects)");
     }
 
