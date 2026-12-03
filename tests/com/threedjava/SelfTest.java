@@ -61,6 +61,7 @@ public final class SelfTest {
         testSprint5Enhancements();
         testHalfEdge();
         testCSG();
+        testAnimation();
 
         System.out.println("== passed=" + passed + " failed=" + failed + " ==");
         if (failed == 0) System.out.println("ALL SELF-TESTS PASSED");
@@ -560,6 +561,21 @@ public final class SelfTest {
         check(i.faceCount() == 0, "csg intersect disjoint empty");
         // boundsIntersect
         check(com.threedjava.mesh.CSG.boundsIntersect(a.bounds(), a.bounds()), "bounds intersect self");
+    }
+
+    private static void testAnimation() {
+        check(com.threedjava.animation.Animation.DEFAULT_FRAME_COUNT == 1200, "animation default 1200 frames");
+        com.threedjava.animation.Animation anim = new com.threedjava.animation.Animation();
+        check(anim.frameCount == 1200, "animation frameCount 1200");
+        // keyframe + sample
+        com.threedjava.scene.Transform t0 = new com.threedjava.scene.Transform();
+        com.threedjava.scene.Transform t1 = new com.threedjava.scene.Transform(new Vec3(10,0,0), Vec3.ZERO, Vec3.ONE);
+        anim.insertKeyframe(0, t0); anim.insertKeyframe(100, t1);
+        check(anim.keyframes().size() == 2, "2 keyframes");
+        com.threedjava.scene.Transform mid = anim.sample(50);
+        check(approx(mid.position.x, 5.0, 1e-9), "animation linear sample mid=5 (got " + mid.position.x + ")");
+        check(approx(anim.sample(0).position.x, 0.0) && approx(anim.sample(100).position.x, 10.0), "animation clamp ends");
+        check(approx(anim.sample(9999).position.x, 10.0), "animation clamp beyond last");
     }
 
     // ---------------------------------------------------------------- helpers

@@ -80,6 +80,7 @@ public final class MainFrame extends JFrame {
 
         setJMenuBar(buildMenuBar());
         add(buildToolBar(), BorderLayout.NORTH);
+        add(buildLeftToolBar(), BorderLayout.WEST);
         add(split, BorderLayout.CENTER);
 
         applyTheme(Theme.best());
@@ -218,6 +219,37 @@ public final class MainFrame extends JFrame {
         bar.add(toolButton("Redo", e -> viewportPanel.redo()));
         bar.add(toolButton("Frame", e -> viewportPanel.frameAll()));
         return bar;
+    }
+
+    private javax.swing.JToolBar buildLeftToolBar() {
+        javax.swing.JToolBar bar = new javax.swing.JToolBar("Tools", javax.swing.JToolBar.VERTICAL);
+        bar.setFloatable(false);
+        // left-side toolbar with icons + sub-menu
+        bar.add(iconButton("select", "Select", e -> viewportPanel.activateSelectTool()));
+        bar.add(iconButton("move", "Move (G)", e -> viewportPanel.activateTransformTool(com.threedjava.edit.TransformSession.Mode.GRAB)));
+        bar.add(iconButton("rotate", "Rotate (R)", e -> viewportPanel.activateTransformTool(com.threedjava.edit.TransformSession.Mode.ROTATE)));
+        bar.add(iconButton("scale", "Scale (S)", e -> viewportPanel.activateTransformTool(com.threedjava.edit.TransformSession.Mode.SCALE)));
+        bar.addSeparator();
+        // sub-menu: add primitives
+        javax.swing.JPopupMenu addMenu = new javax.swing.JPopupMenu();
+        for (PrimitiveType t : PrimitiveType.values()) addMenu.add(new javax.swing.JMenuItem(t.label()));
+        javax.swing.JButton addBtn = iconButton("add", "Add", null);
+        addBtn.addActionListener(e -> addMenu.show(addBtn, addBtn.getWidth(), 0));
+        bar.add(addBtn);
+        bar.addSeparator();
+        javax.swing.JButton meshBtn = iconButton("mesh", "Mesh ops", null);
+        javax.swing.JPopupMenu meshMenu = new javax.swing.JPopupMenu();
+        meshMenu.add(new javax.swing.JMenuItem("Subdivide")); meshMenu.add(new javax.swing.JMenuItem("Extrude")); meshMenu.add(new javax.swing.JMenuItem("Inset"));
+        meshBtn.addActionListener(e -> meshMenu.show(meshBtn, meshBtn.getWidth(), 0));
+        bar.add(meshBtn);
+        return bar;
+    }
+
+    private javax.swing.JButton iconButton(String id, String tooltip, java.awt.event.ActionListener l) {
+        javax.swing.JButton b = new javax.swing.JButton(ToolbarIcons.forCommand(id));
+        b.setToolTipText(tooltip); b.setFocusable(false);
+        if (l != null) b.addActionListener(l);
+        return b;
     }
 
     private JButton toolButton(String label, java.awt.event.ActionListener l) {

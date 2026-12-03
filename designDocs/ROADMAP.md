@@ -26,6 +26,7 @@ Sprints 1–2 done + committed; **Sprint 3 is next.**
 | S11 | Rendering (lights / shaders / shadows) | 🔨 in progress |
 | S12 | MCP server (used by you / any Agent) | 🔨 in progress |
 | S13 | Performance & scale | 🔨 in progress |
+| S14 | Left toolbar + icons + sub-menus; animation + 1200-frame timeline | 🔨 in progress |
 
 ---
 
