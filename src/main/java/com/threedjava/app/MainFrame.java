@@ -325,15 +325,25 @@ public final class MainFrame extends JFrame {
         }
     }
 
+    private java.util.List<com.threedjava.animation.Atom> atoms = new java.util.ArrayList<>();
+
     private void addTwoAtoms() {
-        java.util.List<com.threedjava.animation.Atom> atoms = com.threedjava.animation.Atom.twoAtoms(scene);
-        // ensure meshes rebuilt + visible + nothing hidden
+        scene.clear();
+        atoms = com.threedjava.animation.Atom.twoAtoms(scene);   // 2 atoms; 12 electrons each
         for (SceneObject o : scene.objects()) { o.visible = true; o.mesh.rebuild(); }
         scene.clearSelection();
         if (!scene.objects().isEmpty()) scene.objects().get(0).selected = true;
         scene.frameAll();
+        // animated electrons: apply frame on timeline
+        if (timelinePanel != null) {
+            timelinePanel.onFrame = () -> {
+                int f = timelinePanel.animation.currentFrame;
+                for (com.threedjava.animation.Atom a : atoms) a.applyFrame(f);
+                viewportPanel.repaint();
+            };
+        }
         viewportPanel.repaint(); onChangeNoop();
-        setTitle("three_d_java — two atoms (" + scene.objects().size() + " objects)");
+        setTitle("three_d_java — two atoms + animated electrons (" + scene.objects().size() + " objects)");
     }
 
     private void onChangeNoop() { }
