@@ -79,10 +79,21 @@ public final class ViewportPanel extends JPanel {
                 lastX = e.getX(); lastY = e.getY();
                 requestFocusInWindow();
                 if (e.getButton() == MouseEvent.BUTTON1 && !isPanGesture(e)) {
+                    // 3-axis gizmo first: grab an arrow/center to control transform
+                    com.threedjava.render.Gizmo.Handle h = gizmo.hitTest(
+                            e.getX(), e.getY(), Math.max(1, getWidth()), Math.max(1, getHeight()));
+                    SceneObject sel = scene.active();
+                    if (h != com.threedjava.render.Gizmo.Handle.NONE && sel != null && sel.selected) {
+                        transforming = new TransformSession(sel, gizmoMode(), axisForHandle(h), snapBase);
+                        transformStartX = e.getX();
+                        transformStartY = e.getY();
+                        setCursor(Cursor.getPredefinedCursor(Cursor.CROSSHAIR_CURSOR));
+                        return; // don't also pick
+                    }
                     pickAt(e.getX(), e.getY());
                     // begin interactive Grab/Rotate/Scale if a transform tool is active
                     TransformSession.Mode mode = transformMode();
-                    SceneObject sel = scene.active();
+                    sel = scene.active();
                     if (mode != null && sel != null && sel.selected) {
                         transforming = new TransformSession(sel, mode, null, snapBase);
                         transformStartX = e.getX();
@@ -167,6 +178,20 @@ public final class ViewportPanel extends JPanel {
         root.getActionMap().put(name, new AbstractAction() {
             @Override public void actionPerformed(java.awt.event.ActionEvent e) { action.run(); }
         });
+    }
+
+    private TransformSession.Mode gizmoMode() {
+        return switch (gizmo.mode()) {
+            case MOVE -> TransformSession.Mode.GRAB;
+            case ROTATE -> TransformSession.Mode.ROTATE;
+            case SCALE -> TransformSession.Mode.SCALE;
+        };
+    }
+
+    private static Axis axisForHandle(com.threedjava.render.Gizmo.Handle h) {
+        return switch (h) {
+            case X -> Axis.X; case Y -> Axis.Y; case Z -> Axis.Z; default -> null;
+        };
     }
 
     private TransformSession.Mode transformMode() {

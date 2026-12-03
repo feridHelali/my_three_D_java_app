@@ -468,7 +468,7 @@ public final class SelfTest {
     private static void testGizmoAndElements() {
         // Gizmo: three axes + center; corner; mode; hit-test no crash
         com.threedjava.render.Gizmo gizmo = new com.threedjava.render.Gizmo();
-        check(gizmo.corner() == com.threedjava.render.Gizmo.Corner.TOP_LEFT, "gizmo left corner");
+        check(gizmo.corner() == com.threedjava.render.Gizmo.Corner.TOP_RIGHT, "gizmo top-right corner");
         check(gizmo.mode() == com.threedjava.render.Gizmo.Mode.MOVE, "gizmo default move");
         gizmo.setMode(com.threedjava.render.Gizmo.Mode.ROTATE); check(gizmo.mode() == com.threedjava.render.Gizmo.Mode.ROTATE, "gizmo rotate");
         gizmo.setMode(com.threedjava.render.Gizmo.Mode.SCALE); check(gizmo.mode() == com.threedjava.render.Gizmo.Mode.SCALE, "gizmo scale");

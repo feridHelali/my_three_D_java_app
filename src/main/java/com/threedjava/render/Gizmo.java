@@ -27,13 +27,13 @@ public final class Gizmo {
 
     private int size = 60;          // pixels
     private int margin = 12;
-    private Corner corner = Corner.TOP_LEFT;   // user requested left corner
+    private Corner corner = Corner.TOP_RIGHT;  // top-right
     private Mode mode = Mode.MOVE;
 
     public int size() { return size; }
     public void setSize(int size) { this.size = Math.max(16, size); }
     public Corner corner() { return corner; }
-    public void setCorner(Corner corner) { this.corner = corner == null ? Corner.TOP_LEFT : corner; }
+    public void setCorner(Corner corner) { this.corner = corner == null ? Corner.TOP_RIGHT : corner; }
     public Mode mode() { return mode; }
     public void setMode(Mode mode) { this.mode = mode == null ? Mode.MOVE : mode; }
 
