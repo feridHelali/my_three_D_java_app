@@ -193,6 +193,7 @@ public final class MainFrame extends JFrame {
         JMenu renderModeMenu = new JMenu("Render Mode");
         renderModeMenu.add(item("Wireframe", 0, 0, e -> viewportPanel.renderer().renderMode = com.threedjava.render.RenderMode.WIREFRAME));
         renderModeMenu.add(item("Solid", 0, 0, e -> viewportPanel.renderer().renderMode = com.threedjava.render.RenderMode.SOLID));
+        renderModeMenu.add(item("Solid (shaded)", 0, 0, e -> { viewportPanel.renderer().renderMode = com.threedjava.render.RenderMode.SOLID; viewportPanel.renderer().style.flatFill = true; }));
         renderModeMenu.add(item("Edit", 0, 0, e -> { viewportPanel.renderer().renderMode = com.threedjava.render.RenderMode.EDIT; scene.setEditMode(EditMode.EDIT); }));
         view.add(renderModeMenu);
         bar.add(view);
