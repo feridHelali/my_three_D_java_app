@@ -1,6 +1,5 @@
 package com.threedjava.render;
 
-import com.threedjava.math.Vec3;
 
 import java.awt.BasicStroke;
 import java.awt.Color;
@@ -118,6 +117,4 @@ public final class Gizmo {
         return (int) Math.sqrt(dx * dx + dy * dy);
     }
 
-    // keep Vec3 referenced for future world-synced gizmo
-    @SuppressWarnings("unused") private static Vec3 noop() { return Vec3.ZERO; }
 }
