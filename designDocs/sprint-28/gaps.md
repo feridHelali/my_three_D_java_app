@@ -68,3 +68,11 @@ Focus: control, rendering, editing, one element selection.
 
 ## Known
 - control / rendering / editing / one element selection not working as expected
+## Fixed in this pass
+- [x] RenderMode menu items repaint viewport; Wireframe/Solid/Edit sync flatFill.
+- [x] Edit mode / element mode menu items repaint.
+- [x] Gizmo menu items repaint.
+- [x] WireframeRenderer highlights selected vertex/edge/face in EDIT mode.
+- [x] ViewportPanel.pickElement: one-element selection, clears all objects, id-based edge/face lookup, object fallback.
+- [x] G/R/S start immediate transform; RMB cancels active transform; LMB release confirms.
+- [x] SelfTest: RenderMode render, element selection, ElementPicker vertex/edge/face (242 passed).

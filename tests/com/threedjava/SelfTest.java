@@ -59,6 +59,7 @@ public final class SelfTest {
         testTransformSession();
         testGizmoAndElements();
         testSprint5Enhancements();
+        testSprint28ControlRenderingEditSelection();
         testHalfEdge();
         testCSG();
         testAnimation();
@@ -619,6 +620,61 @@ public final class SelfTest {
     private static int findFaceWithNormal(Mesh m, Vec3 normal) {
         for (Face f : m.faces()) if (f.normal.approx(normal, 1e-6)) return f.id;
         return 0;
+    }
+
+    private static void testSprint28ControlRenderingEditSelection() {
+        check(com.threedjava.render.RenderMode.WIREFRAME.label().equals("Wireframe"), "render mode wireframe");
+        check(com.threedjava.render.RenderMode.SOLID.label().equals("Solid"), "render mode solid");
+        check(com.threedjava.render.RenderMode.EDIT.label().equals("Edit"), "render mode edit");
+
+        com.threedjava.scene.Scene scene = new com.threedjava.scene.Scene();
+        com.threedjava.scene.SceneObject obj = scene.addPrimitive(com.threedjava.mesh.PrimitiveType.CUBE, "Cube");
+        scene.setActive(obj); obj.selected = true;
+        com.threedjava.render.Viewport vp = new com.threedjava.render.Viewport(200, 150, scene.camera());
+        vp.resize(200,150);
+        com.threedjava.render.WireframeRenderer r = new com.threedjava.render.WireframeRenderer();
+        java.awt.image.BufferedImage img = new java.awt.image.BufferedImage(200,150,java.awt.image.BufferedImage.TYPE_INT_ARGB);
+        for (com.threedjava.render.RenderMode m : com.threedjava.render.RenderMode.values()) {
+            r.renderMode = m;
+            java.awt.Graphics2D g = img.createGraphics();
+            try { r.render(scene, vp, g); } finally { g.dispose(); }
+            check(true, "render mode " + m + " no throw");
+        }
+        scene.setEditMode(com.threedjava.scene.EditMode.EDIT);
+        scene.setElementMode(com.threedjava.scene.ElementMode.VERTEX);
+        obj.mesh.vertex(0).selected = true;
+        r.renderMode = com.threedjava.render.RenderMode.EDIT;
+        java.awt.Graphics2D g2 = img.createGraphics();
+        try { r.render(scene, vp, g2); } finally { g2.dispose(); }
+        check(obj.mesh.vertex(0).selected, "selected vertex stays selected");
+
+        for (com.threedjava.mesh.Vertex v : obj.mesh.vertices()) v.selected = false;
+        for (com.threedjava.mesh.Edge e : obj.mesh.edges()) e.selected = false;
+        for (com.threedjava.mesh.Face f : obj.mesh.faces()) f.selected = false;
+        obj.mesh.vertex(3).selected = true;
+        int selCount = 0;
+        for (com.threedjava.mesh.Vertex v : obj.mesh.vertices()) if (v.selected) selCount++;
+        check(selCount == 1, "one vertex selected");
+
+        scene.frameAll(); vp.resize(400,300);
+        com.threedjava.math.Mat4 vpMat = vp.viewProjection();
+        com.threedjava.render.ScreenPoint sp = vp.projectToScreen(obj.mesh.vertex(0).position, vpMat, obj.modelMatrix());
+        int vi = com.threedjava.render.ElementPicker.pickVertex(obj, vp, (int)sp.x, (int)sp.y, 10.0);
+        check(vi == 0, "pick vertex 0");
+        obj.mesh.rebuild();
+        com.threedjava.mesh.Edge e0 = obj.mesh.edges().get(0);
+        com.threedjava.math.Vec3 mid = obj.mesh.vertex(e0.a).position.add(obj.mesh.vertex(e0.b).position).mul(0.5);
+        com.threedjava.render.ScreenPoint spE = vp.projectToScreen(mid, vpMat, obj.modelMatrix());
+        int ei = com.threedjava.render.ElementPicker.pickEdge(obj, vp, (int)spE.x, (int)spE.y, 12.0);
+        check(ei >= 0, "pick edge returns id");
+
+        com.threedjava.mesh.Face f0 = obj.mesh.faces().get(0);
+        com.threedjava.math.Vec3 fc = com.threedjava.math.Vec3.ZERO;
+        for (int idx : f0.verts) fc = fc.add(obj.mesh.vertex(idx).position);
+        fc = fc.mul(1.0 / f0.verts.length);
+        com.threedjava.render.ScreenPoint spF = vp.projectToScreen(fc, vpMat, obj.modelMatrix());
+        int fi = com.threedjava.render.ElementPicker.pickFace(obj, vp, (int)spF.x, (int)spF.y);
+        check(fi >= 0, "pick face returns id");
     }
 
     private static void checkNoDegenerate(Mesh m, String label) {

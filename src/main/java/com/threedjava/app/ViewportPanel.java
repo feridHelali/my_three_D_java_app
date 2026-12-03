@@ -79,6 +79,16 @@ public final class ViewportPanel extends JPanel {
             @Override public void mousePressed(MouseEvent e) {
                 lastX = e.getX(); lastY = e.getY();
                 requestFocusInWindow();
+                if (transforming != null) {
+                    // RMB cancels active transform; LMB release confirms (handled in mouseReleased)
+                    if (e.getButton() == MouseEvent.BUTTON3) {
+                        transforming.cancel();
+                        transforming = null;
+                        setCursor(Cursor.getDefaultCursor());
+                        repaint(); onChange.run();
+                    }
+                    return;
+                }
                 if (e.getButton() == MouseEvent.BUTTON1 && !isPanGesture(e)) {
                     // 3-axis gizmo first: grab an arrow/center to control transform
                     com.threedjava.render.Gizmo.Handle h = gizmo.hitTest(
@@ -183,25 +193,44 @@ public final class ViewportPanel extends JPanel {
 
     private void pickElement(int x, int y) {
         SceneObject obj = scene.active();
-        if (obj == null) { // pick object first if none active
+        if (obj == null) {
             SceneObject hit = Picker.pickObject(scene, viewport, x, y);
             if (hit == null) return;
             scene.clearSelection(); hit.selected = true; scene.setActive(hit); obj = hit;
         }
         Mesh mesh = obj.mesh; mesh.rebuild();
-        for (com.threedjava.mesh.Vertex v : mesh.vertices()) v.selected = false;
-        for (com.threedjava.mesh.Edge ed : mesh.edges()) ed.selected = false;
-        for (com.threedjava.mesh.Face f : mesh.faces()) f.selected = false;
+        // clear element selection on ALL objects (one element selection)
+        for (SceneObject o : scene.objects()) {
+            for (com.threedjava.mesh.Vertex v : o.mesh.vertices()) v.selected = false;
+            for (com.threedjava.mesh.Edge ed : o.mesh.edges()) ed.selected = false;
+            for (com.threedjava.mesh.Face f : o.mesh.faces()) f.selected = false;
+        }
         com.threedjava.scene.ElementMode em = scene.elementMode();
+        boolean hitElement = false;
         if (em == com.threedjava.scene.ElementMode.VERTEX) {
             int vi = com.threedjava.render.ElementPicker.pickVertex(obj, viewport, x, y, 10.0);
-            if (vi >= 0) mesh.vertex(vi).selected = true;
+            if (vi >= 0 && vi < mesh.vertexCount()) { mesh.vertex(vi).selected = true; hitElement = true; }
         } else if (em == com.threedjava.scene.ElementMode.EDGE) {
             int ei = com.threedjava.render.ElementPicker.pickEdge(obj, viewport, x, y, 10.0);
-            if (ei >= 0 && ei < mesh.edgeCount()) mesh.edges().get(ei).selected = true;
+            if (ei >= 0) {
+                for (com.threedjava.mesh.Edge ed : mesh.edges()) {
+                    if (ed.id == ei) { ed.selected = true; hitElement = true; break; }
+                }
+            }
         } else { // FACE / hole
             int fi = com.threedjava.render.ElementPicker.pickFace(obj, viewport, x, y);
-            if (fi >= 0 && fi < mesh.faceCount()) mesh.face(fi).selected = true;
+            if (fi >= 0) {
+                for (com.threedjava.mesh.Face f : mesh.faces()) {
+                    if (f.id == fi) { f.selected = true; hitElement = true; break; }
+                }
+            }
+        }
+        // if no element hit, allow picking another object
+        if (!hitElement) {
+            SceneObject hit = Picker.pickObject(scene, viewport, x, y);
+            if (hit != null && hit != obj) {
+                scene.clearSelection(); hit.selected = true; scene.setActive(hit);
+            }
         }
     }
 
@@ -238,7 +267,7 @@ public final class ViewportPanel extends JPanel {
         transforming.drag(dx, dy, worldPerPixel, right, upv);
     }
 
-    /** Activate a transform tool by mode. */
+    /** Activate a transform tool by mode. Starts immediate transform if an object is selected. */
     public void activateTransformTool(TransformSession.Mode mode) {
         Tool t = switch (mode) {
             case GRAB -> new MoveTool();
@@ -246,6 +275,17 @@ public final class ViewportPanel extends JPanel {
             case SCALE -> new ScaleTool();
         };
         toolManager.setActiveTool(t);
+        SceneObject sel = scene.active();
+        if (sel == null || !sel.selected) return;
+        if (transforming != null) {
+            // confirm current transform, then start new mode
+            transforming.commit(commandStack);
+        }
+        transforming = new TransformSession(sel, mode, null, snapBase);
+        transformStartX = lastX;
+        transformStartY = lastY;
+        setCursor(Cursor.getPredefinedCursor(Cursor.CROSSHAIR_CURSOR));
+        repaint(); onChange.run();
     }
 
     public void activateSelectTool() { toolManager.setActiveTool(new SelectTool()); }

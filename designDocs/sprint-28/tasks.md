@@ -4,11 +4,11 @@
 - [x] absolute-total-drag; move-with-mouse; single undo on release. 
 - [x] gizmo `hitTest` -> `TransformSession`. 
 - [x] right-orbit; G/R/S. 
-- [ ] full gizmo rendering. 
+- [ ] full gizmo rendering (still gap). 
 
 ## Rendering
 - [x] `RenderMode` WIREFRAME/SOLID/EDIT. 
-- [ ] shaded rendering polish. 
+- [ ] shaded rendering polish (still gap). 
 
 ## Editing
 - [x] `EditMode`. 
@@ -17,7 +17,7 @@
 ## One element selection
 - [x] `pickElement`. 
 - [x] VERTEX/EDGE/FACE. 
-- [ ] robust single-element selection. 
+- [x] robust single-element selection (clear-all, one element, id lookup, edit highlight). 
 
 ## Refactor
 - see [gaps.md](gaps.md). 

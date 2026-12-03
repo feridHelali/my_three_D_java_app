@@ -162,6 +162,7 @@ public final class MainFrame extends JFrame {
         view.add(item("Edit Mode Toggle", KeyEvent.VK_TAB, 0, e -> {
             scene.setEditMode(scene.editMode() == EditMode.OBJECT ? EditMode.EDIT : EditMode.OBJECT);
             setTitle("three_d_java — " + scene.editMode());
+            viewportPanel.repaint();
         }));
         // element mode: select vertices / edges / faces
         JMenu elem = new JMenu("Select Elements");
@@ -169,6 +170,7 @@ public final class MainFrame extends JFrame {
             elem.add(item(em.label(), 0, 0, e -> {
                 scene.setEditMode(EditMode.EDIT);
                 scene.setElementMode(em);
+                viewportPanel.repaint();
             }));
         }
         view.add(elem);
@@ -182,19 +184,19 @@ public final class MainFrame extends JFrame {
         view.add(elemCmds);
         // 3-axis gizmo mode
         JMenu gizmoMenu = new JMenu("Gizmo");
-        gizmoMenu.add(item("Move", 0, 0, e -> viewportPanel.gizmo().setMode(com.threedjava.render.Gizmo.Mode.MOVE)));
-        gizmoMenu.add(item("Rotate", 0, 0, e -> viewportPanel.gizmo().setMode(com.threedjava.render.Gizmo.Mode.ROTATE)));
-        gizmoMenu.add(item("Scale", 0, 0, e -> viewportPanel.gizmo().setMode(com.threedjava.render.Gizmo.Mode.SCALE)));
+        gizmoMenu.add(item("Move", 0, 0, e -> { viewportPanel.gizmo().setMode(com.threedjava.render.Gizmo.Mode.MOVE); viewportPanel.repaint(); }));
+        gizmoMenu.add(item("Rotate", 0, 0, e -> { viewportPanel.gizmo().setMode(com.threedjava.render.Gizmo.Mode.ROTATE); viewportPanel.repaint(); }));
+        gizmoMenu.add(item("Scale", 0, 0, e -> { viewportPanel.gizmo().setMode(com.threedjava.render.Gizmo.Mode.SCALE); viewportPanel.repaint(); }));
         gizmoMenu.addSeparator();
         for (com.threedjava.render.Gizmo.Corner c : com.threedjava.render.Gizmo.Corner.values()) {
-            gizmoMenu.add(item(c.name(), 0, 0, e -> viewportPanel.gizmo().setCorner(c)));
+            gizmoMenu.add(item(c.name(), 0, 0, e -> { viewportPanel.gizmo().setCorner(c); viewportPanel.repaint(); }));
         }
         view.add(gizmoMenu);
         JMenu renderModeMenu = new JMenu("Render Mode");
-        renderModeMenu.add(item("Wireframe", 0, 0, e -> viewportPanel.renderer().renderMode = com.threedjava.render.RenderMode.WIREFRAME));
-        renderModeMenu.add(item("Solid", 0, 0, e -> viewportPanel.renderer().renderMode = com.threedjava.render.RenderMode.SOLID));
-        renderModeMenu.add(item("Solid (shaded)", 0, 0, e -> { viewportPanel.renderer().renderMode = com.threedjava.render.RenderMode.SOLID; viewportPanel.renderer().style.flatFill = true; }));
-        renderModeMenu.add(item("Edit", 0, 0, e -> { viewportPanel.renderer().renderMode = com.threedjava.render.RenderMode.EDIT; scene.setEditMode(EditMode.EDIT); }));
+        renderModeMenu.add(item("Wireframe", 0, 0, e -> { viewportPanel.renderer().renderMode = com.threedjava.render.RenderMode.WIREFRAME; viewportPanel.renderer().style.flatFill = false; viewportPanel.repaint(); }));
+        renderModeMenu.add(item("Solid", 0, 0, e -> { viewportPanel.renderer().renderMode = com.threedjava.render.RenderMode.SOLID; viewportPanel.renderer().style.flatFill = true; viewportPanel.repaint(); }));
+        renderModeMenu.add(item("Solid (shaded)", 0, 0, e -> { viewportPanel.renderer().renderMode = com.threedjava.render.RenderMode.SOLID; viewportPanel.renderer().style.flatFill = true; viewportPanel.repaint(); }));
+        renderModeMenu.add(item("Edit", 0, 0, e -> { viewportPanel.renderer().renderMode = com.threedjava.render.RenderMode.EDIT; viewportPanel.renderer().style.flatFill = false; scene.setEditMode(EditMode.EDIT); viewportPanel.repaint(); }));
         view.add(renderModeMenu);
         bar.add(view);
 

@@ -64,7 +64,7 @@ public final class WireframeRenderer implements Renderer {
 
         // render mode: WIREFRAME=no fill; SOLID=fill; EDIT=wireframe+elements
         boolean solid = renderMode == com.threedjava.render.RenderMode.SOLID;
-        boolean edit = renderMode == com.threedjava.render.RenderMode.EDIT || (obj.mesh != null && scene.editMode() == com.threedjava.scene.EditMode.EDIT);
+        boolean edit = renderMode == com.threedjava.render.RenderMode.EDIT || (scene != null && scene.editMode() == com.threedjava.scene.EditMode.EDIT);
         if (style.flatFill || solid) {
             g.setColor(style.flatFillColor);
             for (int[] tri : mesh.triangulated()) {
@@ -76,23 +76,47 @@ public final class WireframeRenderer implements Renderer {
             }
         }
 
+        // draw selected face highlights in edit mode
+        if (edit) {
+            g.setColor(new Color(255, 200, 0, 90));
+            for (com.threedjava.mesh.Face f : mesh.faces()) {
+                if (!f.selected) continue;
+                int[] vIds = f.verts;
+                for (int i = 1; i + 1 < vIds.length; i++) {
+                    ScreenPoint a = pts[vIds[0]], b = pts[vIds[i]], c = pts[vIds[i + 1]];
+                    if (a.behindCamera || b.behindCamera || c.behindCamera) continue;
+                    int[] xs = {(int) Math.round(a.x), (int) Math.round(b.x), (int) Math.round(c.x)};
+                    int[] ys = {(int) Math.round(a.y), (int) Math.round(b.y), (int) Math.round(c.y)};
+                    g.fillPolygon(xs, ys, 3);
+                }
+            }
+        }
+
         // edges (wireframe + edit; solid keeps outline too)
-        g.setStroke(new BasicStroke(1.0f));
+        g.setStroke(new BasicStroke(edit ? 1.5f : 1.0f));
         for (Edge e : mesh.edges()) {
             ScreenPoint a = pts[e.a];
             ScreenPoint b = pts[e.b];
             if (a.behindCamera || b.behindCamera) continue;
-            Color c = sel ? style.edgeSelected : (e.isBoundary() ? style.boundaryEdge : style.edge);
+            Color c;
+            if (edit && e.selected) {
+                c = new Color(255, 140, 0); // highlight selected edge
+            } else {
+                c = sel ? style.edgeSelected : (e.isBoundary() ? style.boundaryEdge : style.edge);
+            }
             g.setColor(c);
             g.drawLine((int) Math.round(a.x), (int) Math.round(a.y), (int) Math.round(b.x), (int) Math.round(b.y));
         }
 
         // vertices
         if (style.vertices || edit) {
-            int r = sel ? 3 : 2;
-            for (ScreenPoint p : pts) {
+            for (int i = 0; i < n; i++) {
+                ScreenPoint p = pts[i];
                 if (p.behindCamera) continue;
-                g.setColor(sel ? style.vertexSelected : style.vertexColor);
+                boolean vsel = mesh.vertex(i).selected;
+                int r = (edit && vsel) ? 4 : (sel ? 3 : 2);
+                if (edit && vsel) g.setColor(new Color(255, 220, 0));
+                else g.setColor(sel ? style.vertexSelected : style.vertexColor);
                 g.fillRect((int) Math.round(p.x) - r, (int) Math.round(p.y) - r, r * 2, r * 2);
             }
         }
