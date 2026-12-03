@@ -24,7 +24,7 @@ Sprints 1–2 done + committed; **Sprint 3 is next.**
 | S09 | UX & undo depth | 🔨 in progress |
 | S10 | QA, packaging, docs | 🔨 in progress |
 | S11 | Rendering (lights / shaders / shadows) | 🔨 in progress |
-| S12 | MCP server (used by you / any Agent) | ⬜ planned |
+| S12 | MCP server (used by you / any Agent) | 🔨 in progress |
 | S13 | Performance & scale | ⬜ planned |
 
 ---

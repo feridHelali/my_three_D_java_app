@@ -90,6 +90,9 @@ public final class McpServer {
         tools.add(tool("mirror", "Mirror", schema(Map.of("object", prop("string", ""), "axis", prop("string", "X/Y/Z")))));
         tools.add(tool("array", "Array", schema(Map.of("object", prop("string", ""), "count", prop("integer", ""), "dx", prop("number", ""), "dy", prop("number", ""), "dz", prop("number", "")))));
         tools.add(tool("export_obj", "Export OBJ path", schema(Map.of("object", prop("string", ""), "path", prop("string", "")))));
+        tools.add(tool("scene_save", "Save native scene", schema(Map.of("path", prop("string", "")))));
+        tools.add(tool("scene_load", "Load native scene", schema(Map.of("path", prop("string", "")))));
+        tools.add(tool("select", "Select object", schema(Map.of("object", prop("string", "")))));
         tools.add(tool("submit_feedback", "Report issue", schema(Map.of("summary", prop("string", ""), "details", prop("string", "")))));
         return new Json.Obj(Map.of("tools", new Json.Arr(tools)));
     }
@@ -112,6 +115,9 @@ public final class McpServer {
                 case "mirror" -> { SceneObject o = find(a.getString("object", "")); if (o != null) MeshOps.mirror(o.mesh, com.threedjava.mesh.Axis.valueOf(a.getString("axis", "X")), true); yield textContent("ok"); }
                 case "array" -> { SceneObject o = find(a.getString("object", "")); if (o != null) MeshOps.array(o.mesh, (int) a.getNumber("count", 3), new com.threedjava.math.Vec3(a.getNumber("dx", 2), a.getNumber("dy", 0), a.getNumber("dz", 0))); yield textContent("ok"); }
                 case "export_obj" -> { SceneObject o = find(a.getString("object", "")); if (o != null) { com.threedjava.io.ObjExporter.export(o.mesh, java.nio.file.Path.of(a.getString("path", "mesh.obj")), o.name); } yield textContent("ok"); }
+                case "scene_save" -> { com.threedjava.io.SceneIO.save(scene, java.nio.file.Path.of(a.getString("path", "scene.tdj"))); yield textContent("ok"); }
+                case "scene_load" -> { Scene loaded = com.threedjava.io.SceneIO.load(java.nio.file.Path.of(a.getString("path", "scene.tdj"))); scene.clear(); for (SceneObject o : loaded.objects()) scene.add(o); yield textContent("ok"); }
+                case "select" -> { scene.clearSelection(); SceneObject o = find(a.getString("object", "")); if (o != null) { o.selected = true; scene.setActive(o); } yield textContent("ok"); }
                 case "submit_feedback" -> textContent("feedback received");
                 default -> toolError("unknown tool: " + name);
             };
