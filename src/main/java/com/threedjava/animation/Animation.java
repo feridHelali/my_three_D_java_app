@@ -54,6 +54,14 @@ public final class Animation {
     public void setCurrentFrame(int frame) { this.currentFrame = Math.max(0, Math.min(frameCount, frame)); }
     public Transform sampleCurrent() { return sample(currentFrame); }
 
+    /** Apply sampled transform at {@code frame} to a scene object. */
+    public void applyTo(com.threedjava.scene.SceneObject obj, int frame) {
+        if (obj == null) return;
+        obj.transform.copyFrom(sample(frame));
+    }
+
+    public void applyCurrentTo(com.threedjava.scene.SceneObject obj) { applyTo(obj, currentFrame); }
+
     /** total seconds. */
     public double durationSeconds() { return frameCount / (double) fps; }
 }

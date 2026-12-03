@@ -27,6 +27,8 @@ Sprints 1–2 done + committed; **Sprint 3 is next.**
 | S12 | MCP server (used by you / any Agent) | 🔨 in progress |
 | S13 | Performance & scale | 🔨 in progress |
 | S14 | Left toolbar + icons + sub-menus; animation + 1200-frame timeline | 🔨 in progress |
+| S15 | Animation timeline UI + playback | 🔨 in progress |
+| S16 | Playback + apply animation | 🔨 in progress |
 
 ---
 
