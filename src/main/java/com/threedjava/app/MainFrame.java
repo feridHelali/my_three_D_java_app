@@ -119,6 +119,8 @@ public final class MainFrame extends JFrame {
         for (PrimitiveType t : PrimitiveType.values()) {
             add.add(item(t.label(), 0, 0, e -> addPrimitive(t)));
         }
+        add.addSeparator();
+        add.add(item("Two Atoms (12 electrons each)", 0, 0, e -> addTwoAtoms()));
         // Blender Shift+A
         add.setMnemonic(KeyEvent.VK_A);
         bar.add(add);
@@ -319,6 +321,14 @@ public final class MainFrame extends JFrame {
                     "Error", JOptionPane.ERROR_MESSAGE);
         }
     }
+
+    private void addTwoAtoms() {
+        com.threedjava.animation.Atom.twoAtoms(scene);   // 2 atoms; 12 electrons each; orbit
+        scene.frameAll();
+        viewportPanel.repaint(); onChangeNoop();
+    }
+
+    private void onChangeNoop() { }
 
     private void selectElementMode(com.threedjava.scene.ElementMode em) {
         scene.setEditMode(EditMode.EDIT);
