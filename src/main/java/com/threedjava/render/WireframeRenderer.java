@@ -113,8 +113,12 @@ public final class WireframeRenderer implements Renderer {
                         java.awt.Color fc = base;
                         if (solid) {
                             Vec3 wn = model.transformVector(f.normal).normalized();
-                            double diff = Math.max(0.0, wn.dot(lightDir));
-                            fc = shadeColor(base, 0.25 + 0.75 * diff);
+                            Vec3 albedo = new Vec3(base.getRed()/255.0, base.getGreen()/255.0, base.getBlue()/255.0);
+                            Vec3 lit = com.threedjava.rendering.ShadingModel.lambert(wn, lightDir.neg(), Vec3.ONE, albedo, 1.0, 0.25);
+                            int rr = (int) Math.max(0, Math.min(255, lit.x * 255));
+                            int gg = (int) Math.max(0, Math.min(255, lit.y * 255));
+                            int bb = (int) Math.max(0, Math.min(255, lit.z * 255));
+                            fc = new java.awt.Color(rr, gg, bb, base.getAlpha());
                         }
                         g.setColor(fc);
                         int[] xs = {(int) Math.round(a.x), (int) Math.round(b.x), (int) Math.round(c.x)};
@@ -200,8 +204,12 @@ public final class WireframeRenderer implements Renderer {
                                     n0.x * w0 + n1.x * w1 + n2.x * w2,
                                     n0.y * w0 + n1.y * w1 + n2.y * w2,
                                     n0.z * w0 + n1.z * w1 + n2.z * w2).normalized();
-                            double diff = Math.max(0.0, n.dot(lightDir));
-                            zPixels[idx] = shadeColor(base, 0.25 + 0.75 * diff).getRGB();
+                            Vec3 albedo = new Vec3(base.getRed()/255.0, base.getGreen()/255.0, base.getBlue()/255.0);
+                            Vec3 lit = com.threedjava.rendering.ShadingModel.lambert(n, lightDir.neg(), Vec3.ONE, albedo, 1.0, 0.25);
+                            int rr = (int) Math.max(0, Math.min(255, lit.x * 255));
+                            int gg = (int) Math.max(0, Math.min(255, lit.y * 255));
+                            int bb = (int) Math.max(0, Math.min(255, lit.z * 255));
+                            zPixels[idx] = (base.getAlpha() << 24) | (rr << 16) | (gg << 8) | bb;
                         } else {
                             zPixels[idx] = baseRgb;
                         }
