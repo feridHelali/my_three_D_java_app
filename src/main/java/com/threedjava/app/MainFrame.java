@@ -136,6 +136,7 @@ public final class MainFrame extends JFrame {
         file.add(item("Export STL...", 0, 0, e -> exportStl()));
         file.add(item("Render PNG Sequence...", 0, 0, e -> renderPngSequence()));
         file.add(item("Render MP4 (ffmpeg)...", 0, 0, e -> renderMp4()));
+        file.add(item("Render Current Frame (PNG)...", 0, 0, e -> renderCurrentFramePng()));
         file.addSeparator();
         file.add(item("Exit", KeyEvent.VK_Q, InputEvent.CTRL_DOWN_MASK, e -> dispose()));
         bar.add(file);
@@ -656,6 +657,24 @@ public final class MainFrame extends JFrame {
 
     private void renderMp4() { showRenderDialog(); }
     private void renderPngSequence() { showRenderDialog(); }
+
+    private void renderCurrentFramePng() {
+        JFileChooser chooser = new JFileChooser();
+        chooser.setSelectedFile(new File("frame.png"));
+        if (chooser.showSaveDialog(this) != JFileChooser.APPROVE_OPTION) return;
+        try {
+            int w = even(Math.max(1, viewportPanel.getWidth()));
+            int h = even(Math.max(1, viewportPanel.getHeight()));
+            SceneObject a = scene.active();
+            if (a != null && !timelinePanel.animation.keyframes().isEmpty()) timelinePanel.animation.applyCurrentTo(a);
+            for (com.threedjava.animation.Atom atom : atoms) atom.applyFrame(timelinePanel.animation.currentFrame);
+            java.awt.image.BufferedImage img = com.threedjava.render.FrameRenderer.render(scene, viewportPanel.renderer(), w, h);
+            javax.imageio.ImageIO.write(img, "png", chooser.getSelectedFile());
+            JOptionPane.showMessageDialog(this, "Rendered PNG:\n" + chooser.getSelectedFile() + "\n" + w + "x" + h);
+        } catch (Exception ex) {
+            JOptionPane.showMessageDialog(this, "Render failed: " + ex.getMessage(), "Error", JOptionPane.ERROR_MESSAGE);
+        }
+    }
 
     private void showRenderDialog() {
         javax.swing.JDialog dlg = new javax.swing.JDialog(this, "Render Animation", true);
