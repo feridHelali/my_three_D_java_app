@@ -20,7 +20,8 @@ public final class Animation {
     public int fps = DEFAULT_FPS;
     public int currentFrame = 0;
 
-    private final List<Keyframe> keyframes = new ArrayList<>();
+    private final List<Keyframe> keyframes = new ArrayList<>(); // legacy single-track
+    private final java.util.Map<String, List<Keyframe>> tracks = new java.util.LinkedHashMap<>();
 
     public Interpolation interpolation = Interpolation.LINEAR;
 
@@ -30,12 +31,37 @@ public final class Animation {
         keyframes.sort(Comparator.comparingInt(k -> k.frame));
     }
 
+    public void insertKeyframe(String objectName, int frame, Transform transform) {
+        if (objectName == null || objectName.isBlank()) { insertKeyframe(frame, transform); return; }
+        List<Keyframe> track = tracks.computeIfAbsent(objectName, k -> new ArrayList<>());
+        track.removeIf(k -> k.frame == frame);
+        track.add(new Keyframe(frame, transform));
+        track.sort(Comparator.comparingInt(k -> k.frame));
+        insertKeyframe(frame, transform); // keep legacy track in sync for current object
+    }
+
     public List<Keyframe> keyframes() { return keyframes; }
+    public java.util.Map<String, List<Keyframe>> tracks() { return tracks; }
 
     public void removeKeyframe(int frame) { keyframes.removeIf(k -> k.frame == frame); }
+    public void removeKeyframe(String objectName, int frame) {
+        List<Keyframe> track = tracks.get(objectName);
+        if (track != null) track.removeIf(k -> k.frame == frame);
+        removeKeyframe(frame);
+    }
+
+    public boolean hasTrack(String objectName) { return tracks.containsKey(objectName) && !tracks.get(objectName).isEmpty(); }
 
     /** Sample interpolated transform at {@code frame} (linear between keyframes; clamped ends). */
-    public Transform sample(int frame) {
+    public Transform sample(int frame) { return sampleTrack(keyframes, frame); }
+
+    public Transform sample(String objectName, int frame) {
+        List<Keyframe> track = tracks.get(objectName);
+        if (track == null || track.isEmpty()) return sample(frame);
+        return sampleTrack(track, frame);
+    }
+
+    private Transform sampleTrack(List<Keyframe> keyframes, int frame) {
         if (keyframes.isEmpty()) return new Transform();
         if (keyframes.size() == 1) return keyframes.get(0).transform.copy();
         if (frame <= keyframes.get(0).frame) return keyframes.get(0).transform.copy();
@@ -72,10 +98,20 @@ public final class Animation {
     /** Apply sampled transform at {@code frame} to a scene object. */
     public void applyTo(com.threedjava.scene.SceneObject obj, int frame) {
         if (obj == null) return;
-        obj.transform.copyFrom(sample(frame));
+        obj.transform.copyFrom(sample(obj.name, frame));
     }
 
     public void applyCurrentTo(com.threedjava.scene.SceneObject obj) { applyTo(obj, currentFrame); }
+
+    /** Apply all object tracks at frame. */
+    public void applyToScene(com.threedjava.scene.Scene scene, int frame) {
+        if (scene == null) return;
+        for (com.threedjava.scene.SceneObject obj : scene.objects()) {
+            if (hasTrack(obj.name)) obj.transform.copyFrom(sample(obj.name, frame));
+        }
+    }
+
+    public void applyCurrentToScene(com.threedjava.scene.Scene scene) { applyToScene(scene, currentFrame); }
 
     /** total seconds. */
     public double durationSeconds() { return frameCount / (double) fps; }

@@ -99,17 +99,20 @@ public final class MainFrame extends JFrame {
         add(split, BorderLayout.CENTER);
         timelinePanel = new TimelinePanel();
         timelinePanel.onFrame = () -> {
+            timelinePanel.animation.applyCurrentToScene(scene);
             SceneObject a = scene.active();
-            if (a != null && !timelinePanel.animation.keyframes().isEmpty()) timelinePanel.animation.applyCurrentTo(a);
+            if (a != null && !timelinePanel.animation.hasTrack(a.name) && !timelinePanel.animation.keyframes().isEmpty()) timelinePanel.animation.applyCurrentTo(a);
             viewportPanel.repaint();
         };
         timelinePanel.onInsertKeyframe = () -> {
             SceneObject a = scene.active();
-            if (a != null) timelinePanel.animation.insertKeyframe(timelinePanel.animation.currentFrame, a.transform);
+            if (a != null) timelinePanel.animation.insertKeyframe(a.name, timelinePanel.animation.currentFrame, a.transform);
             refreshOutliner();
         };
         timelinePanel.onDeleteKeyframe = () -> {
-            timelinePanel.animation.removeKeyframe(timelinePanel.animation.currentFrame);
+            SceneObject a = scene.active();
+            if (a != null) timelinePanel.animation.removeKeyframe(a.name, timelinePanel.animation.currentFrame);
+            else timelinePanel.animation.removeKeyframe(timelinePanel.animation.currentFrame);
             refreshOutliner();
         };
         add(timelinePanel, BorderLayout.SOUTH);
@@ -936,7 +939,10 @@ public final class MainFrame extends JFrame {
         com.threedjava.demo.SolarSystemDemo.applyFrame(solarBodies, 0, frames);
         viewportPanel.renderer().renderMode = com.threedjava.render.RenderMode.SOLID;
         viewportPanel.renderer().style.flatFill = true;
-        scene.frameAll();
+        scene.camera().target = new com.threedjava.math.Vec3(0,0,0);
+        scene.camera().distance = 40;
+        scene.camera().yaw = 35;
+        scene.camera().pitch = 55;
         refreshOutliner(); viewportPanel.repaint();
         setTitle("three_d_java — solar system demo (" + scene.objects().size() + " objects)");
     }
