@@ -170,7 +170,11 @@ public final class MainFrame extends JFrame {
         JMenu mesh = new JMenu("Mesh");
         mesh.add(meshItem("Extrude Face", "Extrude Face", m -> MeshOps.extrudeFace(m, firstFace(m), 0.25)));
         mesh.add(meshItem("Inset Face", "Inset Face", m -> MeshOps.insetFace(m, firstFace(m), 0.15)));
-        mesh.add(meshItem("Bevel Selected Faces", "Bevel", m -> MeshOps.bevelSelectedFaces(m, 0.1, 0.05)));
+        mesh.add(item("Bevel Selected Faces...", 0, 0, e -> {
+            double amount = askDouble("Bevel amount", 0.1);
+            double height = askDouble("Bevel height", 0.05);
+            applyMeshOp("Bevel", m -> MeshOps.bevelSelectedFaces(m, amount, height));
+        }));
         mesh.add(meshItem("Subdivide", "Subdivide", MeshOps::subdivideSelectedFaces));
         mesh.add(meshItem("Triangulate", "Triangulate", MeshOps::triangulate));
         mesh.add(meshItem("Flip Normals", "Flip Normals", MeshOps::flipNormals));
@@ -271,6 +275,7 @@ public final class MainFrame extends JFrame {
         view.add(item("Toggle Object Smooth Shading", 0, 0, e -> { SceneObject o = scene.active(); if (o!=null){ o.smoothShading=!o.smoothShading; viewportPanel.repaint(); refreshProps(); } }));
         view.add(item("Toggle Backface Culling", 0, 0, e -> { viewportPanel.renderer().style.backfaceCulling = !viewportPanel.renderer().style.backfaceCulling; viewportPanel.repaint(); }));
         view.add(item("Toggle Shadows (S11)", 0, 0, e -> { viewportPanel.renderer().style.shadows = !viewportPanel.renderer().style.shadows; viewportPanel.repaint(); }));
+        view.add(item("Show/Hide Orbit Lines", 0, 0, e -> { toggleOrbitLines(); viewportPanel.repaint(); }));
         view.add(item("Set Material Color...", 0, 0, e -> {
             SceneObject o = scene.active(); if (o == null) return;
             java.awt.Color c = javax.swing.JColorChooser.showDialog(this, "Material Color", java.awt.Color.GRAY);
@@ -875,6 +880,20 @@ public final class MainFrame extends JFrame {
         return m.length() > 180 ? m.substring(0, 180) + "..." : m;
     }
 
+    private double askDouble(String label, double def) {
+        String s = JOptionPane.showInputDialog(this, label, String.valueOf(def));
+        if (s == null || s.isBlank()) return def;
+        try { return Double.parseDouble(s.trim()); } catch (Exception e) { return def; }
+    }
+
+    private void toggleOrbitLines() {
+        boolean anyVisible = false;
+        for (SceneObject o : scene.objects()) if (o.name.endsWith("_Orbit")) { anyVisible = anyVisible || o.visible; }
+        boolean newVis = !anyVisible;
+        for (SceneObject o : scene.objects()) if (o.name.endsWith("_Orbit")) o.visible = newVis;
+        refreshOutliner();
+    }
+
     private void openContainingFolder(String path) {
         try {
             java.io.File f = new java.io.File(path);
@@ -943,6 +962,9 @@ public final class MainFrame extends JFrame {
         scene.camera().distance = 40;
         scene.camera().yaw = 35;
         scene.camera().pitch = 55;
+        viewportPanel.renderer().lights.clear();
+        viewportPanel.renderer().lights.add(com.threedjava.rendering.Light.directional(new com.threedjava.math.Vec3(-0.3,-0.5,-0.8), new com.threedjava.math.Vec3(1.0,0.95,0.85), 1.1));
+        viewportPanel.renderer().lights.add(com.threedjava.rendering.Light.ambient(new com.threedjava.math.Vec3(1,1,1), 0.35));
         refreshOutliner(); viewportPanel.repaint();
         setTitle("three_d_java — solar system demo (" + scene.objects().size() + " objects)");
     }

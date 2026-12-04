@@ -121,6 +121,11 @@ public final class TimelinePanel extends JPanel {
     public void insertKeyframe() { if (onInsertKeyframe != null) onInsertKeyframe.run(); }
     public void setLoop(boolean loop) { clock.loop = loop; }
 
-    private String labelText() { return "frame " + animation.currentFrame + " / " + animation.frameCount + "  (" + animation.fps + "fps)"; }
+    private String labelText() {
+        String tracks = String.join(",", animation.tracks().keySet());
+        if (tracks.length() > 40) tracks = tracks.substring(0, 40) + "...";
+        String t = tracks.isEmpty() ? "" : "  tracks: " + tracks;
+        return "frame " + animation.currentFrame + " / " + animation.frameCount + "  (" + animation.fps + "fps)" + t;
+    }
     private void updateLabel() { label.setText(labelText()); }
 }
