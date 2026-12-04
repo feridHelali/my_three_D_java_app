@@ -170,6 +170,17 @@ public final class McpServer {
                 case "scene_save" -> { com.threedjava.io.SceneIO.save(scene, java.nio.file.Path.of(a.getString("path", "scene.tdj"))); yield textContent("ok"); }
                 case "scene_load" -> { Scene loaded = com.threedjava.io.SceneIO.load(java.nio.file.Path.of(a.getString("path", "scene.tdj"))); scene.clear(); for (SceneObject o : loaded.objects()) scene.add(o); yield textContent("ok"); }
                 case "add_two_atoms" -> { com.threedjava.animation.Atom.twoAtoms(scene); yield textContent("added two atoms + animated electrons (12 each)"); }
+                case "render_png" -> {
+                    java.nio.file.Path outP = java.nio.file.Path.of(a.getString("path", "/tmp/opencode/frame.png"));
+                    int w=evenDim((int)a.getNumber("width",320)), h=evenDim((int)a.getNumber("height",240));
+                    com.threedjava.render.WireframeRenderer r = new com.threedjava.render.WireframeRenderer();
+                    if ("SOLID".equals(renderMode)) { r.renderMode = com.threedjava.render.RenderMode.SOLID; r.style.flatFill=true; }
+                    else if ("EDIT".equals(renderMode)) { r.renderMode = com.threedjava.render.RenderMode.EDIT; }
+                    java.awt.image.BufferedImage img = com.threedjava.render.FrameRenderer.render(scene, r, w, h);
+                    if (outP.getParent()!=null) java.nio.file.Files.createDirectories(outP.getParent());
+                    javax.imageio.ImageIO.write(img, "png", outP.toFile());
+                    yield textContent("rendered png " + outP.toAbsolutePath());
+                }
                 case "render_png_sequence" -> {
                     java.nio.file.Path dir = java.nio.file.Path.of(a.getString("path", "/tmp/opencode/frames"));
                     int start=(int)a.getNumber("start",0), end=(int)a.getNumber("end", Math.min(animation.frameCount, start+30));
