@@ -32,6 +32,7 @@ public final class SceneIO {
                 w.write("object " + safe(o.name) + " " + o.transform.position.x + " " + o.transform.position.y + " " + o.transform.position.z
                         + " " + o.transform.rotation.x + " " + o.transform.rotation.y + " " + o.transform.rotation.z
                         + " " + o.transform.scale.x + " " + o.transform.scale.y + " " + o.transform.scale.z + "\n");
+                w.write("shading " + (o.smoothShading ? "smooth" : "flat") + "\n");
                 if (o.material != null && o.material.albedo != null) {
                     String tex = o.material.texturePath == null ? "-" : o.material.texturePath.replace("\\", "/").replace(" ", "%20");
                     w.write("material " + o.material.albedo.x + " " + o.material.albedo.y + " " + o.material.albedo.z + " " + tex + "\n");
@@ -74,6 +75,7 @@ public final class SceneIO {
                     }
                     scene.add(current);
                 }
+                case "shading" -> { if (current != null && t.length >= 2) current.smoothShading = "smooth".equalsIgnoreCase(t[1]); }
                 case "material" -> {
                     if (current != null && t.length >= 4) {
                         current.material.albedo = new Vec3(parse(t[1]), parse(t[2]), parse(t[3]));
