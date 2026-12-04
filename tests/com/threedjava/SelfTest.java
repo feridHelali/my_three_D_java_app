@@ -66,11 +66,33 @@ public final class SelfTest {
         testToolbarIcons();
         testTwoAtoms();
         testIoImportExport();
+        testRenderFrame();
 
         System.out.println("== passed=" + passed + " failed=" + failed + " ==");
         if (failed == 0) System.out.println("ALL SELF-TESTS PASSED");
         else System.out.println("SELF-TESTS FAILED");
         return failed;
+    }
+
+    private static void testRenderFrame() {
+        try {
+            com.threedjava.scene.Scene scene = new com.threedjava.scene.Scene();
+            scene.addMesh("Cube", com.threedjava.mesh.PrimitiveFactory.cube(2.0));
+            com.threedjava.render.WireframeRenderer r = new com.threedjava.render.WireframeRenderer();
+            java.awt.image.BufferedImage img = com.threedjava.render.FrameRenderer.render(scene, r, 160, 120);
+            check(img.getWidth() == 160 && img.getHeight() == 120, "frame renderer size");
+            int nonEmpty = 0;
+            for (int y = 0; y < img.getHeight(); y++) for (int x = 0; x < img.getWidth(); x++) if ((img.getRGB(x,y)>>>24) != 0) nonEmpty++;
+            check(nonEmpty > 0, "frame renderer produces pixels");
+            java.nio.file.Path dir = java.nio.file.Files.createTempDirectory("tdjframes");
+            com.threedjava.render.FrameRenderer.renderPngSequence(scene, r, 64, 48, 0, 2, dir, "frame");
+            check(java.nio.file.Files.exists(dir.resolve("frame_00000.png")), "png sequence frame 0");
+            check(java.nio.file.Files.exists(dir.resolve("frame_00002.png")), "png sequence frame 2");
+            for (int i=0;i<=2;i++) java.nio.file.Files.deleteIfExists(dir.resolve(String.format("frame_%05d.png", i)));
+            java.nio.file.Files.deleteIfExists(dir);
+        } catch (Exception e) {
+            check(false, "render frame: " + e);
+        }
     }
 
     private static void testIoImportExport() {

@@ -132,6 +132,7 @@ public final class MainFrame extends JFrame {
         file.add(item("Import glTF (.gltf)...", 0, 0, e -> importGltf()));
         file.add(item("Export OBJ...", KeyEvent.VK_S, InputEvent.CTRL_DOWN_MASK, e -> exportObj()));
         file.add(item("Export STL...", 0, 0, e -> exportStl()));
+        file.add(item("Render PNG Sequence...", 0, 0, e -> renderPngSequence()));
         file.addSeparator();
         file.add(item("Exit", KeyEvent.VK_Q, InputEvent.CTRL_DOWN_MASK, e -> dispose()));
         bar.add(file);
@@ -604,6 +605,30 @@ public final class MainFrame extends JFrame {
             JOptionPane.showMessageDialog(this, "Exported STL:\n" + chooser.getSelectedFile());
         } catch (Exception ex) {
             JOptionPane.showMessageDialog(this, "Export failed: " + ex.getMessage(), "Error", JOptionPane.ERROR_MESSAGE);
+        }
+    }
+
+    private void renderPngSequence() {
+        JFileChooser chooser = new JFileChooser();
+        chooser.setFileSelectionMode(JFileChooser.DIRECTORIES_ONLY);
+        chooser.setDialogTitle("Select output folder for PNG sequence");
+        if (chooser.showSaveDialog(this) != JFileChooser.APPROVE_OPTION) return;
+        try {
+            int start = 0;
+            int end = Math.min(timelinePanel.animation.frameCount, timelinePanel.animation.currentFrame + 30);
+            if (end < start) end = start;
+            java.nio.file.Path dir = chooser.getSelectedFile().toPath();
+            for (int f = start; f <= end; f++) {
+                timelinePanel.animation.setCurrentFrame(f);
+                SceneObject a = scene.active();
+                if (a != null && !timelinePanel.animation.keyframes().isEmpty()) timelinePanel.animation.applyCurrentTo(a);
+                java.awt.image.BufferedImage img = com.threedjava.render.FrameRenderer.render(scene, viewportPanel.renderer(), viewportPanel.getWidth(), viewportPanel.getHeight());
+                java.nio.file.Path out = dir.resolve(String.format("frame_%05d.png", f));
+                javax.imageio.ImageIO.write(img, "png", out.toFile());
+            }
+            JOptionPane.showMessageDialog(this, "Rendered PNG sequence:\n" + dir + "\nFrames " + start + ".." + end);
+        } catch (Exception ex) {
+            JOptionPane.showMessageDialog(this, "Render failed: " + ex.getMessage(), "Error", JOptionPane.ERROR_MESSAGE);
         }
     }
 
