@@ -95,6 +95,7 @@ public final class McpServer {
         tools.add(tool("array", "Array", schema(Map.of("object", prop("string", ""), "count", prop("integer", ""), "dx", prop("number", ""), "dy", prop("number", ""), "dz", prop("number", "")))));
         tools.add(tool("loop_cut", "Loop cut from seed edge id", schema(Map.of("object", prop("string", ""), "edge", prop("integer", "edge id")))));
         tools.add(tool("merge_selected_vertices", "Merge selected vertices at center", schema(Map.of("object", prop("string", "")))));
+        tools.add(tool("merge_by_distance", "Merge vertices by distance", schema(Map.of("object", prop("string", ""), "distance", prop("number", "")))));
         tools.add(tool("delete_selected_elements", "Delete selected vertices/faces", schema(Map.of("object", prop("string", "")))));
         tools.add(tool("select", "Select object by name", schema(Map.of("object", prop("string", "")))));
         tools.add(tool("set_edit_mode", "Set edit mode OBJECT/EDIT", schema(Map.of("mode", prop("string", "OBJECT|EDIT")))));
@@ -141,6 +142,7 @@ public final class McpServer {
                 case "array" -> { SceneObject o = find(a.getString("object", "")); if (o != null) MeshOps.array(o.mesh, (int) a.getNumber("count", 3), new com.threedjava.math.Vec3(a.getNumber("dx", 2), a.getNumber("dy", 0), a.getNumber("dz", 0))); yield textContent("ok"); }
                 case "loop_cut" -> { SceneObject o = find(a.getString("object", "")); if (o != null) { int cuts = MeshOps.loopCut(o.mesh, (int) a.getNumber("edge", 0)); yield textContent("loop cut edges=" + cuts); } yield toolError("object not found"); }
                 case "merge_selected_vertices" -> { SceneObject o = find(a.getString("object", "")); if (o != null) { MeshOps.mergeSelectedVertices(o.mesh); yield textContent("ok"); } yield toolError("object not found"); }
+                case "merge_by_distance" -> { SceneObject o = find(a.getString("object", "")); if (o != null) { MeshOps.mergeVerticesByDistance(o.mesh, a.getNumber("distance", 1e-4)); yield textContent("ok"); } yield toolError("object not found"); }
                 case "delete_selected_elements" -> { SceneObject o = find(a.getString("object", "")); if (o != null) { MeshOps.deleteSelectedFaces(o.mesh); MeshOps.deleteSelectedVertices(o.mesh); yield textContent("ok"); } yield toolError("object not found"); }
                 case "select" -> { scene.clearSelection(); SceneObject o = find(a.getString("object", "")); if (o != null) { o.selected = true; scene.setActive(o); } yield textContent("ok"); }
                 case "set_edit_mode" -> { scene.setEditMode("EDIT".equalsIgnoreCase(a.getString("mode","OBJECT")) ? com.threedjava.scene.EditMode.EDIT : com.threedjava.scene.EditMode.OBJECT); yield textContent("ok " + scene.editMode()); }
