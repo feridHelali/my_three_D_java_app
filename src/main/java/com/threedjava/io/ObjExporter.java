@@ -28,15 +28,26 @@ public final class ObjExporter {
     }
 
     public static void export(Scene scene, Path out) throws IOException {
-        try (BufferedWriter w = Files.newBufferedWriter(out, StandardCharsets.UTF_8)) {
+        String mtlName = out.getFileName().toString().replaceFirst("\\.obj$", "") + ".mtl";
+        Path mtlPath = out.resolveSibling(mtlName);
+        try (BufferedWriter w = Files.newBufferedWriter(out, StandardCharsets.UTF_8);
+             BufferedWriter mw = Files.newBufferedWriter(mtlPath, StandardCharsets.UTF_8)) {
             w.write("# three_d_java OBJ export\n");
+            w.write("mtllib " + mtlName + "\n");
+            mw.write("# three_d_java MTL export\n");
             int base = 0;
             for (SceneObject obj : scene.objects()) {
                 if (!obj.visible) continue;
                 Mesh mesh = obj.mesh;
                 mesh.rebuild();
+                String mat = safe(obj.name) + "_mat";
+                mw.write("newmtl " + mat + "\n");
+                com.threedjava.math.Vec3 a = obj.material != null && obj.material.albedo != null ? obj.material.albedo : new com.threedjava.math.Vec3(0.8,0.8,0.8);
+                mw.write("Kd " + fmt(a.x) + " " + fmt(a.y) + " " + fmt(a.z) + "\n");
+                if (obj.material != null && obj.material.texturePath != null) mw.write("map_Kd " + obj.material.texturePath + "\n");
                 w.write("o " + safe(obj.name) + "\n");
                 w.write("g " + safe(obj.name) + "\n");
+                w.write("usemtl " + mat + "\n");
                 base += writeMesh(w, mesh, obj.modelMatrix(), base);
             }
         }
