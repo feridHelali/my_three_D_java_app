@@ -70,6 +70,10 @@ public final class ViewportPanel extends JPanel {
     private boolean boxSelecting;
     private boolean pendingSelectClick;
     private int boxX1, boxY1, boxX2, boxY2;
+    // knife (interactive)
+    private boolean knifeMode;
+    private boolean knifeDragging;
+    private int knifeX0, knifeY0, knifeX1, knifeY1;
 
     public ViewportPanel(Scene scene, CommandStack commandStack) {
         this.scene = scene;
@@ -83,6 +87,12 @@ public final class ViewportPanel extends JPanel {
             @Override public void mousePressed(MouseEvent e) {
                 lastX = e.getX(); lastY = e.getY();
                 requestFocusInWindow();
+                if (knifeMode && e.getButton() == MouseEvent.BUTTON1) {
+                    knifeDragging = true;
+                    knifeX0 = e.getX(); knifeY0 = e.getY(); knifeX1 = knifeX0; knifeY1 = knifeY0;
+                    repaint();
+                    return;
+                }
                 if (transforming != null) {
                     // RMB cancels active transform; LMB release confirms (handled in mouseReleased)
                     if (e.getButton() == MouseEvent.BUTTON3) {
@@ -125,6 +135,13 @@ public final class ViewportPanel extends JPanel {
                 }
             }
             @Override public void mouseReleased(MouseEvent e) {
+                if (knifeDragging && e.getButton() == MouseEvent.BUTTON1) {
+                    knifeDragging = false;
+                    applyKnifeCut(knifeX0, knifeY0, knifeX1, knifeY1);
+                    knifeMode = false;
+                    repaint(); onChange.run();
+                    return;
+                }
                 if (transforming != null) {
                     transforming.commit(commandStack);
                     transforming = null;
@@ -142,6 +159,11 @@ public final class ViewportPanel extends JPanel {
                 setCursor(Cursor.getDefaultCursor());
             }
             @Override public void mouseDragged(MouseEvent e) {
+                if (knifeDragging) {
+                    knifeX1 = e.getX(); knifeY1 = e.getY();
+                    repaint();
+                    return;
+                }
                 int dx = e.getX() - lastX, dy = e.getY() - lastY;
                 lastX = e.getX(); lastY = e.getY();
                 if (transforming != null) {
@@ -209,6 +231,7 @@ public final class ViewportPanel extends JPanel {
         bind(root, "F", () -> frameAll());
         bind(root, "DELETE", () -> deleteSelected());
         bind(root, "BACK_SPACE", () -> deleteSelected());
+        bind(root, "K", () -> { knifeMode = !knifeMode; knifeDragging = false; repaint(); });
     }
 
     private static void bind(JComponent root, String keyStroke, Runnable action) {
@@ -374,7 +397,41 @@ public final class ViewportPanel extends JPanel {
 
     /** Constrain active transform to an axis (X/Y/Z), or null. */
     public void setTransformAxis(Axis axis) { if (transforming != null) transforming.setAxis(axis); }
-    public void cancelTransform() { if (transforming != null) { transforming.cancel(); transforming = null; gizmo.setActiveHandle(com.threedjava.render.Gizmo.Handle.NONE); repaint(); } }
+    public void cancelTransform() {
+        if (transforming != null) { transforming.cancel(); transforming = null; gizmo.setActiveHandle(com.threedjava.render.Gizmo.Handle.NONE); repaint(); }
+        if (knifeMode || knifeDragging) { knifeMode = false; knifeDragging = false; repaint(); }
+    }
+
+    private void applyKnifeCut(int x0, int y0, int x1, int y1) {
+        SceneObject obj = scene.active();
+        if (obj == null) return;
+        if (Math.abs(x1-x0) < 3 && Math.abs(y1-y0) < 3) return;
+        Camera cam = scene.camera();
+        Vec3 eye = cam.eye();
+        Vec3 forward = cam.target.sub(eye).normalized();
+        Vec3 up = cam.up.normalized();
+        Vec3 right = forward.cross(up).normalized();
+        Vec3 realUp = right.cross(forward).normalized();
+        double aspect = Math.max(1, getWidth()) / (double) Math.max(1, getHeight());
+        double tan = Math.tan(cam.fovY * 0.5);
+        java.util.function.IntFunction<Vec3> worldOnPlane = (idx) -> {
+            int px = (idx == 0) ? x0 : x1;
+            int py = (idx == 0) ? y0 : y1;
+            double nx = (2.0 * px / Math.max(1,getWidth()) - 1.0) * aspect * tan;
+            double ny = (1.0 - 2.0 * py / Math.max(1,getHeight())) * tan;
+            return forward.add(right.mul(nx)).add(realUp.mul(ny)).normalized();
+        };
+        Vec3 d0 = worldOnPlane.apply(0);
+        Vec3 d1 = worldOnPlane.apply(1);
+        Vec3 p0 = cam.target.add(d0);
+        Vec3 p1 = cam.target.add(d1);
+        Vec3 cutDir = p1.sub(p0);
+        Vec3 normal = cutDir.cross(forward).normalized();
+        if (normal.length() < 1e-9) return;
+        final Vec3 n = normal;
+        final Vec3 p = cam.target;
+        execute(new com.threedjava.edit.MeshEditCommand(obj, "Knife Cut", m -> com.threedjava.mesh.MeshOps.knifePlane(m, p, n)));
+    }
 
     public void deleteSelected() {
         SceneObject obj = scene.active();
@@ -461,6 +518,16 @@ public final class ViewportPanel extends JPanel {
                 g2.fillRect(minX, minY, maxX - minX, maxY - minY);
                 g2.setColor(new java.awt.Color(100, 160, 255, 200));
                 g2.drawRect(minX, minY, maxX - minX, maxY - minY);
+            }
+            if (knifeMode || knifeDragging) {
+                g2.setColor(new java.awt.Color(255, 220, 80));
+                g2.drawString("KNIFE (K): drag to cut, K to cancel", 10, 20);
+            }
+            if (knifeDragging) {
+                g2.setColor(new java.awt.Color(255, 80, 80));
+                g2.drawLine(knifeX0, knifeY0, knifeX1, knifeY1);
+                g2.fillOval(knifeX0-3, knifeY0-3, 6, 6);
+                g2.fillOval(knifeX1-3, knifeY1-3, 6, 6);
             }
         }
     }
