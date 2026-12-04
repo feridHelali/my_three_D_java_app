@@ -31,6 +31,9 @@ public final class TransformSession {
     private final double snapGrid;
     private final RotationController rotation = new RotationController();
     private TransformOrientation orientation = TransformOrientation.GLOBAL;
+    // view basis (updated on drag)
+    private Vec3 viewRight = Vec3.UNIT_X;
+    private Vec3 viewUp = Vec3.UNIT_Y;
 
     // element-mode: transform selected mesh vertices instead of object transform
     private final boolean elementMode;
@@ -93,6 +96,7 @@ public final class TransformSession {
     // ---------------------------------------------------------------- drag
 
     public void drag(double dx, double dy, double worldPerPixel, Vec3 right, Vec3 up) {
+        this.viewRight = right; this.viewUp = up;
         if (elementMode) dragElements(dx, dy, worldPerPixel, right, up);
         else switch (mode) {
             case GRAB -> grabObject(dx, dy, worldPerPixel, right, up);
@@ -198,8 +202,13 @@ public final class TransformSession {
             case X -> Vec3.UNIT_X; case Y -> Vec3.UNIT_Y; case Z -> Vec3.UNIT_Z;
         };
         if (orientation == TransformOrientation.LOCAL) {
-            // object local axis in world space
             a = object.modelMatrix().transformVector(a).normalized();
+        } else if (orientation == TransformOrientation.VIEW) {
+            a = switch (axis == null ? Axis.X : axis) {
+                case X -> viewRight;
+                case Y -> viewUp;
+                case Z -> viewRight.cross(viewUp).normalized();
+            };
         }
         return a;
     }
