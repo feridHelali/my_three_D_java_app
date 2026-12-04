@@ -23,6 +23,7 @@ public final class DopeSheetPanel extends JPanel {
     private String dragTrack;
     private Keyframe dragKey;
     private int dragFrame;
+    private final java.util.Set<Keyframe> selectedKeys = new java.util.LinkedHashSet<>();
 
     public DopeSheetPanel(Animation animation, Runnable onScrub, java.util.function.Supplier<String> activeObject) {
         this.animation = animation;
@@ -40,7 +41,12 @@ public final class DopeSheetPanel extends JPanel {
                     repaint();
                     return;
                 }
-                if (hit != null) { dragTrack = hit.track; dragKey = hit.key; dragFrame = hit.key.frame; repaint(); return; }
+                if (hit != null) {
+                    if (!e.isShiftDown()) selectedKeys.clear();
+                    if (selectedKeys.contains(hit.key)) selectedKeys.remove(hit.key); else selectedKeys.add(hit.key);
+                    dragTrack = hit.track; dragKey = hit.key; dragFrame = hit.key.frame; repaint(); return; }
+
+                if (!e.isShiftDown()) selectedKeys.clear();
                 int frame = frameAt(e.getX());
                 animation.setCurrentFrame(frame);
                 if (onScrub != null) onScrub.run();
@@ -65,6 +71,20 @@ public final class DopeSheetPanel extends JPanel {
         };
         addMouseListener(ma);
         addMouseMotionListener(ma);
+        setFocusable(true);
+        getInputMap(WHEN_FOCUSED).put(javax.swing.KeyStroke.getKeyStroke(java.awt.event.KeyEvent.VK_DELETE,0), "delKeys");
+        getActionMap().put("delKeys", new javax.swing.AbstractAction(){ public void actionPerformed(java.awt.event.ActionEvent e){ deleteSelectedKeys(); }});
+    }
+
+    private void deleteSelectedKeys() {
+        if (selectedKeys.isEmpty()) return;
+        for (Map.Entry<String, List<Keyframe>> en : animation.tracks().entrySet()) {
+            en.getValue().removeIf(k -> selectedKeys.contains(k));
+        }
+        animation.keyframes().removeIf(k -> selectedKeys.contains(k));
+        selectedKeys.clear();
+        if (onInsert != null) { /* no-op */ }
+        repaint();
     }
 
     private int frameAt(int x) {
@@ -141,7 +161,8 @@ public final class DopeSheetPanel extends JPanel {
                 boolean dragging = (k == dragKey);
                 int frame = dragging ? dragFrame : k.frame;
                 int x = xForFrame(frame);
-                g.setColor(dragging ? new Color(255,120,120) : (isActive ? new Color(255,200,60) : new Color(120,200,255)));
+                boolean sel = selectedKeys.contains(k);
+                g.setColor(dragging ? new Color(255,120,120) : sel ? new Color(255,160,60) : (isActive ? new Color(255,200,60) : new Color(120,200,255)));
                 int[] xs = {x, x+4, x, x-4};
                 int[] ys = {rowY-8, rowY-4, rowY, rowY-4};
                 g.fillPolygon(xs, ys, 4);

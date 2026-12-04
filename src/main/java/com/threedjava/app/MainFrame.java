@@ -78,7 +78,7 @@ public final class MainFrame extends JFrame {
             if (u instanceof SceneObject sel) {
                 scene.clearSelection();
                 sel.selected = true; scene.setActive(sel);
-                if (timelinePanel != null) { timelinePanel.activeObjectName = sel.name; timelinePanel.dopeSheet.repaint(); }
+                if (timelinePanel != null) { timelinePanel.activeObjectName = sel.name; timelinePanel.dopeSheet.repaint(); if (timelinePanel.graphEditor!=null) timelinePanel.graphEditor.repaint(); }
                 viewportPanel.repaint();
             }
         });
@@ -108,13 +108,13 @@ public final class MainFrame extends JFrame {
         timelinePanel.onInsertKeyframe = () -> {
             SceneObject a = scene.active();
             if (a != null) timelinePanel.animation.insertKeyframe(a.name, timelinePanel.animation.currentFrame, a.transform);
-            refreshOutliner(); timelinePanel.dopeSheet.repaint();
+            refreshOutliner(); timelinePanel.dopeSheet.repaint(); if (timelinePanel.graphEditor!=null) timelinePanel.graphEditor.repaint();
         };
         timelinePanel.onDeleteKeyframe = () -> {
             SceneObject a = scene.active();
             if (a != null) timelinePanel.animation.removeKeyframe(a.name, timelinePanel.animation.currentFrame);
             else timelinePanel.animation.removeKeyframe(timelinePanel.animation.currentFrame);
-            refreshOutliner(); timelinePanel.dopeSheet.repaint();
+            refreshOutliner(); timelinePanel.dopeSheet.repaint(); if (timelinePanel.graphEditor!=null) timelinePanel.graphEditor.repaint();
         };
         add(timelinePanel, BorderLayout.SOUTH);
 
@@ -164,6 +164,7 @@ public final class MainFrame extends JFrame {
         add.addSeparator();
         add.add(item("Two Atoms (12 electrons each)", 0, 0, e -> addTwoAtoms()));
         add.add(item("Solar System Demo", 0, 0, e -> addSolarSystemDemo()));
+        add.add(item("Bake Solar System to Keyframes", 0, 0, e -> bakeSolarSystemKeyframes()));
         // Blender Shift+A
         add.setMnemonic(KeyEvent.VK_A);
         bar.add(add);
@@ -977,6 +978,21 @@ public final class MainFrame extends JFrame {
         }
         refreshOutliner(); viewportPanel.repaint(); onChangeNoop();
         setTitle("three_d_java — two atoms + animated electrons (" + scene.objects().size() + " objects)");
+    }
+
+    private void bakeSolarSystemKeyframes() {
+        if (solarBodies.isEmpty()) { JOptionPane.showMessageDialog(this, "No solar system demo loaded."); return; }
+        int frames = timelinePanel.animation.frameCount;
+        int step = Math.max(1, frames / 120); // reasonable density
+        for (int f = 0; f <= frames; f += step) {
+            com.threedjava.demo.SolarSystemDemo.applyFrame(solarBodies, f, frames);
+            for (com.threedjava.demo.SolarSystemDemo.Body b : solarBodies) {
+                if (b.object != null) timelinePanel.animation.insertKeyframe(b.object.name, f, b.object.transform);
+            }
+        }
+        com.threedjava.demo.SolarSystemDemo.applyFrame(solarBodies, timelinePanel.animation.currentFrame, frames);
+        timelinePanel.dopeSheet.repaint();
+        JOptionPane.showMessageDialog(this, "Baked solar system to keyframes (step " + step + ").");
     }
 
     private void addSolarSystemDemo() {

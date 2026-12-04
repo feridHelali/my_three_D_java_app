@@ -38,6 +38,7 @@ public final class TimelinePanel extends JPanel {
     /** callback to delete keyframe for current selection. */
     public Runnable onDeleteKeyframe = () -> { };
     public DopeSheetPanel dopeSheet;
+    public GraphEditorPanel graphEditor;
     public String activeObjectName = null;
 
     public TimelinePanel() {
@@ -107,7 +108,11 @@ public final class TimelinePanel extends JPanel {
         add(controls, BorderLayout.NORTH);
         dopeSheet = new DopeSheetPanel(animation, () -> { slider.setValue(animation.currentFrame); updateLabel(); onFrame.run(); }, () -> activeObjectName);
         dopeSheet.onInsert = () -> { if (onInsertKeyframe != null) onInsertKeyframe.run(); updateLabel(); dopeSheet.repaint(); };
-        add(dopeSheet, BorderLayout.SOUTH);
+        graphEditor = new GraphEditorPanel(animation, () -> activeObjectName);
+        javax.swing.JSplitPane animSplit = new javax.swing.JSplitPane(javax.swing.JSplitPane.VERTICAL_SPLIT, dopeSheet, graphEditor);
+        animSplit.setResizeWeight(0.5);
+        animSplit.setDividerLocation(90);
+        add(animSplit, BorderLayout.SOUTH);
     }
 
     private static JButton iconBtn(String text, String tip) {
