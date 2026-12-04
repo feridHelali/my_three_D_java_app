@@ -89,6 +89,7 @@ public final class McpServer {
         tools.add(tool("subdivide", "Linear subdivide (or selected faces)", schema(Map.of("object", prop("string", "")))));
         tools.add(tool("catmull_clark", "Catmull-Clark", schema(Map.of("object", prop("string", "")))));
         tools.add(tool("triangulate", "Triangulate", schema(Map.of("object", prop("string", "")))));
+        tools.add(tool("recalculate_normals", "Recalculate normals", schema(Map.of("object", prop("string", "")))));
         tools.add(tool("flip_normals", "Flip normals", schema(Map.of("object", prop("string", "")))));
         tools.add(tool("mirror", "Mirror", schema(Map.of("object", prop("string", ""), "axis", prop("string", "X/Y/Z")))));
         tools.add(tool("array", "Array", schema(Map.of("object", prop("string", ""), "count", prop("integer", ""), "dx", prop("number", ""), "dy", prop("number", ""), "dz", prop("number", "")))));
@@ -134,6 +135,7 @@ public final class McpServer {
                 case "subdivide" -> { SceneObject o = find(a.getString("object", "")); if (o != null) MeshOps.subdivideSelectedFaces(o.mesh); yield textContent("ok"); }
                 case "catmull_clark" -> { SceneObject o = find(a.getString("object", "")); if (o != null) MeshOps.catmullClark(o.mesh); yield textContent("ok"); }
                 case "triangulate" -> { SceneObject o = find(a.getString("object", "")); if (o != null) MeshOps.triangulate(o.mesh); yield textContent("ok"); }
+                case "recalculate_normals" -> { SceneObject o = find(a.getString("object", "")); if (o != null) MeshOps.recalculateNormals(o.mesh); yield textContent("ok"); }
                 case "flip_normals" -> { SceneObject o = find(a.getString("object", "")); if (o != null) MeshOps.flipNormals(o.mesh); yield textContent("ok"); }
                 case "mirror" -> { SceneObject o = find(a.getString("object", "")); if (o != null) MeshOps.mirror(o.mesh, com.threedjava.mesh.Axis.valueOf(a.getString("axis", "X")), true); yield textContent("ok"); }
                 case "array" -> { SceneObject o = find(a.getString("object", "")); if (o != null) MeshOps.array(o.mesh, (int) a.getNumber("count", 3), new com.threedjava.math.Vec3(a.getNumber("dx", 2), a.getNumber("dy", 0), a.getNumber("dz", 0))); yield textContent("ok"); }
