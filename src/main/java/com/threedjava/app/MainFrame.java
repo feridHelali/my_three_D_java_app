@@ -48,6 +48,10 @@ public final class MainFrame extends JFrame {
     private final javax.swing.tree.DefaultMutableTreeNode outlinerRoot = new javax.swing.tree.DefaultMutableTreeNode("Scene");
     private final javax.swing.tree.DefaultTreeModel outlinerTreeModel = new javax.swing.tree.DefaultTreeModel(outlinerRoot);
     private final javax.swing.JTree outliner = new javax.swing.JTree(outlinerTreeModel);
+    private javax.swing.JPanel propsPanel;
+    private javax.swing.JLabel propName = new javax.swing.JLabel("Name: -");
+    private javax.swing.JLabel propVerts = new javax.swing.JLabel("Verts: -");
+    private javax.swing.JLabel propMat = new javax.swing.JLabel("Material: -");
 
     public MainFrame() {
         super("three_d_java — mesh editor");
@@ -78,9 +82,13 @@ public final class MainFrame extends JFrame {
             }
         });
 
-        // outliner on the LEFT (Blender-like)
+        // outliner on the LEFT (Blender-like), properties on RIGHT
+        propsPanel = buildPropsPanel();
+        JSplitPane rightSplit = new JSplitPane(JSplitPane.HORIZONTAL_SPLIT, viewportPanel, propsPanel);
+        rightSplit.setDividerLocation(900);
+        rightSplit.setResizeWeight(1.0);
         JSplitPane split = new JSplitPane(JSplitPane.HORIZONTAL_SPLIT,
-                new JScrollPane(outliner), viewportPanel);
+                new JScrollPane(outliner), rightSplit);
         split.setDividerLocation(220);
         split.setResizeWeight(0.0);
         outliner.setBorder(BorderFactory.createTitledBorder("Outliner"));
@@ -596,6 +604,30 @@ public final class MainFrame extends JFrame {
 
     // ---------------------------------------------------------------- outliner
 
+    private javax.swing.JPanel buildPropsPanel() {
+        javax.swing.JPanel p = new javax.swing.JPanel();
+        p.setLayout(new javax.swing.BoxLayout(p, javax.swing.BoxLayout.Y_AXIS));
+        p.setBorder(BorderFactory.createTitledBorder("Properties"));
+        p.add(propName); p.add(propVerts); p.add(propMat);
+        javax.swing.JButton colorBtn = new javax.swing.JButton("Set Material Color");
+        colorBtn.addActionListener(e -> {
+            SceneObject o = scene.active(); if (o == null) return;
+            java.awt.Color c = javax.swing.JColorChooser.showDialog(this, "Material Color", java.awt.Color.GRAY);
+            if (c != null) { o.material.albedo = new com.threedjava.math.Vec3(c.getRed()/255.0, c.getGreen()/255.0, c.getBlue()/255.0); viewportPanel.repaint(); refreshProps(); }
+        });
+        p.add(colorBtn);
+        return p;
+    }
+
+    private void refreshProps() {
+        SceneObject o = scene.active();
+        if (o == null) { propName.setText("Name: -"); propVerts.setText("Verts: -"); propMat.setText("Material: -"); return; }
+        propName.setText("Name: " + o.name);
+        propVerts.setText("V:" + o.mesh.vertexCount() + " E:" + o.mesh.edgeCount() + " F:" + o.mesh.faceCount());
+        com.threedjava.math.Vec3 a = o.material.albedo;
+        propMat.setText(String.format("Material RGB: %.2f %.2f %.2f", a.x, a.y, a.z));
+    }
+
     private void refreshOutliner() {
         outlinerRoot.removeAllChildren();
         for (SceneObject o : scene.objects()) {
@@ -609,6 +641,7 @@ public final class MainFrame extends JFrame {
         outlinerTreeModel.reload();
         // expand
         for (int i = 0; i < outliner.getRowCount(); i++) outliner.expandRow(i);
+        refreshProps();
     }
 
     // keep AbstractAction referenced (scaffold convenience)
