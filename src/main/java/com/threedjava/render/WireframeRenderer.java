@@ -100,20 +100,22 @@ public final class WireframeRenderer implements Renderer {
             Vec3 lightDir = new Vec3(0.4, 0.3, 0.85).normalized();
             java.awt.Color base = style.flatFillColor;
             for (com.threedjava.mesh.Face f : mesh.faces()) {
-                java.awt.Color fc = base;
-                if (solid) {
-                    Vec3 wn = model.transformVector(f.normal).normalized();
-                    double diff = Math.max(0.0, wn.dot(lightDir));
-                    double shade = 0.25 + 0.75 * diff;
-                    fc = shadeColor(base, shade);
-                }
                 int[] vIds = f.verts;
                 for (int i = 1; i + 1 < vIds.length; i++) {
                     ScreenPoint a = pts[vIds[0]], b = pts[vIds[i]], c = pts[vIds[i + 1]];
                     if (a.behindCamera || b.behindCamera || c.behindCamera) continue;
                     if (useZ && pass == 1) {
-                        rasterizeTri(a, b, c, fc.getRGB());
+                        Vec3 n0 = model.transformVector(mesh.vertex(vIds[0]).normal).normalized();
+                        Vec3 n1 = model.transformVector(mesh.vertex(vIds[i]).normal).normalized();
+                        Vec3 n2 = model.transformVector(mesh.vertex(vIds[i + 1]).normal).normalized();
+                        rasterizeTri(a, b, c, n0, n1, n2, base, lightDir, solid);
                     } else {
+                        java.awt.Color fc = base;
+                        if (solid) {
+                            Vec3 wn = model.transformVector(f.normal).normalized();
+                            double diff = Math.max(0.0, wn.dot(lightDir));
+                            fc = shadeColor(base, 0.25 + 0.75 * diff);
+                        }
                         g.setColor(fc);
                         int[] xs = {(int) Math.round(a.x), (int) Math.round(b.x), (int) Math.round(c.x)};
                         int[] ys = {(int) Math.round(a.y), (int) Math.round(b.y), (int) Math.round(c.y)};
@@ -171,13 +173,16 @@ public final class WireframeRenderer implements Renderer {
         }
     }
 
-    private void rasterizeTri(ScreenPoint a, ScreenPoint b, ScreenPoint c, int argb) {
+    private void rasterizeTri(ScreenPoint a, ScreenPoint b, ScreenPoint c,
+                               Vec3 n0, Vec3 n1, Vec3 n2,
+                               java.awt.Color base, Vec3 lightDir, boolean shaded) {
         int minX = Math.max(0, (int) Math.floor(Math.min(a.x, Math.min(b.x, c.x))));
         int maxX = Math.min(zW - 1, (int) Math.ceil(Math.max(a.x, Math.max(b.x, c.x))));
         int minY = Math.max(0, (int) Math.floor(Math.min(a.y, Math.min(b.y, c.y))));
         int maxY = Math.min(zH - 1, (int) Math.ceil(Math.max(a.y, Math.max(b.y, c.y))));
         double area = edgeFn(a.x, a.y, b.x, b.y, c.x, c.y);
         if (Math.abs(area) < 1e-8) return;
+        int baseRgb = base.getRGB();
         for (int y = minY; y <= maxY; y++) {
             for (int x = minX; x <= maxX; x++) {
                 double px = x + 0.5, py = y + 0.5;
@@ -190,7 +195,16 @@ public final class WireframeRenderer implements Renderer {
                     int idx = y * zW + x;
                     if (depth < zDepth[idx]) {
                         zDepth[idx] = depth;
-                        zPixels[idx] = argb;
+                        if (shaded) {
+                            Vec3 n = new Vec3(
+                                    n0.x * w0 + n1.x * w1 + n2.x * w2,
+                                    n0.y * w0 + n1.y * w1 + n2.y * w2,
+                                    n0.z * w0 + n1.z * w1 + n2.z * w2).normalized();
+                            double diff = Math.max(0.0, n.dot(lightDir));
+                            zPixels[idx] = shadeColor(base, 0.25 + 0.75 * diff).getRGB();
+                        } else {
+                            zPixels[idx] = baseRgb;
+                        }
                     }
                 }
             }
