@@ -676,6 +676,19 @@ public final class SelfTest {
         int fi = com.threedjava.render.ElementPicker.pickFace(obj, vp, (int)spF.x, (int)spF.y);
         check(fi >= 0, "pick face returns id");
 
+        // Loop cut (basic quad ring)
+        com.threedjava.mesh.Mesh lc = com.threedjava.mesh.PrimitiveFactory.plane(2.0, 2, 2);
+        lc.rebuild();
+        int lcFaces = lc.faceCount();
+        int lcVerts = lc.vertexCount();
+        // pick a boundary-ish edge id from first face
+        int seed = lc.edges().get(0).id;
+        int cuts = com.threedjava.mesh.MeshOps.loopCut(lc, seed);
+        check(cuts > 0, "loop cut returns cuts");
+        check(lc.vertexCount() > lcVerts, "loop cut adds vertices");
+        check(lc.faceCount() >= lcFaces, "loop cut keeps/splits faces");
+        checkNoDegenerate(lc, "loop cut");
+
         // Duplicate object
         com.threedjava.scene.Scene dupScene = new com.threedjava.scene.Scene();
         com.threedjava.scene.SceneObject dsrc = dupScene.addPrimitive(com.threedjava.mesh.PrimitiveType.CUBE, "Cube");

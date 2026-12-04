@@ -30,7 +30,7 @@ Focus: control, rendering, editing, one element selection.
 
 ## designDocs/sprint-05/tasks.md
 - [ ] bevel. 
-- [ ] loop cut / ring cut. 
+- [x] basic loop cut (quad ring, selected edge seed) + menu. 
 - [ ] knife / bridge. 
 - [ ] spin. 
 - [ ] inset/extrude robustness. 

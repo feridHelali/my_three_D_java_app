@@ -573,6 +573,122 @@ public final class MeshOps {
         return removed;
     }
 
+    /** Basic loop cut: split quad ring across selected/seed edge. Returns number of cuts made. */
+    public static int loopCut(Mesh mesh, int seedEdgeId) {
+        mesh.rebuild();
+        Edge seed = null;
+        for (Edge e : mesh.edges()) if (e.id == seedEdgeId) { seed = e; break; }
+        if (seed == null) return 0;
+        // collect ring edges (quads only)
+        java.util.List<Edge> ring = new java.util.ArrayList<>();
+        java.util.Set<Integer> seen = new java.util.HashSet<>();
+        // walk in both directions from seed
+        walkRing(mesh, seed, true, ring, seen);
+        // if not closed, also walk other direction
+        boolean closed = ring.size() > 1 && sharesFace(mesh, ring.get(0), ring.get(ring.size()-1));
+        if (!closed) {
+            java.util.List<Edge> back = new java.util.ArrayList<>();
+            java.util.Set<Integer> seen2 = new java.util.HashSet<>(seen);
+            walkRing(mesh, seed, false, back, seen2);
+            // merge: back reversed + ring (avoid dup seed)
+            java.util.LinkedHashSet<Integer> ids = new java.util.LinkedHashSet<>();
+            java.util.List<Edge> merged = new java.util.ArrayList<>();
+            for (int i = back.size()-1; i >= 0; i--) { if (ids.add(back.get(i).id)) merged.add(back.get(i)); }
+            for (Edge e : ring) { if (ids.add(e.id)) merged.add(e); }
+            ring = merged;
+        }
+        if (ring.isEmpty()) return 0;
+
+        // build midpoint for each ring edge
+        java.util.Map<Long, Integer> midMap = new java.util.HashMap<>();
+        for (Edge e : ring) {
+            long k = Mesh.edgeKey(e.a, e.b);
+            if (!midMap.containsKey(k)) {
+                Vec3 p = mesh.vertex(e.a).position.add(mesh.vertex(e.b).position).mul(0.5);
+                midMap.put(k, mesh.addVertex(p));
+            }
+        }
+
+        // split quads that contain two ring edges
+        java.util.List<int[]> newFaces = new java.util.ArrayList<>();
+        java.util.List<Face> oldFaces = new java.util.ArrayList<>(mesh.faces());
+        for (Face f : oldFaces) {
+            int[] v = f.verts.clone();
+            int n = v.length;
+            if (n != 4) { newFaces.add(v); continue; }
+            // find which edges of this face are in ring
+            int e0 = -1, e1 = -1;
+            for (int i = 0; i < n; i++) {
+                long k = Mesh.edgeKey(v[i], v[(i+1)%n]);
+                if (midMap.containsKey(k)) { if (e0 < 0) e0 = i; else e1 = i; }
+            }
+            if (e0 < 0 || e1 < 0 || e1 == e0) { newFaces.add(v); continue; }
+            // ensure order e0 < e1
+            if (e0 > e1) { int t=e0; e0=e1; e1=t; }
+            int a = v[e0], b = v[(e0+1)%n], c = v[e1], d = v[(e1+1)%n];
+            int m0 = midMap.get(Mesh.edgeKey(a,b));
+            int m1 = midMap.get(Mesh.edgeKey(c,d));
+            // split quad a,b, c,d into two quads: a,m0,m1,d and m0,b,c,m1 (preserve winding)
+            // original order: v0=e0 -> a, v1=b, ..., v_e1=c, v_e1+1=d
+            // reconstruct by walking
+            // quad is (v0,v1,v2,v3) in order. e0 is edge v0-v1, e1 is edge v2-v3 for quads
+            // build two quads
+            newFaces.add(new int[]{v[e0], m0, m1, v[(e1+1)%n]});
+            newFaces.add(new int[]{m0, v[(e0+1)%n], v[e1], m1});
+        }
+        mesh.clearFaces();
+        for (int[] fv : newFaces) mesh.addFace(fv);
+        mesh.rebuild();
+        return ring.size();
+    }
+
+    private static void walkRing(Mesh mesh, Edge seed, boolean forward, java.util.List<Edge> ring, java.util.Set<Integer> seen) {
+        Edge cur = seed;
+        boolean first = true;
+        int guard = 0;
+        while (cur != null && guard++ < 10000) {
+            if (!seen.add(cur.id)) break;
+            ring.add(cur);
+            int faceId = first ? (forward ? cur.f0 : cur.f1) : (forward ? cur.f0 : cur.f1);
+            first = false;
+            // pick the face to cross: choose the one not leading back
+            int nextFace = -1;
+            // try f0 then f1
+            for (int fi : new int[]{cur.f0, cur.f1}) {
+                if (fi < 0) continue;
+                // does this face contain an opposite edge not seen?
+                Edge opp = oppositeEdgeInQuad(mesh, fi, cur);
+                if (opp != null && !seen.contains(opp.id)) { nextFace = fi; cur = opp; nextFace = -2; break; }
+            }
+            if (nextFace != -2) break; // no next
+            // cur already advanced
+        }
+    }
+
+    private static Edge oppositeEdgeInQuad(Mesh mesh, int faceId, Edge edge) {
+        if (faceId < 0 || faceId >= mesh.faceCount()) return null;
+        Face f = mesh.face(faceId);
+        int n = f.verts.length;
+        if (n != 4) return null;
+        // find edge index in face
+        int idx = -1;
+        for (int i = 0; i < n; i++) {
+            int a = f.verts[i], b = f.verts[(i+1)%n];
+            if (Mesh.edgeKey(a,b) == Mesh.edgeKey(edge.a, edge.b)) { idx = i; break; }
+        }
+        if (idx < 0) return null;
+        int oppIdx = (idx + 2) % 4;
+        int oa = f.verts[oppIdx], ob = f.verts[(oppIdx+1)%4];
+        long k = Mesh.edgeKey(oa, ob);
+        for (Edge e : mesh.edges()) if (Mesh.edgeKey(e.a, e.b) == k) return e;
+        return null;
+    }
+
+    private static boolean sharesFace(Mesh mesh, Edge a, Edge b) {
+        if (a == null || b == null) return false;
+        return (a.f0 >= 0 && (a.f0 == b.f0 || a.f0 == b.f1)) || (a.f1 >= 0 && (a.f1 == b.f0 || a.f1 == b.f1));
+    }
+
     /** Append {@code other} into {@code target} (indices offset); rebuild. */
     public static void merge(Mesh target, Mesh other) {
         int base = target.vertexCount();

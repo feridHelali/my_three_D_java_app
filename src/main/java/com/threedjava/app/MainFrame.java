@@ -143,6 +143,12 @@ public final class MainFrame extends JFrame {
         mesh.add(meshItem("Mirror Z", "Mirror Z", m -> MeshOps.mirror(m, Axis.Z, true)));
         mesh.add(meshItem("Array", "Array", m -> MeshOps.array(m, 3, new com.threedjava.math.Vec3(2.5, 0, 0))));
         mesh.add(meshItem("Merge by Distance", "Merge by Distance", m -> MeshOps.mergeVerticesByDistance(m, 1e-4)));
+        mesh.add(meshItem("Loop Cut (selected edge)", "Loop Cut", m -> {
+            int seed = -1;
+            for (com.threedjava.mesh.Edge e : m.edges()) if (e.selected) { seed = e.id; break; }
+            if (seed < 0 && m.edgeCount() > 0) seed = m.edges().get(0).id;
+            MeshOps.loopCut(m, seed);
+        }));
         bar.add(mesh);
 
         JMenu view = new JMenu("View");
