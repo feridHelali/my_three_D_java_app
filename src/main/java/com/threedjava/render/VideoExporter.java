@@ -48,6 +48,7 @@ public final class VideoExporter {
     }
 
     public static void exportMp4(Path pngDir, String pattern, int fps, Path outMp4) throws IOException, InterruptedException {
+        if (outMp4.getParent() != null) java.nio.file.Files.createDirectories(outMp4.getParent());
         List<String> cmd = new ArrayList<>();
         cmd.add(ffmpegCommand()); cmd.add("-y");
         cmd.add("-framerate"); cmd.add(String.valueOf(Math.max(1, fps)));
@@ -58,6 +59,11 @@ public final class VideoExporter {
         Process p = new ProcessBuilder(cmd).redirectErrorStream(true).start();
         byte[] out = p.getInputStream().readAllBytes();
         int code = p.waitFor();
-        if (code != 0) throw new IOException("ffmpeg failed (" + code + "): " + new String(out, java.nio.charset.StandardCharsets.UTF_8));
+        if (code != 0) {
+            String msg = new String(out, java.nio.charset.StandardCharsets.UTF_8);
+            // keep tail (actual error) not the whole banner
+            if (msg.length() > 2000) msg = msg.substring(msg.length() - 2000);
+            throw new IOException("ffmpeg failed (exit " + code + "). Command: " + String.join(" ", cmd) + "\n\n" + msg.trim());
+        }
     }
 }

@@ -700,7 +700,10 @@ public final class MainFrame extends JFrame {
         form.remove(outField);
         form.add(outRow);
 
-        javax.swing.JLabel status = new javax.swing.JLabel("FFmpeg: " + (com.threedjava.render.VideoExporter.ffmpegAvailable() ? "found (" + com.threedjava.render.VideoExporter.ffmpegCommand() + ")" : "NOT FOUND (PNG sequence still works)"));
+        String ff = com.threedjava.render.VideoExporter.ffmpegCommand();
+        String ffStatus = com.threedjava.render.VideoExporter.ffmpegAvailable() ? ("found: " + ff) : "NOT FOUND (PNG sequence still works)";
+        if (ffStatus.length() > 90) ffStatus = ffStatus.substring(0, 90) + "...";
+        javax.swing.JLabel status = new javax.swing.JLabel("FFmpeg: " + ffStatus);
         status.setBorder(BorderFactory.createEmptyBorder(0,10,10,10));
 
         javax.swing.JButton renderBtn = new javax.swing.JButton("Render");
@@ -747,8 +750,8 @@ public final class MainFrame extends JFrame {
                 @Override protected void done() {
                     renderBtn.setEnabled(true);
                     if (err != null) {
-                        status.setText("Failed.");
-                        JOptionPane.showMessageDialog(dlg, "Render failed: " + err.getMessage(), "Render Error", JOptionPane.ERROR_MESSAGE);
+                        status.setText("Failed: " + shortMsg(err));
+                        showErrorDialog(dlg, "Render failed", err);
                     } else {
                         status.setText("Done.");
                         JOptionPane.showMessageDialog(dlg, result, "Render Complete", JOptionPane.INFORMATION_MESSAGE);
@@ -788,6 +791,27 @@ public final class MainFrame extends JFrame {
             try { java.nio.file.Files.deleteIfExists(dir.resolve(String.format("frame_%05d.png", f))); } catch (Exception ignored) {}
         }
         try { java.nio.file.Files.deleteIfExists(dir); } catch (Exception ignored) {}
+    }
+
+    private static String shortMsg(Throwable t) {
+        String m = t.getMessage();
+        if (m == null) return t.getClass().getSimpleName();
+        m = m.replaceAll("\\s+", " ").trim();
+        return m.length() > 180 ? m.substring(0, 180) + "..." : m;
+    }
+
+    private void showErrorDialog(java.awt.Component parent, String title, Throwable t) {
+        String msg = t.getMessage() == null ? t.toString() : t.getMessage();
+        // keep dialog small; put full detail in scroll area
+        if (msg.length() > 4000) msg = msg.substring(0, 4000) + "\n... (truncated)";
+        javax.swing.JTextArea area = new javax.swing.JTextArea(msg, 12, 60);
+        area.setEditable(false);
+        area.setLineWrap(true);
+        area.setWrapStyleWord(true);
+        area.setCaretPosition(0);
+        javax.swing.JScrollPane scroll = new javax.swing.JScrollPane(area);
+        scroll.setPreferredSize(new java.awt.Dimension(700, 300));
+        JOptionPane.showMessageDialog(parent, scroll, title, JOptionPane.ERROR_MESSAGE);
     }
 
     private java.util.List<com.threedjava.animation.Atom> atoms = new java.util.ArrayList<>();
