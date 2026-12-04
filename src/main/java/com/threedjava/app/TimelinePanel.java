@@ -142,6 +142,14 @@ public final class TimelinePanel extends JPanel {
     }
     private void updateLabel() { label.setText(labelText()); }
 
+    public void syncUi() {
+        slider.setMaximum(animation.frameCount);
+        slider.setValue(animation.currentFrame);
+        updateLabel();
+        if (dopeSheet != null) dopeSheet.repaint();
+        if (graphEditor != null) graphEditor.repaint();
+    }
+
     private void showTracks() {
         StringBuilder sb = new StringBuilder();
         if (animation.tracks().isEmpty()) sb.append("(no per-object tracks)\n");

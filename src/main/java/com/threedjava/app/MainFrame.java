@@ -40,7 +40,7 @@ import java.io.File;
 public final class MainFrame extends JFrame {
     private static final long serialVersionUID = 1L;
 
-    private final Scene scene = new Scene();
+    final Scene scene = new Scene();
     private final CommandStack commandStack = new CommandStack();
     private final ViewportPanel viewportPanel = new ViewportPanel(scene, commandStack);
     private final ThemeManager themeManager = new ThemeManager();
@@ -958,7 +958,7 @@ public final class MainFrame extends JFrame {
     }
 
     private java.util.List<com.threedjava.animation.Atom> atoms = new java.util.ArrayList<>();
-    private java.util.List<com.threedjava.demo.SolarSystemDemo.Body> solarBodies = new java.util.ArrayList<>();
+    java.util.List<com.threedjava.demo.SolarSystemDemo.Body> solarBodies = new java.util.ArrayList<>();
 
     private void addTwoAtoms() {
         scene.clear();
@@ -993,6 +993,20 @@ public final class MainFrame extends JFrame {
         com.threedjava.demo.SolarSystemDemo.applyFrame(solarBodies, timelinePanel.animation.currentFrame, frames);
         timelinePanel.dopeSheet.repaint();
         JOptionPane.showMessageDialog(this, "Baked solar system to keyframes (step " + step + ").");
+    }
+
+    void startMcpTcp(int port) {
+        com.threedjava.mcp.McpServer server = new com.threedjava.mcp.McpServer(scene, timelinePanel.animation);
+        server.setOnSolarBodies(list -> { solarBodies.clear(); solarBodies.addAll(list); });
+        server.setOnChange(() -> javax.swing.SwingUtilities.invokeLater(() -> {
+            refreshOutliner();
+            timelinePanel.syncUi();
+            viewportPanel.repaint();
+        }));
+        Thread t = new Thread(() -> { try { server.serveTcp(port); } catch (Exception e) { e.printStackTrace(); } }, "mcp-tcp");
+        t.setDaemon(true);
+        t.start();
+        System.err.println("MCP TCP server started on port " + port);
     }
 
     private void addSolarSystemDemo() {
@@ -1101,7 +1115,7 @@ public final class MainFrame extends JFrame {
         propMat.setText(String.format("Material RGB: %.2f %.2f %.2f", a.x, a.y, a.z));
     }
 
-    private void refreshOutliner() {
+    void refreshOutliner() {
         outlinerRoot.removeAllChildren();
         for (SceneObject o : scene.objects()) {
             javax.swing.tree.DefaultMutableTreeNode objNode = new javax.swing.tree.DefaultMutableTreeNode(o);

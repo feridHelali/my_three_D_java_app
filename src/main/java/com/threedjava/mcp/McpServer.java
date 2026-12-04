@@ -27,25 +27,65 @@ public final class McpServer {
     public static final String NAME = "three_d_java";
     public static final String VERSION = "0.1.0";
 
-    private final Scene scene = new Scene();
-    private final com.threedjava.animation.Animation animation = new com.threedjava.animation.Animation();
+    private final Scene scene;
+    private final com.threedjava.animation.Animation animation;
     private String renderMode = "WIREFRAME";
     private java.util.List<com.threedjava.demo.SolarSystemDemo.Body> solarBodies = new java.util.ArrayList<>();
+    private Runnable onChange = () -> {};
+    private java.util.function.Consumer<java.util.List<com.threedjava.demo.SolarSystemDemo.Body>> onSolarBodies = l -> {};
 
-    public static void main(String[] args) { new McpServer().serve(); }
+    public McpServer() {
+        this(new Scene(), new com.threedjava.animation.Animation());
+    }
+    public McpServer(Scene scene, com.threedjava.animation.Animation animation) {
+        this.scene = scene;
+        this.animation = animation;
+    }
+    public void setOnChange(Runnable onChange) { this.onChange = onChange == null ? () -> {} : onChange; }
+    public void setOnSolarBodies(java.util.function.Consumer<java.util.List<com.threedjava.demo.SolarSystemDemo.Body>> c) { this.onSolarBodies = c == null ? l -> {} : c; }
+    public java.util.List<com.threedjava.demo.SolarSystemDemo.Body> solarBodies() { return solarBodies; }
+
+    public static void main(String[] args) throws Exception {
+        McpServer server = new McpServer();
+        int port = -1;
+        for (int i=0;i<args.length;i++) { if ("--tcp".equals(args[i]) && i+1<args.length) port = Integer.parseInt(args[++i]); }
+        if (port > 0) server.serveTcp(port); else server.serve();
+    }
 
     public void serve() {
         try (BufferedReader in = new BufferedReader(new InputStreamReader(System.in, StandardCharsets.UTF_8));
              PrintWriter out = new PrintWriter(System.out, true, StandardCharsets.UTF_8)) {
-            String line;
-            while ((line = in.readLine()) != null) {
-                if (line.isBlank()) continue;
-                String response;
-                try { response = handle(line); }
-                catch (Exception e) { response = error(null, -32603, "internal error: " + e.getMessage()); }
-                if (response != null) out.println(response);
-            }
+            serveLoop(in, out);
         } catch (Exception e) { /* stdio closed */ }
+    }
+
+    public void serveTcp(int port) throws Exception {
+        try (java.net.ServerSocket ss = new java.net.ServerSocket(port)) {
+            System.err.println("three_d_java MCP TCP server listening on port " + port);
+            while (true) {
+                java.net.Socket s = ss.accept();
+                Thread t = new Thread(() -> {
+                    try (java.net.Socket sock = s;
+                         BufferedReader in = new BufferedReader(new InputStreamReader(sock.getInputStream(), StandardCharsets.UTF_8));
+                         PrintWriter out = new PrintWriter(sock.getOutputStream(), true, StandardCharsets.UTF_8)) {
+                        serveLoop(in, out);
+                    } catch (Exception ignored) { }
+                }, "mcp-client");
+                t.setDaemon(true);
+                t.start();
+            }
+        }
+    }
+
+    private void serveLoop(BufferedReader in, PrintWriter out) throws Exception {
+        String line;
+        while ((line = in.readLine()) != null) {
+            if (line.isBlank()) continue;
+            String response;
+            try { response = handle(line); }
+            catch (Exception e) { response = error(null, -32603, "internal error: " + e.getMessage()); }
+            if (response != null) out.println(response);
+        }
     }
 
     /** Handle one JSON-RPC request; returns response JSON or null for notifications. */
@@ -118,6 +158,10 @@ public final class McpServer {
         tools.add(tool("scene_save", "Save native scene", schema(Map.of("path", prop("string", "")))));
         tools.add(tool("scene_load", "Load native scene", schema(Map.of("path", prop("string", "")))));
         tools.add(tool("add_two_atoms", "Two atoms, 12 electrons each", schema(Map.of())));
+        tools.add(tool("new_scene", "Clear the scene and animation (new project)", schema(Map.of())));
+        tools.add(tool("set_material", "Set object material (base color/metallic/roughness)", schema(Map.of("object", prop("string",""), "r", prop("number",""), "g", prop("number",""), "b", prop("number",""), "metallic", prop("number",""), "roughness", prop("number","")))));
+        tools.add(tool("bake_solar_system", "Bake solar system demo motion into per-object keyframes", schema(Map.of("step", prop("integer","frame step (default auto)")))));
+        tools.add(tool("render_png", "Render current frame to PNG file", schema(Map.of("path", prop("string", "output png path"), "width", prop("integer",""), "height", prop("integer","")))));
         tools.add(tool("render_png_sequence", "Render scene frames to PNG sequence folder", schema(Map.of("path", prop("string", "output dir"), "start", prop("integer",""), "end", prop("integer",""), "width", prop("integer",""), "height", prop("integer","")))));
         tools.add(tool("render_mp4", "Render scene to MP4 via ffmpeg (fallback: PNGs)", schema(Map.of("path", prop("string", "output mp4"), "start", prop("integer",""), "end", prop("integer",""), "width", prop("integer",""), "height", prop("integer","")))));
         tools.add(tool("set_camera", "Set camera (distance/yaw/pitch/target)", schema(Map.of("distance", prop("number",""), "yaw", prop("number",""), "pitch", prop("number",""), "tx", prop("number",""), "ty", prop("number",""), "tz", prop("number","")))));
@@ -134,7 +178,7 @@ public final class McpServer {
         Json args = p.get("arguments");
         Json.Obj a = args instanceof Json.Obj ao ? ao : new Json.Obj(Map.of());
         try {
-            return switch (name) {
+            Json.Obj res = switch (name) {
                 case "add_primitive" -> { SceneObject o = scene.addPrimitive(PrimitiveType.valueOf(a.getString("type", "CUBE")), a.getString("name", "object")); yield textContent("added " + o.name); }
                 case "list_objects" -> { StringBuilder sb = new StringBuilder(); for (SceneObject o : scene.objects()) sb.append(o.name).append(" (").append(o.mesh.vertexCount()).append("v/").append(o.mesh.faceCount()).append("f) "); yield textContent(sb.toString().trim()); }
                 case "scene_info" -> textContent("objects=" + scene.objects().size() + " editMode=" + scene.editMode() + " elementMode=" + scene.elementMode() + " renderMode=" + renderMode + " frame=" + animation.currentFrame + "/" + animation.frameCount);
@@ -178,16 +222,20 @@ public final class McpServer {
                 case "import_gltf" -> { com.threedjava.mesh.Mesh m = com.threedjava.io.GltfImporter.importMesh(java.nio.file.Path.of(a.getString("path", ""))); SceneObject o = scene.addMesh(a.getString("name", "ImportedGLTF"), m); yield textContent("imported " + o.name); }
                 case "scene_save" -> { com.threedjava.io.SceneIO.save(scene, java.nio.file.Path.of(a.getString("path", "scene.tdj"))); yield textContent("ok"); }
                 case "scene_load" -> { Scene loaded = com.threedjava.io.SceneIO.load(java.nio.file.Path.of(a.getString("path", "scene.tdj"))); scene.clear(); for (SceneObject o : loaded.objects()) scene.add(o); yield textContent("ok"); }
-                case "add_two_atoms" -> { com.threedjava.animation.Atom.twoAtoms(scene); yield textContent("added two atoms + animated electrons (12 each)"); }
+                case "add_two_atoms" -> { com.threedjava.animation.Atom.twoAtoms(scene); onChange.run(); yield textContent("added two atoms + animated electrons (12 each)"); }
+                case "new_scene" -> { scene.clear(); animation.keyframes().clear(); animation.tracks().clear(); animation.setCurrentFrame(0); solarBodies.clear(); onSolarBodies.accept(solarBodies); onChange.run(); yield textContent("new scene"); }
+                case "set_material" -> { SceneObject o = find(a.getString("object","")); if (o==null) yield toolError("object not found"); if (a.get("r") instanceof Json.Num n) o.material.albedo = new com.threedjava.math.Vec3(n.value(), o.material.albedo.y, o.material.albedo.z); if (a.get("g") instanceof Json.Num n) o.material.albedo = new com.threedjava.math.Vec3(o.material.albedo.x, n.value(), o.material.albedo.z); if (a.get("b") instanceof Json.Num n) o.material.albedo = new com.threedjava.math.Vec3(o.material.albedo.x, o.material.albedo.y, n.value()); if (a.get("metallic") instanceof Json.Num n) o.material.metallic = n.value(); if (a.get("roughness") instanceof Json.Num n) o.material.roughness = n.value(); onChange.run(); yield textContent("ok"); }
+                case "bake_solar_system" -> { if (solarBodies.isEmpty()) yield toolError("no solar system demo loaded"); int step = (int)a.getNumber("step", Math.max(1, animation.frameCount/120)); for (int f=0; f<=animation.frameCount; f+=step) { com.threedjava.demo.SolarSystemDemo.applyFrame(solarBodies, f, animation.frameCount); for (com.threedjava.demo.SolarSystemDemo.Body b: solarBodies) if (b.object!=null) animation.insertKeyframe(b.object.name, f, b.object.transform); } com.threedjava.demo.SolarSystemDemo.applyFrame(solarBodies, animation.currentFrame, animation.frameCount); onChange.run(); yield textContent("baked solar system step="+step); }
                 case "list_capabilities" -> textContent(String.join("\n",
                         "three_d_java MCP capabilities:",
                         "- primitives: add_primitive, add_two_atoms, add_solar_system",
-                        "- scene: list_objects, scene_info, select, duplicate_object, delete_object, transform_object",
-                        "- mesh: mesh_info, extrude_face, subdivide, catmull_clark, triangulate, flip_normals, recalculate_normals, merge_by_distance, merge_selected_vertices, delete_selected_elements, loop_cut",
+                        "- scene: new_scene, list_objects, scene_info, select, duplicate_object, delete_object, transform_object, set_material, set_object_visible, set_camera",
+                        "- mesh: mesh_info, extrude_face, subdivide, catmull_clark, triangulate, flip_normals, recalculate_normals, merge_by_distance, merge_selected_vertices, delete_selected_elements, loop_cut, knife_plane, bridge_selected_faces",
                         "- edit/selection: set_edit_mode, set_element_mode, select_element",
-                        "- render/anim: set_render_mode, set_frame, add_keyframe, render_png, render_png_sequence, render_mp4",
+                        "- render/anim: set_render_mode, set_frame, add_keyframe, bake_solar_system, render_png, render_png, render_png_sequence, render_mp4",
                         "- io: import_obj, import_stl, import_gltf(.gltf/.glb), export_obj, export_stl, scene_save, scene_load",
-                        "- notes: solar system demo creates sun/planets/moon + orbit lines + textures + animation keyframes"));
+                        "- control: run app with --mcp-tcp <port> to control live UI session; stdio mode also supported",
+                        "- notes: solar system demo creates sun/planets/moon + orbit lines + textures + animation; bake_solar_system converts to keyframes"));
                 case "set_camera" -> {
                     if (a.get("distance") instanceof Json.Num n) scene.camera().distance = n.value();
                     if (a.get("yaw") instanceof Json.Num n) scene.camera().yaw = n.value();
@@ -219,6 +267,8 @@ public final class McpServer {
                     scene.camera().distance = 40;
                     scene.camera().yaw = 35;
                     scene.camera().pitch = 55;
+                    onSolarBodies.accept(solarBodies);
+                    onChange.run();
                     yield textContent("created solar system: " + solarBodies.size() + " bodies, frames=" + frames + ", orbits=" + orbits + ". Use set_frame/render_png_sequence to animate.");
                 }
                 case "render_png" -> {
@@ -265,7 +315,20 @@ public final class McpServer {
                 case "submit_feedback" -> textContent("feedback received");
                 default -> toolError("unknown tool: " + name);
             };
+            if (isMutatingTool(name)) onChange.run();
+            return res;
         } catch (Exception e) { return toolError(e.getMessage()); }
+    }
+
+    private static boolean isMutatingTool(String name) {
+        return switch (name) {
+            case "add_primitive","extrude_face","subdivide","catmull_clark","triangulate","recalculate_normals","flip_normals","mirror","array",
+                 "loop_cut","knife_plane","merge_selected_vertices","bridge_selected_faces","merge_by_distance","delete_selected_elements",
+                 "select","set_edit_mode","set_element_mode","select_element","duplicate_object","delete_object","set_render_mode",
+                 "transform_object","add_keyframe","set_frame","import_obj","import_stl","import_gltf","scene_save","scene_load",
+                 "add_two_atoms","new_scene","set_material","bake_solar_system","add_solar_system","set_camera","set_object_visible" -> true;
+            default -> false;
+        };
     }
 
     private SceneObject find(String name) {
