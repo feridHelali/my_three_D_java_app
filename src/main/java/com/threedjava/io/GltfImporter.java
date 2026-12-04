@@ -27,48 +27,7 @@ public final class GltfImporter {
         String text = Files.readString(path, StandardCharsets.UTF_8);
         Json root = Json.parse(text);
         if (!(root instanceof Json.Obj obj)) throw new IOException("Invalid glTF JSON");
-        Json.Arr buffers = arr(obj.get("buffers"));
-        Json.Arr bufferViews = arr(obj.get("bufferViews"));
-        Json.Arr accessors = arr(obj.get("accessors"));
-        Json.Arr meshes = arr(obj.get("meshes"));
-        if (meshes.items().isEmpty()) throw new IOException("No meshes in glTF");
-
-        List<byte[]> bufferData = new ArrayList<>();
-        for (Json b : buffers.items()) {
-            Json.Obj bo = asObj(b);
-            String uri = bo == null ? null : bo.getString("uri", null);
-            bufferData.add(readBuffer(path.getParent(), uri));
-        }
-
-        // first mesh, first primitive
-        Json.Obj meshObj = asObj(meshes.items().get(0));
-        Json.Arr prims = meshObj == null ? new Json.Arr(List.of()) : arr(meshObj.get("primitives"));
-        if (prims.items().isEmpty()) throw new IOException("No primitives in glTF mesh");
-        Json.Obj prim = asObj(prims.items().get(0));
-        Json.Obj attrs = prim == null ? null : asObj(prim.get("attributes"));
-        if (attrs == null) throw new IOException("No primitive attributes");
-
-        int posAcc = (int) ((Json.Num) attrs.get("POSITION")).value();
-        float[] positions = readFloatAccessor(accessors, bufferViews, bufferData, posAcc);
-        int[] indices = null;
-        if (prim.get("indices") != null) {
-            int indAcc = (int) ((Json.Num) prim.get("indices")).value();
-            indices = readIntAccessor(accessors, bufferViews, bufferData, indAcc);
-        }
-
-        Mesh out = new Mesh();
-        for (int i = 0; i + 2 < positions.length; i += 3) out.addVertex(positions[i], positions[i + 1], positions[i + 2]);
-        if (indices != null) {
-            for (int i = 0; i + 2 < indices.length; i += 3) {
-                int a = indices[i], b = indices[i + 1], c = indices[i + 2];
-                if (a >= 0 && b >= 0 && c >= 0 && a < out.vertexCount() && b < out.vertexCount() && c < out.vertexCount()
-                        && a != b && b != c && a != c) out.addFace(a, b, c);
-            }
-        } else {
-            for (int i = 0; i + 2 < out.vertexCount(); i += 3) out.addFace(i, i + 1, i + 2);
-        }
-        out.rebuild();
-        return out;
+        return importFromObj(obj, path.getParent(), new byte[0]);
     }
 
     private static byte[] readBuffer(Path base, String uri) throws IOException {
@@ -159,6 +118,8 @@ public final class GltfImporter {
         Json.Arr bufferViews = arr(obj.get("bufferViews"));
         Json.Arr accessors = arr(obj.get("accessors"));
         Json.Arr meshes = arr(obj.get("meshes"));
+        Json.Arr nodes = arr(obj.get("nodes"));
+        Json.Arr scenesArr = arr(obj.get("scenes"));
         if (meshes.items().isEmpty()) throw new IOException("No meshes in glTF");
 
         List<byte[]> bufferData = new ArrayList<>();
@@ -170,34 +131,110 @@ public final class GltfImporter {
         }
         if (bufferData.isEmpty() && embeddedBin.length > 0) bufferData.add(embeddedBin);
 
-        Json.Obj meshObj = asObj(meshes.items().get(0));
-        Json.Arr prims = meshObj == null ? new Json.Arr(List.of()) : arr(meshObj.get("primitives"));
-        if (prims.items().isEmpty()) throw new IOException("No primitives in glTF mesh");
-        Json.Obj prim = asObj(prims.items().get(0));
-        Json.Obj attrs = prim == null ? null : asObj(prim.get("attributes"));
-        if (attrs == null) throw new IOException("No primitive attributes");
-
-        int posAcc = (int) ((Json.Num) attrs.get("POSITION")).value();
-        float[] positions = readFloatAccessor(accessors, bufferViews, bufferData, posAcc);
-        int[] indices = null;
-        if (prim.get("indices") != null) {
-            int indAcc = (int) ((Json.Num) prim.get("indices")).value();
-            indices = readIntAccessor(accessors, bufferViews, bufferData, indAcc);
-        }
-
         Mesh out = new Mesh();
-        for (int i = 0; i + 2 < positions.length; i += 3) out.addVertex(positions[i], positions[i + 1], positions[i + 2]);
-        if (indices != null) {
-            for (int i = 0; i + 2 < indices.length; i += 3) {
-                int a = indices[i], b = indices[i + 1], c = indices[i + 2];
-                if (a >= 0 && b >= 0 && c >= 0 && a < out.vertexCount() && b < out.vertexCount() && c < out.vertexCount()
-                        && a != b && b != c && a != c) out.addFace(a, b, c);
+        // if nodes exist, walk scene nodes with transforms; else import all meshes directly
+        if (!nodes.items().isEmpty()) {
+            int sceneIndex = obj.get("scene") instanceof Json.Num n ? (int) n.value() : 0;
+            Json.Obj scene = sceneIndex >= 0 && sceneIndex < scenesArr.items().size() ? asObj(scenesArr.items().get(sceneIndex)) : null;
+            Json.Arr roots = scene == null ? null : arr(scene.get("nodes"));
+            if (roots != null && !roots.items().isEmpty()) {
+                for (Json rn : roots.items()) if (rn instanceof Json.Num nn) walkNode((int) nn.value(), nodes, meshes, accessors, bufferViews, bufferData, identity4(), out);
+            } else {
+                for (int ni = 0; ni < nodes.items().size(); ni++) walkNode(ni, nodes, meshes, accessors, bufferViews, bufferData, identity4(), out);
             }
-        } else {
-            for (int i = 0; i + 2 < out.vertexCount(); i += 3) out.addFace(i, i + 1, i + 2);
+        }
+        if (out.vertexCount() == 0) { // fallback: all meshes, no transforms
+            for (Json m : meshes.items()) appendMesh(asObj(m), accessors, bufferViews, bufferData, identity4(), out);
         }
         out.rebuild();
         return out;
+    }
+
+    private static void walkNode(int nodeIndex, Json.Arr nodes, Json.Arr meshes, Json.Arr accessors, Json.Arr bufferViews, List<byte[]> bufferData, double[] parent, Mesh out) throws IOException {
+        if (nodeIndex < 0 || nodeIndex >= nodes.items().size()) return;
+        Json.Obj node = asObj(nodes.items().get(nodeIndex));
+        if (node == null) return;
+        double[] local = nodeMatrix(node);
+        double[] world = mul4(parent, local);
+        if (node.get("mesh") instanceof Json.Num mn) {
+            int mi = (int) mn.value();
+            if (mi >= 0 && mi < meshes.items().size()) appendMesh(asObj(meshes.items().get(mi)), accessors, bufferViews, bufferData, world, out);
+        }
+        Json.Arr children = arr(node.get("children"));
+        for (Json c : children.items()) if (c instanceof Json.Num cn) walkNode((int) cn.value(), nodes, meshes, accessors, bufferViews, bufferData, world, out);
+    }
+
+    private static void appendMesh(Json.Obj meshObj, Json.Arr accessors, Json.Arr bufferViews, List<byte[]> bufferData, double[] matrix, Mesh out) throws IOException {
+        if (meshObj == null) return;
+        Json.Arr prims = arr(meshObj.get("primitives"));
+        for (Json p : prims.items()) {
+            Json.Obj prim = asObj(p);
+            if (prim == null) continue;
+            Json.Obj attrs = asObj(prim.get("attributes"));
+            if (attrs == null || attrs.get("POSITION") == null) continue;
+            int posAcc = (int) ((Json.Num) attrs.get("POSITION")).value();
+            float[] positions = readFloatAccessor(accessors, bufferViews, bufferData, posAcc);
+            int[] indices = null;
+            if (prim.get("indices") != null) {
+                int indAcc = (int) ((Json.Num) prim.get("indices")).value();
+                indices = readIntAccessor(accessors, bufferViews, bufferData, indAcc);
+            }
+            int base = out.vertexCount();
+            for (int i = 0; i + 2 < positions.length; i += 3) {
+                double[] v = transformPoint(matrix, positions[i], positions[i + 1], positions[i + 2]);
+                out.addVertex(v[0], v[1], v[2]);
+            }
+            if (indices != null) {
+                for (int i = 0; i + 2 < indices.length; i += 3) {
+                    int a = base + indices[i], b = base + indices[i + 1], c = base + indices[i + 2];
+                    if (a >= base && b >= base && c >= base && a < out.vertexCount() && b < out.vertexCount() && c < out.vertexCount()
+                            && a != b && b != c && a != c) out.addFace(a, b, c);
+                }
+            } else {
+                for (int i = base; i + 2 < out.vertexCount(); i += 3) out.addFace(i, i + 1, i + 2);
+            }
+        }
+    }
+
+    private static double[] identity4() { return new double[]{1,0,0,0, 0,1,0,0, 0,0,1,0, 0,0,0,1}; }
+
+    private static double[] nodeMatrix(Json.Obj node) {
+        if (node.get("matrix") instanceof Json.Arr m && m.items().size() == 16) {
+            double[] out = new double[16];
+            for (int i = 0; i < 16; i++) out[i] = ((Json.Num) m.items().get(i)).value();
+            return out; // glTF column-major
+        }
+        double[] t = {0,0,0}; double[] s = {1,1,1}; double[] r = {0,0,0,1}; // quat x,y,z,w
+        if (node.get("translation") instanceof Json.Arr a && a.items().size()==3) for(int i=0;i<3;i++) t[i]=((Json.Num)a.items().get(i)).value();
+        if (node.get("scale") instanceof Json.Arr a && a.items().size()==3) for(int i=0;i<3;i++) s[i]=((Json.Num)a.items().get(i)).value();
+        if (node.get("rotation") instanceof Json.Arr a && a.items().size()==4) for(int i=0;i<4;i++) r[i]=((Json.Num)a.items().get(i)).value();
+        return trsToMatrix(t,r,s);
+    }
+
+    private static double[] trsToMatrix(double[] t, double[] q, double[] s) {
+        double x=q[0], y=q[1], z=q[2], w=q[3];
+        double x2=x+x, y2=y+y, z2=z+z;
+        double xx=x*x2, xy=x*y2, xz=x*z2, yy=y*y2, yz=y*z2, zz=z*z2, wx=w*x2, wy=w*y2, wz=w*z2;
+        double[] m = identity4();
+        m[0] = (1-(yy+zz))*s[0]; m[4] = (xy-wz)*s[1];     m[8]  = (xz+wy)*s[2]; m[12]=t[0];
+        m[1] = (xy+wz)*s[0];     m[5] = (1-(xx+zz))*s[1]; m[9]  = (yz-wx)*s[2]; m[13]=t[1];
+        m[2] = (xz-wy)*s[0];     m[6] = (yz+wx)*s[1];     m[10] = (1-(xx+yy))*s[2]; m[14]=t[2];
+        return m;
+    }
+
+    private static double[] mul4(double[] a, double[] b) {
+        double[] o = new double[16];
+        for (int c=0;c<4;c++) for (int r=0;r<4;r++) for (int k=0;k<4;k++) o[c*4+r] += a[k*4+r]*b[c*4+k];
+        return o;
+    }
+
+    private static double[] transformPoint(double[] m, double x, double y, double z) {
+        double px = m[0]*x + m[4]*y + m[8]*z + m[12];
+        double py = m[1]*x + m[5]*y + m[9]*z + m[13];
+        double pz = m[2]*x + m[6]*y + m[10]*z + m[14];
+        double pw = m[3]*x + m[7]*y + m[11]*z + m[15];
+        if (Math.abs(pw) > 1e-12 && Math.abs(pw-1.0) > 1e-12) { px/=pw; py/=pw; pz/=pw; }
+        return new double[]{px,py,pz};
     }
 
     private static Json.Arr arr(Json v) { return v instanceof Json.Arr a ? a : new Json.Arr(List.of()); }
