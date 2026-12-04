@@ -39,7 +39,7 @@ Focus: control, rendering, editing, one element selection.
 - [ ] robust predicates / non-manifold. 
 
 ## designDocs/sprint-07/tasks.md
-- [ ] box select. 
+- [x] box select (object mode + edit element modes, rubber band, shift-add). 
 - [ ] zoom region. 
 
 ## designDocs/sprint-09/tasks.md

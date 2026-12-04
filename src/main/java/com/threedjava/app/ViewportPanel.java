@@ -66,6 +66,10 @@ public final class ViewportPanel extends JPanel {
     /** Active interactive Grab/Rotate/Scale session, or null. */
     private TransformSession transforming;
     private boolean snapBase;
+    // box select
+    private boolean boxSelecting;
+    private boolean pendingSelectClick;
+    private int boxX1, boxY1, boxX2, boxY2;
 
     public ViewportPanel(Scene scene, CommandStack commandStack) {
         this.scene = scene;
@@ -91,7 +95,6 @@ public final class ViewportPanel extends JPanel {
                     return;
                 }
                 if (e.getButton() == MouseEvent.BUTTON1 && !isPanGesture(e)) {
-                    // 3-axis gizmo first: grab an arrow/center to control transform
                     com.threedjava.render.Gizmo.Handle h = gizmo.hitTest(
                             e.getX(), e.getY(), Math.max(1, getWidth()), Math.max(1, getHeight()), scene.camera());
                     SceneObject sel = scene.active();
@@ -101,17 +104,23 @@ public final class ViewportPanel extends JPanel {
                         transformStartX = e.getX();
                         transformStartY = e.getY();
                         setCursor(Cursor.getPredefinedCursor(Cursor.CROSSHAIR_CURSOR));
-                        return; // don't also pick
+                        return;
                     }
-                    pickAt(e.getX(), e.getY());
-                    // begin interactive Grab/Rotate/Scale if a transform tool is active
                     TransformSession.Mode mode = transformMode();
-                    sel = scene.active();
-                    if (mode != null && sel != null && sel.selected) {
-                        transforming = new TransformSession(sel, mode, null, snapBase);
-                        transformStartX = e.getX();
-                        transformStartY = e.getY();
-                        setCursor(Cursor.getPredefinedCursor(Cursor.CROSSHAIR_CURSOR));
+                    if (mode != null) {
+                        pickAt(e.getX(), e.getY());
+                        sel = scene.active();
+                        if (sel != null && sel.selected) {
+                            transforming = new TransformSession(sel, mode, null, snapBase);
+                            transformStartX = e.getX();
+                            transformStartY = e.getY();
+                            setCursor(Cursor.getPredefinedCursor(Cursor.CROSSHAIR_CURSOR));
+                        }
+                    } else {
+                        // Select tool: defer pick to release; drag becomes box select
+                        boxSelecting = false;
+                        pendingSelectClick = true;
+                        boxX1 = boxX2 = e.getX(); boxY1 = boxY2 = e.getY();
                     }
                 }
             }
@@ -121,26 +130,34 @@ public final class ViewportPanel extends JPanel {
                     transforming = null;
                     gizmo.setActiveHandle(com.threedjava.render.Gizmo.Handle.NONE);
                     repaint(); onChange.run();
+                } else if (boxSelecting && e.getButton() == MouseEvent.BUTTON1) {
+                    boxSelect(boxX1, boxY1, boxX2, boxY2, e.isShiftDown());
+                    boxSelecting = false; pendingSelectClick = false;
+                    repaint(); onChange.run();
+                } else if (pendingSelectClick && e.getButton() == MouseEvent.BUTTON1) {
+                    pickAt(e.getX(), e.getY());
+                    pendingSelectClick = false; boxSelecting = false;
                 }
+                pendingSelectClick = pendingSelectClick && e.getButton() != MouseEvent.BUTTON1;
                 setCursor(Cursor.getDefaultCursor());
             }
             @Override public void mouseDragged(MouseEvent e) {
                 int dx = e.getX() - lastX, dy = e.getY() - lastY;
                 lastX = e.getX(); lastY = e.getY();
                 if (transforming != null) {
-                    // ABSOLUTE total drag from press; TransformSession applies once from original 'before'
                     int totalDx = e.getX() - transformStartX;
                     int totalDy = e.getY() - transformStartY;
                     applyTransformDrag(totalDx, totalDy, e);
                 } else if (isRightDrag(e)) {
-                    // RIGHT button: rotate the world (orbit camera)
                     scene.camera().orbit(-dx * 0.01, dy * 0.01);
                     setCursor(Cursor.getPredefinedCursor(Cursor.MOVE_CURSOR));
                 } else if (isPanGesture(e)) {
                     scene.camera().pan(dx, dy, 0.002);
                     setCursor(Cursor.getPredefinedCursor(Cursor.MOVE_CURSOR));
-                } else if (e.getButton() == MouseEvent.BUTTON1 && transformMode() == null) {
-                    scene.camera().orbit(-dx * 0.01, dy * 0.01);
+                } else if ((e.getModifiersEx() & InputEvent.BUTTON1_DOWN_MASK) != 0 && transformMode() == null) {
+                    // box select in select tool
+                    boxX2 = e.getX(); boxY2 = e.getY();
+                    if (Math.abs(boxX2 - boxX1) > 3 || Math.abs(boxY2 - boxY1) > 3) boxSelecting = true;
                 }
                 repaint(); onChange.run();
             }
@@ -192,6 +209,55 @@ public final class ViewportPanel extends JPanel {
         root.getActionMap().put(name, new AbstractAction() {
             @Override public void actionPerformed(java.awt.event.ActionEvent e) { action.run(); }
         });
+    }
+
+    private void boxSelect(int x1, int y1, int x2, int y2, boolean additive) {
+        int minX = Math.min(x1,x2), maxX = Math.max(x1,x2);
+        int minY = Math.min(y1,y2), maxY = Math.max(y1,y2);
+        viewport.resize(Math.max(1, getWidth()), Math.max(1, getHeight()));
+        com.threedjava.math.Mat4 vp = viewport.viewProjection();
+        if (scene.editMode() == com.threedjava.scene.EditMode.EDIT) {
+            SceneObject obj = scene.active();
+            if (obj == null) return;
+            if (!additive) {
+                for (com.threedjava.mesh.Vertex v : obj.mesh.vertices()) v.selected = false;
+                for (com.threedjava.mesh.Edge ed : obj.mesh.edges()) ed.selected = false;
+                for (com.threedjava.mesh.Face f : obj.mesh.faces()) f.selected = false;
+            }
+            com.threedjava.scene.ElementMode em = scene.elementMode();
+            Mat4 model = obj.modelMatrix();
+            if (em == com.threedjava.scene.ElementMode.VERTEX) {
+                for (com.threedjava.mesh.Vertex v : obj.mesh.vertices()) {
+                    com.threedjava.render.ScreenPoint sp = viewport.projectToScreen(v.position, vp, model);
+                    if (!sp.behindCamera && sp.x >= minX && sp.x <= maxX && sp.y >= minY && sp.y <= maxY) v.selected = true;
+                }
+            } else if (em == com.threedjava.scene.ElementMode.EDGE) {
+                for (com.threedjava.mesh.Edge ed : obj.mesh.edges()) {
+                    com.threedjava.render.ScreenPoint a = viewport.projectToScreen(obj.mesh.vertex(ed.a).position, vp, model);
+                    com.threedjava.render.ScreenPoint b = viewport.projectToScreen(obj.mesh.vertex(ed.b).position, vp, model);
+                    if (a.behindCamera || b.behindCamera) continue;
+                    double mx = (a.x+b.x)*0.5, my = (a.y+b.y)*0.5;
+                    if (mx >= minX && mx <= maxX && my >= minY && my <= maxY) ed.selected = true;
+                }
+            } else {
+                for (com.threedjava.mesh.Face f : obj.mesh.faces()) {
+                    com.threedjava.math.Vec3 c = com.threedjava.math.Vec3.ZERO;
+                    for (int vi : f.verts) c = c.add(obj.mesh.vertex(vi).position);
+                    c = c.mul(1.0 / f.verts.length);
+                    com.threedjava.render.ScreenPoint sp = viewport.projectToScreen(c, vp, model);
+                    if (!sp.behindCamera && sp.x >= minX && sp.x <= maxX && sp.y >= minY && sp.y <= maxY) f.selected = true;
+                }
+            }
+        } else {
+            if (!additive) scene.clearSelection();
+            for (SceneObject obj : scene.objects()) {
+                com.threedjava.math.Vec3 center = obj.mesh.bounds().center();
+                com.threedjava.render.ScreenPoint sp = viewport.projectToScreen(center, vp, obj.modelMatrix());
+                if (!sp.behindCamera && sp.x >= minX && sp.x <= maxX && sp.y >= minY && sp.y <= maxY) {
+                    obj.selected = true; scene.setActive(obj);
+                }
+            }
+        }
     }
 
     private void pickElement(int x, int y) {
@@ -352,7 +418,17 @@ public final class ViewportPanel extends JPanel {
             g.dispose();
         }
         g0.drawImage(img, 0, 0, null);
-        if (g0 instanceof java.awt.Graphics2D g2) gizmo.render(g2, w, h, scene.camera());
+        if (g0 instanceof java.awt.Graphics2D g2) {
+            gizmo.render(g2, w, h, scene.camera());
+            if (boxSelecting) {
+                int minX = Math.min(boxX1, boxX2), maxX = Math.max(boxX1, boxX2);
+                int minY = Math.min(boxY1, boxY2), maxY = Math.max(boxY1, boxY2);
+                g2.setColor(new java.awt.Color(100, 160, 255, 50));
+                g2.fillRect(minX, minY, maxX - minX, maxY - minY);
+                g2.setColor(new java.awt.Color(100, 160, 255, 200));
+                g2.drawRect(minX, minY, maxX - minX, maxY - minY);
+            }
+        }
     }
 
     /** Exposed for tests. */
