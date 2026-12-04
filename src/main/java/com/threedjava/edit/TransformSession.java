@@ -219,8 +219,33 @@ public final class TransformSession {
                 case Y -> viewUp;
                 case Z -> viewRight.cross(viewUp).normalized();
             };
+        } else if (orientation == TransformOrientation.NORMAL) {
+            Vec3 n = averageSelectedNormalLocal();
+            if (n.length() > 1e-9) {
+                Vec3 worldN = object.modelMatrix().transformVector(n).normalized();
+                // build basis: Z = normal, X = tangent, Y = bitangent
+                Vec3 ref = Math.abs(worldN.dot(Vec3.UNIT_Y)) > 0.9 ? Vec3.UNIT_X : Vec3.UNIT_Y;
+                Vec3 tx = ref.cross(worldN).normalized();
+                Vec3 ty = worldN.cross(tx).normalized();
+                a = switch (axis == null ? Axis.Z : axis) { case X -> tx; case Y -> ty; case Z -> worldN; };
+            }
         }
         return a;
+    }
+
+    private Vec3 averageSelectedNormalLocal() {
+        Vec3 sum = Vec3.ZERO;
+        for (com.threedjava.mesh.Face f : object.mesh.faces()) if (f.selected) sum = sum.add(f.normal);
+        if (sum.length() > 1e-9) return sum.normalized();
+        for (com.threedjava.mesh.Edge e : object.mesh.edges()) if (e.selected) {
+            Vec3 d = object.mesh.vertex(e.b).position.sub(object.mesh.vertex(e.a).position);
+            sum = sum.add(d);
+        }
+        if (sum.length() > 1e-9) return sum.normalized();
+        for (com.threedjava.mesh.Vertex v : object.mesh.vertices()) if (v.selected) sum = sum.add(v.normal);
+        if (sum.length() > 1e-9) return sum.normalized();
+        // fallback: object up
+        return Vec3.UNIT_Z;
     }
 
     private Vec3 constrainVector(Vec3 v) {
