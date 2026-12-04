@@ -107,9 +107,15 @@ public final class WireframeRenderer implements Renderer {
                     ScreenPoint a = pts[vIds[0]], b = pts[vIds[i]], c = pts[vIds[i + 1]];
                     if (a.behindCamera || b.behindCamera || c.behindCamera) continue;
                     if (useZ && pass == 1) {
-                        Vec3 n0 = model.transformVector(mesh.vertex(vIds[0]).normal).normalized();
-                        Vec3 n1 = model.transformVector(mesh.vertex(vIds[i]).normal).normalized();
-                        Vec3 n2 = model.transformVector(mesh.vertex(vIds[i + 1]).normal).normalized();
+                        Vec3 n0, n1, n2;
+                        if (style.smoothShading) {
+                            n0 = model.transformVector(mesh.vertex(vIds[0]).normal).normalized();
+                            n1 = model.transformVector(mesh.vertex(vIds[i]).normal).normalized();
+                            n2 = model.transformVector(mesh.vertex(vIds[i + 1]).normal).normalized();
+                        } else {
+                            Vec3 fn = model.transformVector(f.normal).normalized();
+                            n0 = fn; n1 = fn; n2 = fn;
+                        }
                         rasterizeTri(a, b, c, n0, n1, n2, base, solid);
                     } else {
                         java.awt.Color fc = base;
