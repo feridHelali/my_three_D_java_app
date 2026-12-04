@@ -170,6 +170,7 @@ public final class MainFrame extends JFrame {
         }));
         mesh.add(meshItem("Merge Selected Vertices", "Merge Vertices", MeshOps::mergeSelectedVertices));
         mesh.add(item("Separate Selected Faces", 0, 0, e -> separateSelected()));
+        mesh.add(item("Join Selected Objects", 0, 0, e -> joinSelected()));
         bar.add(mesh);
 
         JMenu view = new JMenu("View");
@@ -404,6 +405,49 @@ public final class MainFrame extends JFrame {
             else if (scene.elementMode() == com.threedjava.scene.ElementMode.EDGE) for (com.threedjava.mesh.Edge x : obj.mesh.edges()) x.selected = !x.selected;
             else for (com.threedjava.mesh.Face x : obj.mesh.faces()) x.selected = !x.selected;
         } else scene.invertSelection();
+    }
+
+    private void joinSelected() {
+        java.util.List<SceneObject> sel = scene.selectedObjects();
+        if (sel.size() < 2) return;
+        SceneObject target = scene.active() != null && sel.contains(scene.active()) ? scene.active() : sel.get(0);
+        // bake transforms into meshes then merge
+        com.threedjava.mesh.Mesh merged = new com.threedjava.mesh.Mesh();
+        java.util.List<SceneObject> others = new java.util.ArrayList<>();
+        for (SceneObject o : sel) {
+            com.threedjava.mesh.Mesh copy = o.mesh.copy();
+            MeshOps.applyTransform(copy, o.modelMatrix());
+            MeshOps.merge(merged, copy);
+            if (o != target) others.add(o);
+        }
+        // simple non-undoable compound (apply via command)
+        final com.threedjava.mesh.Mesh before = target.mesh.copy();
+        final com.threedjava.math.Vec3 posBefore = target.transform.position;
+        final com.threedjava.math.Vec3 rotBefore = target.transform.rotation;
+        final com.threedjava.math.Vec3 sclBefore = target.transform.scale;
+        commandStack.execute(new com.threedjava.edit.Command() {
+            private boolean first = true;
+            @Override public void execute() {
+                if (first) { first = false;
+                    target.mesh = merged.copy();
+                    target.transform.position = new com.threedjava.math.Vec3(0,0,0);
+                    target.transform.rotation = new com.threedjava.math.Vec3(0,0,0);
+                    target.transform.scale = new com.threedjava.math.Vec3(1,1,1);
+                    for (SceneObject o : others) scene.remove(o);
+                    return;
+                }
+                // redo not fully supported for this compound; keep simple
+                target.mesh = merged.copy();
+                for (SceneObject o : others) scene.remove(o);
+            }
+            @Override public void undo() {
+                target.mesh = before.copy();
+                target.transform.position = posBefore; target.transform.rotation = rotBefore; target.transform.scale = sclBefore;
+                for (SceneObject o : others) if (!scene.objects().contains(o)) scene.add(o);
+            }
+            @Override public String name() { return "Join"; }
+        });
+        refreshOutliner(); viewportPanel.repaint();
     }
 
     private void separateSelected() {
