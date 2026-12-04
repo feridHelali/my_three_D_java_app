@@ -113,14 +113,16 @@ public final class SolarSystemDemo {
     }
 
     private static BufferedImage makeTexture(String name, Color c1, Color c2) {
-        // try assets/textures/<name>.png
-        try {
-            File f = Path.of("assets","textures", slug(name) + ".png").toFile();
-            if (f.exists()) {
-                BufferedImage img = ImageIO.read(f);
-                if (img != null) return img;
-            }
-        } catch (Exception ignored) {}
+        // try assets/textures/<name>.png|jpg
+        for (String ext : new String[]{".png", ".jpg", ".jpeg"}) {
+            try {
+                File f = Path.of("assets","textures", slug(name) + ext).toFile();
+                if (f.exists()) {
+                    BufferedImage img = ImageIO.read(f);
+                    if (img != null) return img;
+                }
+            } catch (Exception ignored) {}
+        }
         int w=256,h=128;
         BufferedImage img = new BufferedImage(w,h,BufferedImage.TYPE_INT_ARGB);
         Graphics2D g = img.createGraphics();
