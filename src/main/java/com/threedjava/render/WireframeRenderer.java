@@ -22,6 +22,9 @@ public final class WireframeRenderer implements Renderer {
     public final RenderStyle style = new RenderStyle();
     /** render mode. */
     public com.threedjava.render.RenderMode renderMode = com.threedjava.render.RenderMode.WIREFRAME;
+    /** lights (S11). */
+    public final java.util.List<com.threedjava.rendering.Light> lights = new java.util.ArrayList<>(
+            java.util.List.of(com.threedjava.rendering.Light.directional(new Vec3(-0.4, -0.3, -0.85), Vec3.ONE, 1.0)));
 
     // simple z-buffer for solid pass
     private float[] zDepth;
@@ -97,7 +100,6 @@ public final class WireframeRenderer implements Renderer {
         boolean doLines = (pass == 0 || pass == 2);
 
         if (doFill) {
-            Vec3 lightDir = new Vec3(0.4, 0.3, 0.85).normalized();
             java.awt.Color base = style.flatFillColor;
             for (com.threedjava.mesh.Face f : mesh.faces()) {
                 int[] vIds = f.verts;
@@ -108,17 +110,12 @@ public final class WireframeRenderer implements Renderer {
                         Vec3 n0 = model.transformVector(mesh.vertex(vIds[0]).normal).normalized();
                         Vec3 n1 = model.transformVector(mesh.vertex(vIds[i]).normal).normalized();
                         Vec3 n2 = model.transformVector(mesh.vertex(vIds[i + 1]).normal).normalized();
-                        rasterizeTri(a, b, c, n0, n1, n2, base, lightDir, solid);
+                        rasterizeTri(a, b, c, n0, n1, n2, base, solid);
                     } else {
                         java.awt.Color fc = base;
                         if (solid) {
                             Vec3 wn = model.transformVector(f.normal).normalized();
-                            Vec3 albedo = new Vec3(base.getRed()/255.0, base.getGreen()/255.0, base.getBlue()/255.0);
-                            Vec3 lit = com.threedjava.rendering.ShadingModel.lambert(wn, lightDir.neg(), Vec3.ONE, albedo, 1.0, 0.25);
-                            int rr = (int) Math.max(0, Math.min(255, lit.x * 255));
-                            int gg = (int) Math.max(0, Math.min(255, lit.y * 255));
-                            int bb = (int) Math.max(0, Math.min(255, lit.z * 255));
-                            fc = new java.awt.Color(rr, gg, bb, base.getAlpha());
+                            fc = shadeColorLit(base, wn);
                         }
                         g.setColor(fc);
                         int[] xs = {(int) Math.round(a.x), (int) Math.round(b.x), (int) Math.round(c.x)};
@@ -179,7 +176,7 @@ public final class WireframeRenderer implements Renderer {
 
     private void rasterizeTri(ScreenPoint a, ScreenPoint b, ScreenPoint c,
                                Vec3 n0, Vec3 n1, Vec3 n2,
-                               java.awt.Color base, Vec3 lightDir, boolean shaded) {
+                               java.awt.Color base, boolean shaded) {
         int minX = Math.max(0, (int) Math.floor(Math.min(a.x, Math.min(b.x, c.x))));
         int maxX = Math.min(zW - 1, (int) Math.ceil(Math.max(a.x, Math.max(b.x, c.x))));
         int minY = Math.max(0, (int) Math.floor(Math.min(a.y, Math.min(b.y, c.y))));
@@ -204,12 +201,7 @@ public final class WireframeRenderer implements Renderer {
                                     n0.x * w0 + n1.x * w1 + n2.x * w2,
                                     n0.y * w0 + n1.y * w1 + n2.y * w2,
                                     n0.z * w0 + n1.z * w1 + n2.z * w2).normalized();
-                            Vec3 albedo = new Vec3(base.getRed()/255.0, base.getGreen()/255.0, base.getBlue()/255.0);
-                            Vec3 lit = com.threedjava.rendering.ShadingModel.lambert(n, lightDir.neg(), Vec3.ONE, albedo, 1.0, 0.25);
-                            int rr = (int) Math.max(0, Math.min(255, lit.x * 255));
-                            int gg = (int) Math.max(0, Math.min(255, lit.y * 255));
-                            int bb = (int) Math.max(0, Math.min(255, lit.z * 255));
-                            zPixels[idx] = (base.getAlpha() << 24) | (rr << 16) | (gg << 8) | bb;
+                            zPixels[idx] = shadeColorLit(base, n).getRGB();
                         } else {
                             zPixels[idx] = baseRgb;
                         }
@@ -259,6 +251,36 @@ public final class WireframeRenderer implements Renderer {
         ScreenPoint pb = vp.projectToScreen(b, viewProj);
         if (pa.behindCamera || pb.behindCamera) return;
         g.drawLine((int) Math.round(pa.x), (int) Math.round(pa.y), (int) Math.round(pb.x), (int) Math.round(pb.y));
+    }
+
+    private java.awt.Color shadeColorLit(java.awt.Color base, Vec3 normal) {
+        Vec3 albedo = new Vec3(base.getRed()/255.0, base.getGreen()/255.0, base.getBlue()/255.0);
+        Vec3 sum = new Vec3(0,0,0);
+        double ambient = 0.0;
+        boolean hasLight = false;
+        for (com.threedjava.rendering.Light l : lights) {
+            hasLight = true;
+            if (l.type == com.threedjava.rendering.Light.Type.AMBIENT) {
+                ambient += l.intensity;
+                sum = sum.add(albedo.mul(l.color).mul(l.intensity));
+            } else if (l.type == com.threedjava.rendering.Light.Type.DIRECTIONAL) {
+                Vec3 lc = l.color.mul(l.intensity);
+                sum = sum.add(com.threedjava.rendering.ShadingModel.lambert(normal, l.direction, lc, albedo, 1.0, 0.0));
+            } else {
+                // point/spot: treat as directional from position for now (scaffold)
+                Vec3 dir = l.direction;
+                Vec3 lc = l.color.mul(l.intensity);
+                sum = sum.add(com.threedjava.rendering.ShadingModel.lambert(normal, dir, lc, albedo, 1.0, 0.0));
+            }
+        }
+        if (!hasLight) sum = albedo;
+        // ensure some ambient floor
+        sum = sum.add(albedo.mul(Math.max(0.0, 0.18 - ambient)));
+        sum = sum.clamp(0, 1);
+        int rr = (int) Math.max(0, Math.min(255, sum.x * 255));
+        int gg = (int) Math.max(0, Math.min(255, sum.y * 255));
+        int bb = (int) Math.max(0, Math.min(255, sum.z * 255));
+        return new java.awt.Color(rr, gg, bb, base.getAlpha());
     }
 
     private static java.awt.Color shadeColor(java.awt.Color c, double factor) {
