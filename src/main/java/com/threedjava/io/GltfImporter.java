@@ -22,6 +22,8 @@ public final class GltfImporter {
     private GltfImporter() { }
 
     public static Mesh importMesh(Path path) throws IOException {
+        String name = path.getFileName().toString().toLowerCase();
+        if (name.endsWith(".glb")) return importGlb(path);
         String text = Files.readString(path, StandardCharsets.UTF_8);
         Json root = Json.parse(text);
         if (!(root instanceof Json.Obj obj)) throw new IOException("Invalid glTF JSON");
@@ -124,6 +126,77 @@ public final class GltfImporter {
                 default -> bb.getInt(base);
             };
         }
+        return out;
+    }
+
+    public static Mesh importGlb(Path path) throws IOException {
+        byte[] bytes = Files.readAllBytes(path);
+        ByteBuffer bb = ByteBuffer.wrap(bytes).order(ByteOrder.LITTLE_ENDIAN);
+        int magic = bb.getInt();
+        if (magic != 0x46546C67) throw new IOException("Not a GLB file");
+        bb.getInt(); // version
+        bb.getInt(); // length
+        Json.Obj obj = null;
+        byte[] bin = new byte[0];
+        while (bb.remaining() >= 8) {
+            int chunkLen = bb.getInt();
+            int chunkType = bb.getInt();
+            if (chunkLen < 0 || chunkLen > bb.remaining()) break;
+            byte[] chunk = new byte[chunkLen];
+            bb.get(chunk);
+            if (chunkType == 0x4E4F534A) { // JSON
+                obj = (Json.Obj) Json.parse(new String(chunk, StandardCharsets.UTF_8).trim());
+            } else if (chunkType == 0x004E4942) { // BIN
+                bin = chunk;
+            }
+        }
+        if (obj == null) throw new IOException("GLB missing JSON chunk");
+        return importFromObj(obj, path.getParent(), bin);
+    }
+
+    private static Mesh importFromObj(Json.Obj obj, Path base, byte[] embeddedBin) throws IOException {
+        Json.Arr buffers = arr(obj.get("buffers"));
+        Json.Arr bufferViews = arr(obj.get("bufferViews"));
+        Json.Arr accessors = arr(obj.get("accessors"));
+        Json.Arr meshes = arr(obj.get("meshes"));
+        if (meshes.items().isEmpty()) throw new IOException("No meshes in glTF");
+
+        List<byte[]> bufferData = new ArrayList<>();
+        for (int i = 0; i < buffers.items().size(); i++) {
+            Json.Obj bo = asObj(buffers.items().get(i));
+            String uri = bo == null ? null : bo.getString("uri", null);
+            if (uri == null && i == 0 && embeddedBin.length > 0) bufferData.add(embeddedBin);
+            else bufferData.add(readBuffer(base, uri));
+        }
+        if (bufferData.isEmpty() && embeddedBin.length > 0) bufferData.add(embeddedBin);
+
+        Json.Obj meshObj = asObj(meshes.items().get(0));
+        Json.Arr prims = meshObj == null ? new Json.Arr(List.of()) : arr(meshObj.get("primitives"));
+        if (prims.items().isEmpty()) throw new IOException("No primitives in glTF mesh");
+        Json.Obj prim = asObj(prims.items().get(0));
+        Json.Obj attrs = prim == null ? null : asObj(prim.get("attributes"));
+        if (attrs == null) throw new IOException("No primitive attributes");
+
+        int posAcc = (int) ((Json.Num) attrs.get("POSITION")).value();
+        float[] positions = readFloatAccessor(accessors, bufferViews, bufferData, posAcc);
+        int[] indices = null;
+        if (prim.get("indices") != null) {
+            int indAcc = (int) ((Json.Num) prim.get("indices")).value();
+            indices = readIntAccessor(accessors, bufferViews, bufferData, indAcc);
+        }
+
+        Mesh out = new Mesh();
+        for (int i = 0; i + 2 < positions.length; i += 3) out.addVertex(positions[i], positions[i + 1], positions[i + 2]);
+        if (indices != null) {
+            for (int i = 0; i + 2 < indices.length; i += 3) {
+                int a = indices[i], b = indices[i + 1], c = indices[i + 2];
+                if (a >= 0 && b >= 0 && c >= 0 && a < out.vertexCount() && b < out.vertexCount() && c < out.vertexCount()
+                        && a != b && b != c && a != c) out.addFace(a, b, c);
+            }
+        } else {
+            for (int i = 0; i + 2 < out.vertexCount(); i += 3) out.addFace(i, i + 1, i + 2);
+        }
+        out.rebuild();
         return out;
     }
 

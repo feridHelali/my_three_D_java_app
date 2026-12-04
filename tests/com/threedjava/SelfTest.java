@@ -153,6 +153,31 @@ public final class SelfTest {
             check(gm.vertexCount() == 3, "glTF import vertex count");
             check(gm.faceCount() == 1, "glTF import face count");
             java.nio.file.Files.deleteIfExists(gp);
+
+            // minimal GLB import
+            String gltfJson = "{\n" +
+                " \"asset\":{\"version\":\"2.0\"},\n" +
+                " \"buffers\":[{\"byteLength\":48}],\n" +
+                " \"bufferViews\":[{\"buffer\":0,\"byteOffset\":0,\"byteLength\":36},{\"buffer\":0,\"byteOffset\":36,\"byteLength\":12}],\n" +
+                " \"accessors\":[{\"bufferView\":0,\"componentType\":5126,\"count\":3,\"type\":\"VEC3\"},{\"bufferView\":1,\"componentType\":5125,\"count\":3,\"type\":\"SCALAR\"}],\n" +
+                " \"meshes\":[{\"primitives\":[{\"attributes\":{\"POSITION\":0},\"indices\":1}]}]\n" +
+                "}";
+            byte[] jsonBytes = gltfJson.getBytes(java.nio.charset.StandardCharsets.UTF_8);
+            int jsonPad = (4 - (jsonBytes.length % 4)) % 4;
+            int binPad = (4 - (bb.array().length % 4)) % 4;
+            int total = 12 + 8 + jsonBytes.length + jsonPad + 8 + bb.array().length + binPad;
+            java.nio.ByteBuffer glb = java.nio.ByteBuffer.allocate(total).order(java.nio.ByteOrder.LITTLE_ENDIAN);
+            glb.putInt(0x46546C67); glb.putInt(2); glb.putInt(total);
+            glb.putInt(jsonBytes.length + jsonPad); glb.putInt(0x4E4F534A);
+            glb.put(jsonBytes); for (int i=0;i<jsonPad;i++) glb.put((byte)' ');
+            glb.putInt(bb.array().length + binPad); glb.putInt(0x004E4942);
+            glb.put(bb.array()); for (int i=0;i<binPad;i++) glb.put((byte)0);
+            java.nio.file.Path gb = java.nio.file.Files.createTempFile("tdj", ".glb");
+            java.nio.file.Files.write(gb, glb.array());
+            com.threedjava.mesh.Mesh gm2 = com.threedjava.io.GltfImporter.importMesh(gb);
+            check(gm2.vertexCount() == 3, "GLB import vertex count");
+            check(gm2.faceCount() == 1, "GLB import face count");
+            java.nio.file.Files.deleteIfExists(gb);
         } catch (Exception e) {
             check(false, "IO import/export: " + e);
         }

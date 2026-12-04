@@ -109,7 +109,7 @@ public final class McpServer {
         tools.add(tool("import_obj", "Import OBJ as mesh object", schema(Map.of("path", prop("string", ""), "name", prop("string", "")))));
         tools.add(tool("export_stl", "Export active/object mesh as STL", schema(Map.of("object", prop("string", ""), "path", prop("string", "")))));
         tools.add(tool("import_stl", "Import ASCII STL as mesh object", schema(Map.of("path", prop("string", ""), "name", prop("string", "")))));
-        tools.add(tool("import_gltf", "Import glTF 2.0 (.gltf) as mesh object (MVP)", schema(Map.of("path", prop("string", ""), "name", prop("string", "")))));
+        tools.add(tool("import_gltf", "Import glTF 2.0 (.gltf/.glb) as mesh object (MVP)", schema(Map.of("path", prop("string", ""), "name", prop("string", "")))));
         tools.add(tool("scene_save", "Save native scene", schema(Map.of("path", prop("string", "")))));
         tools.add(tool("scene_load", "Load native scene", schema(Map.of("path", prop("string", "")))));
         tools.add(tool("add_two_atoms", "Two atoms, 12 electrons each", schema(Map.of())));

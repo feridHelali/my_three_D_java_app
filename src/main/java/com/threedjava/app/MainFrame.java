@@ -129,7 +129,7 @@ public final class MainFrame extends JFrame {
         }));
         file.add(item("Import OBJ...", 0, 0, e -> importObj()));
         file.add(item("Import STL...", 0, 0, e -> importStl()));
-        file.add(item("Import glTF (.gltf)...", 0, 0, e -> importGltf()));
+        file.add(item("Import glTF (.gltf/.glb)...", 0, 0, e -> importGltf()));
         file.add(item("Export OBJ...", KeyEvent.VK_S, InputEvent.CTRL_DOWN_MASK, e -> exportObj()));
         file.add(item("Export STL...", 0, 0, e -> exportStl()));
         file.add(item("Render PNG Sequence...", 0, 0, e -> renderPngSequence()));
