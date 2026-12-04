@@ -19,6 +19,7 @@ public final class DopeSheetPanel extends JPanel {
     private final Animation animation;
     private final Runnable onScrub;
     private final java.util.function.Supplier<String> activeObject;
+    public Runnable onInsert = () -> {};
     private String dragTrack;
     private Keyframe dragKey;
     private int dragFrame;
@@ -43,6 +44,7 @@ public final class DopeSheetPanel extends JPanel {
                 int frame = frameAt(e.getX());
                 animation.setCurrentFrame(frame);
                 if (onScrub != null) onScrub.run();
+                if (e.getClickCount() == 2 && onInsert != null) onInsert.run();
                 repaint();
             }
             @Override public void mouseDragged(MouseEvent e) {

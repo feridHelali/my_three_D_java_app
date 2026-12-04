@@ -106,6 +106,7 @@ public final class TimelinePanel extends JPanel {
         add(slider, BorderLayout.CENTER);
         add(controls, BorderLayout.NORTH);
         dopeSheet = new DopeSheetPanel(animation, () -> { slider.setValue(animation.currentFrame); updateLabel(); onFrame.run(); }, () -> activeObjectName);
+        dopeSheet.onInsert = () -> { if (onInsertKeyframe != null) onInsertKeyframe.run(); updateLabel(); dopeSheet.repaint(); };
         add(dopeSheet, BorderLayout.SOUTH);
     }
 
