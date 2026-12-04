@@ -430,7 +430,8 @@ public final class ViewportPanel extends JPanel {
         if (normal.length() < 1e-9) return;
         final Vec3 n = normal;
         final Vec3 p = cam.target;
-        execute(new com.threedjava.edit.MeshEditCommand(obj, "Knife Cut", m -> com.threedjava.mesh.MeshOps.knifePlane(m, p, n)));
+        final boolean selectedOnly = scene.editMode() == com.threedjava.scene.EditMode.EDIT;
+        execute(new com.threedjava.edit.MeshEditCommand(obj, "Knife Cut", m -> com.threedjava.mesh.MeshOps.knifePlane(m, p, n, selectedOnly)));
     }
 
     public void deleteSelected() {

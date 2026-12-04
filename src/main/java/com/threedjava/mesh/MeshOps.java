@@ -881,13 +881,16 @@ public final class MeshOps {
     }
 
     /** Knife cut (MVP): split faces by plane (point+normal). Keeps both sides. */
-    public static int knifePlane(Mesh mesh, Vec3 planePoint, Vec3 planeNormal) {
+    public static int knifePlane(Mesh mesh, Vec3 planePoint, Vec3 planeNormal) { return knifePlane(mesh, planePoint, planeNormal, false); }
+
+    public static int knifePlane(Mesh mesh, Vec3 planePoint, Vec3 planeNormal, boolean selectedOnly) {
         mesh.rebuild();
         Vec3 n = planeNormal.normalized();
         java.util.List<int[]> newFaces = new java.util.ArrayList<>();
         int cuts = 0;
         for (Face f : mesh.faces()) {
             int[] v = f.verts;
+            if (selectedOnly && !f.selected) { newFaces.add(v.clone()); continue; }
             java.util.List<Integer> pos = new java.util.ArrayList<>();
             java.util.List<Integer> neg = new java.util.ArrayList<>();
             java.util.List<Integer> on = new java.util.ArrayList<>();
