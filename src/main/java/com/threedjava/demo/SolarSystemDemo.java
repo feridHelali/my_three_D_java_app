@@ -79,8 +79,11 @@ public final class SolarSystemDemo {
         for (Body b : bodies) if ("Earth".equals(b.name)) earth = b;
         for (Body b : bodies) {
             if (b.object == null) continue;
-            if (b.orbitRadius <= 0) { b.object.transform.position = new Vec3(0,0,0); continue; }
             double t = (totalFrames <= 0) ? 0 : (double) frame / (double) totalFrames;
+            // self-rotation (spin)
+            double spin = (t * 360.0 * (b.orbitRadius <= 0 ? 2.0 : Math.max(1.0, 365.0 / Math.max(1.0,b.orbitDays)) )) % 360.0;
+            b.object.transform.rotation = new Vec3(b.object.transform.rotation.x, spin, b.object.transform.rotation.z);
+            if (b.orbitRadius <= 0) { b.object.transform.position = new Vec3(0,0,0); continue; }
             double angle = t * 2 * Math.PI * (365.0 / b.orbitDays); // normalized to earth year over full timeline
             double x = Math.cos(angle) * b.orbitRadius;
             double z = Math.sin(angle) * b.orbitRadius;
