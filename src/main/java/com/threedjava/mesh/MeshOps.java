@@ -865,6 +865,21 @@ public final class MeshOps {
         return out;
     }
 
+    /** Bake a transform matrix into vertex positions. */
+    public static void applyTransform(Mesh mesh, com.threedjava.math.Mat4 m) {
+        for (Vertex v : mesh.vertices()) v.position = m.transformPoint(v.position);
+        mesh.rebuild();
+    }
+
+    /** Move mesh so bounds center is at origin. */
+    public static void originToGeometry(Mesh mesh) {
+        mesh.rebuild();
+        Vec3 c = mesh.bounds().center();
+        if (c.length() < 1e-12) return;
+        for (Vertex v : mesh.vertices()) v.position = v.position.sub(c);
+        mesh.rebuild();
+    }
+
     /** Append {@code other} into {@code target} (indices offset); rebuild. */
     public static void merge(Mesh target, Mesh other) {
         int base = target.vertexCount();

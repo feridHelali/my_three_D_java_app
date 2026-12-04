@@ -676,6 +676,14 @@ public final class SelfTest {
         int fi = com.threedjava.render.ElementPicker.pickFace(obj, vp, (int)spF.x, (int)spF.y);
         check(fi >= 0, "pick face returns id");
 
+        // Apply transform / origin to geometry
+        com.threedjava.mesh.Mesh at = com.threedjava.mesh.PrimitiveFactory.cube(2.0);
+        com.threedjava.math.Mat4 tr = com.threedjava.math.Mat4.translation(new com.threedjava.math.Vec3(5,0,0));
+        com.threedjava.mesh.MeshOps.applyTransform(at, tr);
+        check(Math.abs(at.bounds().center().x - 5.0) < 1e-6, "apply transform moves mesh");
+        com.threedjava.mesh.MeshOps.originToGeometry(at);
+        check(at.bounds().center().length() < 1e-6, "origin to geometry centers mesh");
+
         // Separate selected faces
         com.threedjava.mesh.Mesh sep = com.threedjava.mesh.PrimitiveFactory.cube(2.0);
         sep.rebuild(); sep.face(0).selected = true;

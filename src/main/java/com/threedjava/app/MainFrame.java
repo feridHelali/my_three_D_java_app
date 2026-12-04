@@ -160,6 +160,8 @@ public final class MainFrame extends JFrame {
         mesh.add(meshItem("Mirror Z", "Mirror Z", m -> MeshOps.mirror(m, Axis.Z, true)));
         mesh.add(meshItem("Array", "Array", m -> MeshOps.array(m, 3, new com.threedjava.math.Vec3(2.5, 0, 0))));
         mesh.add(meshItem("Merge by Distance", "Merge by Distance", m -> MeshOps.mergeVerticesByDistance(m, 1e-4)));
+        mesh.add(item("Apply Transform", 0, 0, e -> { SceneObject o = scene.active(); if (o!=null) { applyMeshOp("Apply Transform", m -> MeshOps.applyTransform(m, o.modelMatrix())); o.transform.position = new com.threedjava.math.Vec3(0,0,0); o.transform.rotation = new com.threedjava.math.Vec3(0,0,0); o.transform.scale = new com.threedjava.math.Vec3(1,1,1); viewportPanel.repaint(); } }));
+        mesh.add(meshItem("Origin to Geometry", "Origin to Geometry", MeshOps::originToGeometry));
         mesh.add(meshItem("Loop Cut (selected edge)", "Loop Cut", m -> {
             int seed = -1;
             for (com.threedjava.mesh.Edge e : m.edges()) if (e.selected) { seed = e.id; break; }
