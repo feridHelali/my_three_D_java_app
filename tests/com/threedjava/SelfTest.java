@@ -65,11 +65,57 @@ public final class SelfTest {
         testAnimation();
         testToolbarIcons();
         testTwoAtoms();
+        testIoImportExport();
 
         System.out.println("== passed=" + passed + " failed=" + failed + " ==");
         if (failed == 0) System.out.println("ALL SELF-TESTS PASSED");
         else System.out.println("SELF-TESTS FAILED");
         return failed;
+    }
+
+    private static void testIoImportExport() {
+        try {
+            com.threedjava.mesh.Mesh m = com.threedjava.mesh.PrimitiveFactory.cube(2.0);
+            java.nio.file.Path stl = java.nio.file.Files.createTempFile("tdj", ".stl");
+            com.threedjava.io.StlExporter.export(m, stl, "cube");
+            com.threedjava.mesh.Mesh in = com.threedjava.io.StlImporter.importAscii(stl);
+            check(in.faceCount() == 12, "STL import face count (triangulated cube)");
+            check(in.vertexCount() > 0, "STL import has vertices");
+            java.nio.file.Files.deleteIfExists(stl);
+
+            java.nio.file.Path obj = java.nio.file.Files.createTempFile("tdj", ".obj");
+            com.threedjava.io.ObjExporter.export(m, obj, "cube");
+            com.threedjava.mesh.Mesh objIn = com.threedjava.io.ObjImporter.importMesh(obj);
+            check(objIn.vertexCount() == m.vertexCount(), "OBJ round trip vertex count");
+            check(objIn.faceCount() == 12, "OBJ round trip face count (triangulated quads)");
+            java.nio.file.Files.deleteIfExists(obj);
+            java.nio.file.Files.deleteIfExists(obj.resolveSibling(obj.getFileName().toString().replaceFirst("\\.obj$", "") + ".mtl"));
+
+            // minimal glTF import
+            java.nio.ByteBuffer bb = java.nio.ByteBuffer.allocate(12*4).order(java.nio.ByteOrder.LITTLE_ENDIAN);
+            // positions: 3 verts
+            bb.putFloat(0f); bb.putFloat(0f); bb.putFloat(0f);
+            bb.putFloat(1f); bb.putFloat(0f); bb.putFloat(0f);
+            bb.putFloat(0f); bb.putFloat(1f); bb.putFloat(0f);
+            // indices: 0,1,2
+            bb.putInt(0); bb.putInt(1); bb.putInt(2);
+            String b64 = java.util.Base64.getEncoder().encodeToString(bb.array());
+            String gltf = "{\n" +
+                " \"asset\":{\"version\":\"2.0\"},\n" +
+                " \"buffers\":[{\"uri\":\"data:application/octet-stream;base64," + b64 + "\",\"byteLength\":48}],\n" +
+                " \"bufferViews\":[{\"buffer\":0,\"byteOffset\":0,\"byteLength\":36},{\"buffer\":0,\"byteOffset\":36,\"byteLength\":12}],\n" +
+                " \"accessors\":[{\"bufferView\":0,\"componentType\":5126,\"count\":3,\"type\":\"VEC3\"},{\"bufferView\":1,\"componentType\":5125,\"count\":3,\"type\":\"SCALAR\"}],\n" +
+                " \"meshes\":[{\"primitives\":[{\"attributes\":{\"POSITION\":0},\"indices\":1}]}]\n" +
+                "}";
+            java.nio.file.Path gp = java.nio.file.Files.createTempFile("tdj", ".gltf");
+            java.nio.file.Files.writeString(gp, gltf);
+            com.threedjava.mesh.Mesh gm = com.threedjava.io.GltfImporter.importMesh(gp);
+            check(gm.vertexCount() == 3, "glTF import vertex count");
+            check(gm.faceCount() == 1, "glTF import face count");
+            java.nio.file.Files.deleteIfExists(gp);
+        } catch (Exception e) {
+            check(false, "IO import/export: " + e);
+        }
     }
 
     // ---------------------------------------------------------------- tests

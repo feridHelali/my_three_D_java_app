@@ -127,7 +127,11 @@ public final class MainFrame extends JFrame {
         file.add(item("New", KeyEvent.VK_N, InputEvent.CTRL_DOWN_MASK, e -> {
             scene.clear(); commandStack.clear(); refreshOutliner(); viewportPanel.repaint();
         }));
+        file.add(item("Import OBJ...", 0, 0, e -> importObj()));
+        file.add(item("Import STL...", 0, 0, e -> importStl()));
+        file.add(item("Import glTF (.gltf)...", 0, 0, e -> importGltf()));
         file.add(item("Export OBJ...", KeyEvent.VK_S, InputEvent.CTRL_DOWN_MASK, e -> exportObj()));
+        file.add(item("Export STL...", 0, 0, e -> exportStl()));
         file.addSeparator();
         file.add(item("Exit", KeyEvent.VK_Q, InputEvent.CTRL_DOWN_MASK, e -> dispose()));
         bar.add(file);
@@ -537,6 +541,45 @@ public final class MainFrame extends JFrame {
         return m.faceCount() == 0 ? 0 : 0;
     }
 
+    private void importObj() {
+        JFileChooser chooser = new JFileChooser();
+        if (chooser.showOpenDialog(this) != JFileChooser.APPROVE_OPTION) return;
+        try {
+            com.threedjava.mesh.Mesh mesh = com.threedjava.io.ObjImporter.importMesh(chooser.getSelectedFile().toPath());
+            String name = chooser.getSelectedFile().getName().replaceFirst("\\.[^.]+$", "");
+            scene.addMesh(name.isEmpty() ? "ImportedOBJ" : name, mesh);
+            refreshOutliner(); viewportPanel.repaint();
+        } catch (Exception ex) {
+            JOptionPane.showMessageDialog(this, "Import failed: " + ex.getMessage(), "Error", JOptionPane.ERROR_MESSAGE);
+        }
+    }
+
+    private void importStl() {
+        JFileChooser chooser = new JFileChooser();
+        if (chooser.showOpenDialog(this) != JFileChooser.APPROVE_OPTION) return;
+        try {
+            com.threedjava.mesh.Mesh mesh = com.threedjava.io.StlImporter.importAscii(chooser.getSelectedFile().toPath());
+            String name = chooser.getSelectedFile().getName().replaceFirst("\\.[^.]+$", "");
+            scene.addMesh(name.isEmpty() ? "ImportedSTL" : name, mesh);
+            refreshOutliner(); viewportPanel.repaint();
+        } catch (Exception ex) {
+            JOptionPane.showMessageDialog(this, "Import failed: " + ex.getMessage(), "Error", JOptionPane.ERROR_MESSAGE);
+        }
+    }
+
+    private void importGltf() {
+        JFileChooser chooser = new JFileChooser();
+        if (chooser.showOpenDialog(this) != JFileChooser.APPROVE_OPTION) return;
+        try {
+            com.threedjava.mesh.Mesh mesh = com.threedjava.io.GltfImporter.importMesh(chooser.getSelectedFile().toPath());
+            String name = chooser.getSelectedFile().getName().replaceFirst("\\.[^.]+$", "");
+            scene.addMesh(name.isEmpty() ? "ImportedGLTF" : name, mesh);
+            refreshOutliner(); viewportPanel.repaint();
+        } catch (Exception ex) {
+            JOptionPane.showMessageDialog(this, "Import failed: " + ex.getMessage(), "Error", JOptionPane.ERROR_MESSAGE);
+        }
+    }
+
     private void exportObj() {
         JFileChooser chooser = new JFileChooser();
         chooser.setSelectedFile(new File("mesh.obj"));
@@ -547,6 +590,20 @@ public final class MainFrame extends JFrame {
         } catch (Exception ex) {
             JOptionPane.showMessageDialog(this, "Export failed: " + ex.getMessage(),
                     "Error", JOptionPane.ERROR_MESSAGE);
+        }
+    }
+
+    private void exportStl() {
+        SceneObject o = scene.active();
+        if (o == null) { JOptionPane.showMessageDialog(this, "No active object"); return; }
+        JFileChooser chooser = new JFileChooser();
+        chooser.setSelectedFile(new File(o.name + ".stl"));
+        if (chooser.showSaveDialog(this) != JFileChooser.APPROVE_OPTION) return;
+        try {
+            com.threedjava.io.StlExporter.export(o.mesh, chooser.getSelectedFile().toPath(), o.name);
+            JOptionPane.showMessageDialog(this, "Exported STL:\n" + chooser.getSelectedFile());
+        } catch (Exception ex) {
+            JOptionPane.showMessageDialog(this, "Export failed: " + ex.getMessage(), "Error", JOptionPane.ERROR_MESSAGE);
         }
     }
 

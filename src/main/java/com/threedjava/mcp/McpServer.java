@@ -106,6 +106,10 @@ public final class McpServer {
         tools.add(tool("add_keyframe", "Insert keyframe for object at frame", schema(Map.of("object", prop("string", ""), "frame", prop("integer", "")))));
         tools.add(tool("set_frame", "Set current animation frame", schema(Map.of("frame", prop("integer", "")))));
         tools.add(tool("export_obj", "Export OBJ path", schema(Map.of("object", prop("string", ""), "path", prop("string", "")))));
+        tools.add(tool("import_obj", "Import OBJ as mesh object", schema(Map.of("path", prop("string", ""), "name", prop("string", "")))));
+        tools.add(tool("export_stl", "Export active/object mesh as STL", schema(Map.of("object", prop("string", ""), "path", prop("string", "")))));
+        tools.add(tool("import_stl", "Import ASCII STL as mesh object", schema(Map.of("path", prop("string", ""), "name", prop("string", "")))));
+        tools.add(tool("import_gltf", "Import glTF 2.0 (.gltf) as mesh object (MVP)", schema(Map.of("path", prop("string", ""), "name", prop("string", "")))));
         tools.add(tool("scene_save", "Save native scene", schema(Map.of("path", prop("string", "")))));
         tools.add(tool("scene_load", "Load native scene", schema(Map.of("path", prop("string", "")))));
         tools.add(tool("add_two_atoms", "Two atoms, 12 electrons each", schema(Map.of())));
@@ -145,6 +149,10 @@ public final class McpServer {
                 case "add_keyframe" -> { SceneObject o = find(a.getString("object","")); if (o==null) yield toolError("object not found"); animation.insertKeyframe((int)a.getNumber("frame", animation.currentFrame), o.transform); yield textContent("ok"); }
                 case "set_frame" -> { animation.setCurrentFrame((int)a.getNumber("frame",0)); yield textContent("frame=" + animation.currentFrame); }
                 case "export_obj" -> { SceneObject o = find(a.getString("object", "")); if (o != null) { com.threedjava.io.ObjExporter.export(o.mesh, java.nio.file.Path.of(a.getString("path", "mesh.obj")), o.name); } yield textContent("ok"); }
+                case "import_obj" -> { com.threedjava.mesh.Mesh m = com.threedjava.io.ObjImporter.importMesh(java.nio.file.Path.of(a.getString("path", ""))); SceneObject o = scene.addMesh(a.getString("name", "ImportedOBJ"), m); yield textContent("imported " + o.name); }
+                case "export_stl" -> { SceneObject o = find(a.getString("object", "")); if (o == null) o = scene.active(); if (o != null) { com.threedjava.io.StlExporter.export(o.mesh, java.nio.file.Path.of(a.getString("path", "mesh.stl")), o.name); } yield textContent("ok"); }
+                case "import_stl" -> { com.threedjava.mesh.Mesh m = com.threedjava.io.StlImporter.importAscii(java.nio.file.Path.of(a.getString("path", ""))); SceneObject o = scene.addMesh(a.getString("name", "ImportedSTL"), m); yield textContent("imported " + o.name); }
+                case "import_gltf" -> { com.threedjava.mesh.Mesh m = com.threedjava.io.GltfImporter.importMesh(java.nio.file.Path.of(a.getString("path", ""))); SceneObject o = scene.addMesh(a.getString("name", "ImportedGLTF"), m); yield textContent("imported " + o.name); }
                 case "scene_save" -> { com.threedjava.io.SceneIO.save(scene, java.nio.file.Path.of(a.getString("path", "scene.tdj"))); yield textContent("ok"); }
                 case "scene_load" -> { Scene loaded = com.threedjava.io.SceneIO.load(java.nio.file.Path.of(a.getString("path", "scene.tdj"))); scene.clear(); for (SceneObject o : loaded.objects()) scene.add(o); yield textContent("ok"); }
                 case "add_two_atoms" -> { com.threedjava.animation.Atom.twoAtoms(scene); yield textContent("added two atoms + animated electrons (12 each)"); }
