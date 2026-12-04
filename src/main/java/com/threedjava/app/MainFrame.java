@@ -676,18 +676,23 @@ public final class MainFrame extends JFrame {
         }
     }
 
+    private static int lastRenderStart = 0, lastRenderEnd = -1, lastRenderFps = 24, lastRenderW = 1280, lastRenderH = 720;
+    private static String lastRenderOut = new java.io.File("render.mp4").getAbsolutePath();
+    private static int lastRenderFormat = 0;
+
     private void showRenderDialog() {
         javax.swing.JDialog dlg = new javax.swing.JDialog(this, "Render Animation", true);
         dlg.setLayout(new java.awt.BorderLayout());
         javax.swing.JPanel form = new javax.swing.JPanel(new java.awt.GridLayout(0, 2, 6, 6));
-        javax.swing.JSpinner startSp = new javax.swing.JSpinner(new javax.swing.SpinnerNumberModel(0, 0, 100000, 1));
-        int defEnd = Math.min(timelinePanel.animation.frameCount, Math.max(0, timelinePanel.animation.currentFrame));
+        javax.swing.JSpinner startSp = new javax.swing.JSpinner(new javax.swing.SpinnerNumberModel(Math.max(0,lastRenderStart), 0, 100000, 1));
+        int defEnd = lastRenderEnd >= 0 ? lastRenderEnd : Math.min(timelinePanel.animation.frameCount, Math.max(0, timelinePanel.animation.currentFrame));
         javax.swing.JSpinner endSp = new javax.swing.JSpinner(new javax.swing.SpinnerNumberModel(defEnd, 0, 100000, 1));
-        javax.swing.JSpinner fpsSp = new javax.swing.JSpinner(new javax.swing.SpinnerNumberModel(Math.max(1, timelinePanel.animation.fps), 1, 240, 1));
-        javax.swing.JSpinner wSp = new javax.swing.JSpinner(new javax.swing.SpinnerNumberModel(Math.max(1, viewportPanel.getWidth()), 16, 7680, 1));
-        javax.swing.JSpinner hSp = new javax.swing.JSpinner(new javax.swing.SpinnerNumberModel(Math.max(1, viewportPanel.getHeight()), 16, 4320, 1));
+        javax.swing.JSpinner fpsSp = new javax.swing.JSpinner(new javax.swing.SpinnerNumberModel(Math.max(1, lastRenderFps > 0 ? lastRenderFps : timelinePanel.animation.fps), 1, 240, 1));
+        javax.swing.JSpinner wSp = new javax.swing.JSpinner(new javax.swing.SpinnerNumberModel(Math.max(16, lastRenderW), 16, 7680, 1));
+        javax.swing.JSpinner hSp = new javax.swing.JSpinner(new javax.swing.SpinnerNumberModel(Math.max(16, lastRenderH), 16, 4320, 1));
         javax.swing.JComboBox<String> format = new javax.swing.JComboBox<>(new String[]{"MP4 (ffmpeg)", "PNG Sequence"});
-        javax.swing.JTextField outField = new javax.swing.JTextField(new java.io.File("render.mp4").getAbsolutePath());
+        format.setSelectedIndex(lastRenderFormat == 1 ? 1 : 0);
+        javax.swing.JTextField outField = new javax.swing.JTextField(lastRenderOut);
         javax.swing.JButton browse = new javax.swing.JButton("Browse...");
         browse.addActionListener(e -> {
             JFileChooser ch = new JFileChooser();
@@ -750,6 +755,7 @@ public final class MainFrame extends JFrame {
             int h = even((Integer) hSp.getValue());
             boolean mp4 = format.getSelectedIndex() == 0;
             String out = outField.getText().trim();
+            lastRenderStart = start; lastRenderEnd = end; lastRenderFps = fps; lastRenderW = w; lastRenderH = h; lastRenderOut = out; lastRenderFormat = mp4 ? 0 : 1;
             javax.swing.SwingWorker<Void, Integer> worker = new javax.swing.SwingWorker<Void, Integer>() {
                 private Exception err;
                 private String result;
