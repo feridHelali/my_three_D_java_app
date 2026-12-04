@@ -149,6 +149,7 @@ public final class MainFrame extends JFrame {
         JMenu mesh = new JMenu("Mesh");
         mesh.add(meshItem("Extrude Face", "Extrude Face", m -> MeshOps.extrudeFace(m, firstFace(m), 0.25)));
         mesh.add(meshItem("Inset Face", "Inset Face", m -> MeshOps.insetFace(m, firstFace(m), 0.15)));
+        mesh.add(meshItem("Bevel Selected Faces", "Bevel", m -> MeshOps.bevelSelectedFaces(m, 0.1, 0.05)));
         mesh.add(meshItem("Subdivide", "Subdivide", MeshOps::subdivideSelectedFaces));
         mesh.add(meshItem("Triangulate", "Triangulate", MeshOps::triangulate));
         mesh.add(meshItem("Flip Normals", "Flip Normals", MeshOps::flipNormals));

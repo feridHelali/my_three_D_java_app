@@ -802,6 +802,47 @@ public final class MeshOps {
         mesh.rebuild();
     }
 
+    /** Basic bevel for selected faces: inset + offset along normal (chamfer). */
+    public static void bevelSelectedFaces(Mesh mesh, double amount, double height) {
+        mesh.rebuild();
+        java.util.List<Integer> ids = new java.util.ArrayList<>();
+        for (Face f : mesh.faces()) if (f.selected) ids.add(f.id);
+        // process in reverse to reduce index issues
+        ids.sort((a,b)->Integer.compare(b,a));
+        for (int id : ids) {
+            if (id < 0 || id >= mesh.faceCount()) continue;
+            bevelFace(mesh, id, amount, height);
+            mesh.rebuild();
+        }
+    }
+
+    /** Basic bevel of one face: creates an inset cap offset by height along normal. */
+    public static void bevelFace(Mesh mesh, int faceIndex, double amount, double height) {
+        mesh.rebuild();
+        if (faceIndex < 0 || faceIndex >= mesh.faceCount()) return;
+        Face f = mesh.face(faceIndex);
+        int[] orig = f.verts.clone();
+        int n = orig.length;
+        Vec3 center = f.center;
+        Vec3 offset = f.normal.mul(height);
+        int[] inner = new int[n];
+        for (int i = 0; i < n; i++) {
+            Vec3 p = mesh.vertex(orig[i]).position;
+            Vec3 dir = center.sub(p);
+            double len = dir.length();
+            Vec3 inset = len > 1e-9 ? p.add(dir.normalized().mul(Math.min(amount, len * 0.45))) : p;
+            inner[i] = mesh.addVertex(inset.add(offset));
+        }
+        mesh.removeFace(faceIndex);
+        mesh.addFace(inner.clone());
+        for (int i = 0; i < n; i++) {
+            int a = orig[i];
+            int b = orig[(i + 1) % n];
+            mesh.addFace(a, b, inner[(i + 1) % n], inner[i]);
+        }
+        mesh.rebuild();
+    }
+
     /** Append {@code other} into {@code target} (indices offset); rebuild. */
     public static void merge(Mesh target, Mesh other) {
         int base = target.vertexCount();

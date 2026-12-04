@@ -676,6 +676,15 @@ public final class SelfTest {
         int fi = com.threedjava.render.ElementPicker.pickFace(obj, vp, (int)spF.x, (int)spF.y);
         check(fi >= 0, "pick face returns id");
 
+        // Bevel face (basic)
+        com.threedjava.mesh.Mesh bv = com.threedjava.mesh.PrimitiveFactory.cube(2.0);
+        bv.rebuild();
+        int bvFaces = bv.faceCount();
+        bv.face(0).selected = true;
+        com.threedjava.mesh.MeshOps.bevelSelectedFaces(bv, 0.1, 0.05);
+        check(bv.faceCount() > bvFaces, "bevel selected face increases faces");
+        checkNoDegenerate(bv, "bevel selected face");
+
         // Subdivide selected faces
         com.threedjava.mesh.Mesh sf = com.threedjava.mesh.PrimitiveFactory.cube(2.0);
         sf.rebuild();
