@@ -34,6 +34,8 @@ public final class TransformSession {
     // view basis (updated on drag)
     private Vec3 viewRight = Vec3.UNIT_X;
     private Vec3 viewUp = Vec3.UNIT_Y;
+    private com.threedjava.scene.Pivot pivot = com.threedjava.scene.Pivot.OBJECT_ORIGIN;
+    private Vec3 cursorWorld = Vec3.ZERO;
 
     // element-mode: transform selected mesh vertices instead of object transform
     private final boolean elementMode;
@@ -88,6 +90,7 @@ public final class TransformSession {
     public boolean elementMode() { return elementMode; }
     public TransformOrientation orientation() { return orientation; }
     public void setOrientation(TransformOrientation o) { this.orientation = o == null ? TransformOrientation.GLOBAL : o; }
+    public void setPivot(com.threedjava.scene.Pivot p, Vec3 cursorWorld) { this.pivot = p == null ? com.threedjava.scene.Pivot.OBJECT_ORIGIN : p; this.cursorWorld = cursorWorld == null ? Vec3.ZERO : cursorWorld; }
     public void setAxis(Axis axis) { this.axis = axis; }
     public void clearAxis() { this.axis = null; }
     public void setSnap(boolean snap) { this.snap = snap; }
@@ -144,15 +147,21 @@ public final class TransformSession {
         if (snap) object.transform.rotation = rotation.snapEuler(object.transform.rotation, snapIncrementDeg, true);
     }
 
+    private Vec3 pivotLocal() {
+        if (pivot == com.threedjava.scene.Pivot.CURSOR) return object.modelMatrix().inverse().transformPoint(cursorWorld);
+        if (pivot == com.threedjava.scene.Pivot.WORLD_ORIGIN) return object.modelMatrix().inverse().transformPoint(Vec3.ZERO);
+        return elementCenterLocal; // SELECTION_CENTER / OBJECT_ORIGIN / default
+    }
+
     private void rotateElements(double dx, double dy) {
         double angle = (dx + dy) * 0.01;
         if (snap) angle = Math.toRadians(Math.round(Math.toDegrees(angle) / snapIncrementDeg) * snapIncrementDeg);
         Vec3 ax = axis == null ? Vec3.UNIT_Z : switch (axis) { case X -> Vec3.UNIT_X; case Y -> Vec3.UNIT_Y; case Z -> Vec3.UNIT_Z; };
-        // rotate around element center in local space
+        Vec3 pivotPt = pivotLocal();
         for (int i = 0; i < affectedVerts.length; i++) {
-            Vec3 p = beforeLocalPos[i].sub(elementCenterLocal);
+            Vec3 p = beforeLocalPos[i].sub(pivotPt);
             Vec3 r = rotateAroundAxis(p, ax, angle);
-            object.mesh.vertex(affectedVerts[i]).position = elementCenterLocal.add(r);
+            object.mesh.vertex(affectedVerts[i]).position = pivotPt.add(r);
         }
         object.mesh.rebuild();
     }
@@ -177,8 +186,9 @@ public final class TransformSession {
 
     private void scaleElements(double dx, double dy) {
         double factor = Math.max(0.01, 1.0 + (dx - dy) * 0.005);
+        Vec3 pivotPt = pivotLocal();
         for (int i = 0; i < affectedVerts.length; i++) {
-            Vec3 p = beforeLocalPos[i].sub(elementCenterLocal);
+            Vec3 p = beforeLocalPos[i].sub(pivotPt);
             Vec3 s;
             if (axis == null) s = p.mul(factor);
             else s = switch (axis) {
@@ -186,7 +196,7 @@ public final class TransformSession {
                 case Y -> new Vec3(p.x, p.y * factor, p.z);
                 case Z -> new Vec3(p.x, p.y, p.z * factor);
             };
-            object.mesh.vertex(affectedVerts[i]).position = elementCenterLocal.add(s);
+            object.mesh.vertex(affectedVerts[i]).position = pivotPt.add(s);
         }
         object.mesh.rebuild();
     }

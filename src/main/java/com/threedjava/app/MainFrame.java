@@ -200,6 +200,13 @@ public final class MainFrame extends JFrame {
             orientMenu.add(item(o.label(), 0, 0, e -> { scene.setOrientation(o); viewportPanel.repaint(); }));
         }
         view.add(orientMenu);
+        JMenu pivotMenu = new JMenu("Pivot");
+        for (com.threedjava.scene.Pivot p : com.threedjava.scene.Pivot.values()) {
+            pivotMenu.add(item(p.name(), 0, 0, e -> { scene.setPivot(p); viewportPanel.repaint(); }));
+        }
+        pivotMenu.addSeparator();
+        pivotMenu.add(item("Cursor to Origin", 0, 0, e -> { scene.cursor().cursorToOrigin(); viewportPanel.repaint(); }));
+        view.add(pivotMenu);
         // 3-axis gizmo mode
         JMenu gizmoMenu = new JMenu("Gizmo");
         gizmoMenu.add(item("Move", 0, 0, e -> { viewportPanel.gizmo().setMode(com.threedjava.render.Gizmo.Mode.MOVE); viewportPanel.repaint(); }));
