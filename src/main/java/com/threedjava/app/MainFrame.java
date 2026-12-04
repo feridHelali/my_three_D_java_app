@@ -934,6 +934,9 @@ public final class MainFrame extends JFrame {
             timelinePanel.animation.currentFrame = 0;
         }
         com.threedjava.demo.SolarSystemDemo.applyFrame(solarBodies, 0, frames);
+        viewportPanel.renderer().renderMode = com.threedjava.render.RenderMode.SOLID;
+        viewportPanel.renderer().style.flatFill = true;
+        scene.frameAll();
         refreshOutliner(); viewportPanel.repaint();
         setTitle("three_d_java — solar system demo (" + scene.objects().size() + " objects)");
     }
