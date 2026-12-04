@@ -12,6 +12,8 @@ public final class Material {
     public boolean shadeless = false;   // unlit
     public boolean castShadows = true;
     public boolean receiveShadows = true;
+    public String texturePath;
+    public transient java.awt.image.BufferedImage texture;
 
     public Material() { }
     public Material(Vec3 albedo) { this.albedo = albedo; }

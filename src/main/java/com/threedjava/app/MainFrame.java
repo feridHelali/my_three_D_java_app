@@ -616,7 +616,27 @@ public final class MainFrame extends JFrame {
             if (c != null) { o.material.albedo = new com.threedjava.math.Vec3(c.getRed()/255.0, c.getGreen()/255.0, c.getBlue()/255.0); viewportPanel.repaint(); refreshProps(); }
         });
         p.add(colorBtn);
+        javax.swing.JButton texBtn = new javax.swing.JButton("Load Texture...");
+        texBtn.addActionListener(e -> loadTextureForActive());
+        javax.swing.JButton clearTex = new javax.swing.JButton("Clear Texture");
+        clearTex.addActionListener(e -> { SceneObject o = scene.active(); if (o!=null){ o.material.texture=null; o.material.texturePath=null; viewportPanel.repaint(); refreshProps(); }});
+        p.add(texBtn); p.add(clearTex);
         return p;
+    }
+
+    private void loadTextureForActive() {
+        SceneObject o = scene.active(); if (o == null) return;
+        javax.swing.JFileChooser chooser = new javax.swing.JFileChooser();
+        if (chooser.showOpenDialog(this) != javax.swing.JFileChooser.APPROVE_OPTION) return;
+        try {
+            java.awt.image.BufferedImage img = javax.imageio.ImageIO.read(chooser.getSelectedFile());
+            if (img == null) throw new IllegalArgumentException("Unsupported image");
+            o.material.texture = img;
+            o.material.texturePath = chooser.getSelectedFile().getPath();
+            viewportPanel.repaint(); refreshProps();
+        } catch (Exception ex) {
+            JOptionPane.showMessageDialog(this, "Texture load failed: " + ex.getMessage(), "Error", JOptionPane.ERROR_MESSAGE);
+        }
     }
 
     private void refreshProps() {

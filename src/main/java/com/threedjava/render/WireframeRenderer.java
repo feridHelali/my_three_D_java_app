@@ -221,7 +221,7 @@ public final class WireframeRenderer implements Renderer {
                         Vec3 wp0 = model.transformPoint(mesh.vertex(vIds[0]).position);
                         Vec3 wp1 = model.transformPoint(mesh.vertex(vIds[i]).position);
                         Vec3 wp2 = model.transformPoint(mesh.vertex(vIds[i + 1]).position);
-                        rasterizeTri(a, b, c, n0, n1, n2, wp0, wp1, wp2, base, solid);
+                        rasterizeTri(a, b, c, n0, n1, n2, wp0, wp1, wp2, base, solid, obj.material == null ? null : obj.material.texture);
                     } else {
                         java.awt.Color fc = base;
                         if (solid) {
@@ -289,7 +289,7 @@ public final class WireframeRenderer implements Renderer {
     private void rasterizeTri(ScreenPoint a, ScreenPoint b, ScreenPoint c,
                                Vec3 n0, Vec3 n1, Vec3 n2,
                                Vec3 wp0, Vec3 wp1, Vec3 wp2,
-                               java.awt.Color base, boolean shaded) {
+                               java.awt.Color base, boolean shaded, java.awt.image.BufferedImage texture) {
         int minX = Math.max(0, (int) Math.floor(Math.min(a.x, Math.min(b.x, c.x))));
         int maxX = Math.min(zW - 1, (int) Math.ceil(Math.max(a.x, Math.max(b.x, c.x))));
         int minY = Math.max(0, (int) Math.floor(Math.min(a.y, Math.min(b.y, c.y))));
@@ -318,7 +318,15 @@ public final class WireframeRenderer implements Renderer {
                                     wp0.x * w0 + wp1.x * w1 + wp2.x * w2,
                                     wp0.y * w0 + wp1.y * w1 + wp2.y * w2,
                                     wp0.z * w0 + wp1.z * w1 + wp2.z * w2);
-                            zPixels[idx] = shadeColorLit(base, n, worldPos).getRGB();
+                            java.awt.Color texBase = base;
+                            if (texture != null) {
+                                double u = worldPos.x - Math.floor(worldPos.x);
+                                double v = worldPos.z - Math.floor(worldPos.z);
+                                int tx = Math.min(texture.getWidth()-1, Math.max(0, (int)(u * texture.getWidth())));
+                                int ty = Math.min(texture.getHeight()-1, Math.max(0, (int)((1.0 - v) * texture.getHeight())));
+                                texBase = new java.awt.Color(texture.getRGB(tx, ty), true);
+                            }
+                            zPixels[idx] = shadeColorLit(texBase, n, worldPos).getRGB();
                         } else {
                             zPixels[idx] = baseRgb;
                         }
