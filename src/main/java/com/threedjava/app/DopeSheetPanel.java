@@ -33,6 +33,12 @@ public final class DopeSheetPanel extends JPanel {
             @Override public void mousePressed(MouseEvent e) {
                 dragTrack = null; dragKey = null;
                 KeyHit hit = findKey(e.getX(), e.getY());
+                if (hit != null && javax.swing.SwingUtilities.isRightMouseButton(e)) {
+                    animation.removeKeyframe(hit.track, hit.key.frame);
+                    if (onScrub != null) onScrub.run();
+                    repaint();
+                    return;
+                }
                 if (hit != null) { dragTrack = hit.track; dragKey = hit.key; dragFrame = hit.key.frame; repaint(); return; }
                 int frame = frameAt(e.getX());
                 animation.setCurrentFrame(frame);
