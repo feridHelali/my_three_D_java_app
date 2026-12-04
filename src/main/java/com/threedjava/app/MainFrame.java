@@ -654,67 +654,140 @@ public final class MainFrame extends JFrame {
         }
     }
 
-    private void renderMp4() {
-        JFileChooser chooser = new JFileChooser();
-        chooser.setSelectedFile(new File("render.mp4"));
-        if (chooser.showSaveDialog(this) != JFileChooser.APPROVE_OPTION) return;
-        try {
-            if (!com.threedjava.render.VideoExporter.ffmpegAvailable()) {
-                JOptionPane.showMessageDialog(this, "ffmpeg not found. Use Render PNG Sequence instead.", "MP4", JOptionPane.WARNING_MESSAGE);
-                return;
-            }
-            java.nio.file.Path outMp4 = chooser.getSelectedFile().toPath();
-            java.nio.file.Path dir = java.nio.file.Files.createTempDirectory("tdj_render");
-            int start = askInt("Start frame", 0);
-            int end = askInt("End frame", Math.min(timelinePanel.animation.frameCount, Math.max(start, timelinePanel.animation.currentFrame)));
-            int w = askInt("Width", Math.max(1, viewportPanel.getWidth()));
-            int h = askInt("Height", Math.max(1, viewportPanel.getHeight()));
-            for (int f = start; f <= end; f++) {
-                timelinePanel.animation.setCurrentFrame(f);
-                SceneObject a = scene.active();
-                if (a != null && !timelinePanel.animation.keyframes().isEmpty()) timelinePanel.animation.applyCurrentTo(a);
-                java.awt.image.BufferedImage img = com.threedjava.render.FrameRenderer.render(scene, viewportPanel.renderer(), w, h);
-                javax.imageio.ImageIO.write(img, "png", dir.resolve(String.format("frame_%05d.png", f)).toFile());
-            }
-            com.threedjava.render.VideoExporter.exportMp4(dir, "frame_%05d.png", Math.max(1, timelinePanel.animation.fps), outMp4);
-            for (int f = start; f <= end; f++) java.nio.file.Files.deleteIfExists(dir.resolve(String.format("frame_%05d.png", f)));
-            java.nio.file.Files.deleteIfExists(dir);
-            JOptionPane.showMessageDialog(this, "Rendered MP4:\n" + outMp4);
-        } catch (Exception ex) {
-            JOptionPane.showMessageDialog(this, "Render failed: " + ex.getMessage(), "Error", JOptionPane.ERROR_MESSAGE);
+    private void renderMp4() { showRenderDialog(); }
+    private void renderPngSequence() { showRenderDialog(); }
+
+    private void showRenderDialog() {
+        javax.swing.JDialog dlg = new javax.swing.JDialog(this, "Render Animation", true);
+        dlg.setLayout(new java.awt.BorderLayout());
+        javax.swing.JPanel form = new javax.swing.JPanel(new java.awt.GridLayout(0, 2, 6, 6));
+        javax.swing.JSpinner startSp = new javax.swing.JSpinner(new javax.swing.SpinnerNumberModel(0, 0, 100000, 1));
+        int defEnd = Math.min(timelinePanel.animation.frameCount, Math.max(0, timelinePanel.animation.currentFrame));
+        javax.swing.JSpinner endSp = new javax.swing.JSpinner(new javax.swing.SpinnerNumberModel(defEnd, 0, 100000, 1));
+        javax.swing.JSpinner fpsSp = new javax.swing.JSpinner(new javax.swing.SpinnerNumberModel(Math.max(1, timelinePanel.animation.fps), 1, 240, 1));
+        javax.swing.JSpinner wSp = new javax.swing.JSpinner(new javax.swing.SpinnerNumberModel(Math.max(1, viewportPanel.getWidth()), 16, 7680, 1));
+        javax.swing.JSpinner hSp = new javax.swing.JSpinner(new javax.swing.SpinnerNumberModel(Math.max(1, viewportPanel.getHeight()), 16, 4320, 1));
+        javax.swing.JComboBox<String> format = new javax.swing.JComboBox<>(new String[]{"MP4 (ffmpeg)", "PNG Sequence"});
+        javax.swing.JTextField outField = new javax.swing.JTextField(new java.io.File("render.mp4").getAbsolutePath());
+        javax.swing.JButton browse = new javax.swing.JButton("Browse...");
+        browse.addActionListener(e -> {
+            JFileChooser ch = new JFileChooser();
+            boolean mp4 = format.getSelectedIndex() == 0;
+            ch.setFileSelectionMode(mp4 ? JFileChooser.FILES_ONLY : JFileChooser.DIRECTORIES_ONLY);
+            if (mp4) ch.setSelectedFile(new File(outField.getText()));
+            if (ch.showSaveDialog(dlg) == JFileChooser.APPROVE_OPTION) outField.setText(ch.getSelectedFile().getAbsolutePath());
+        });
+        format.addActionListener(e -> {
+            boolean mp4 = format.getSelectedIndex() == 0;
+            String t = outField.getText();
+            if (mp4 && !t.toLowerCase().endsWith(".mp4")) outField.setText(new java.io.File("render.mp4").getAbsolutePath());
+            if (!mp4 && t.toLowerCase().endsWith(".mp4")) outField.setText(new java.io.File("frames").getAbsolutePath());
+        });
+
+        form.setBorder(BorderFactory.createEmptyBorder(10,10,10,10));
+        form.add(new javax.swing.JLabel("Start frame:")); form.add(startSp);
+        form.add(new javax.swing.JLabel("End frame:")); form.add(endSp);
+        form.add(new javax.swing.JLabel("FPS:")); form.add(fpsSp);
+        form.add(new javax.swing.JLabel("Width:")); form.add(wSp);
+        form.add(new javax.swing.JLabel("Height:")); form.add(hSp);
+        form.add(new javax.swing.JLabel("Format:")); form.add(format);
+        form.add(new javax.swing.JLabel("Output:")); form.add(outField);
+
+        javax.swing.JPanel outRow = new javax.swing.JPanel(new java.awt.BorderLayout(4,4));
+        outRow.add(outField, java.awt.BorderLayout.CENTER);
+        outRow.add(browse, java.awt.BorderLayout.EAST);
+        // replace output row
+        form.remove(outField);
+        form.add(outRow);
+
+        javax.swing.JLabel status = new javax.swing.JLabel("FFmpeg: " + (com.threedjava.render.VideoExporter.ffmpegAvailable() ? "found (" + com.threedjava.render.VideoExporter.ffmpegCommand() + ")" : "NOT FOUND (PNG sequence still works)"));
+        status.setBorder(BorderFactory.createEmptyBorder(0,10,10,10));
+
+        javax.swing.JButton renderBtn = new javax.swing.JButton("Render");
+        javax.swing.JButton cancelBtn = new javax.swing.JButton("Cancel");
+        cancelBtn.addActionListener(e -> dlg.dispose());
+        renderBtn.addActionListener(e -> {
+            renderBtn.setEnabled(false);
+            status.setText("Rendering...");
+            int start = (Integer) startSp.getValue();
+            int end = (Integer) endSp.getValue();
+            int fps = (Integer) fpsSp.getValue();
+            int w = (Integer) wSp.getValue();
+            int h = (Integer) hSp.getValue();
+            boolean mp4 = format.getSelectedIndex() == 0;
+            String out = outField.getText().trim();
+            new javax.swing.SwingWorker<Void, String>() {
+                private Exception err;
+                private String result;
+                @Override protected Void doInBackground() {
+                    try {
+                        if (end < start) throw new IllegalArgumentException("End frame must be >= start frame");
+                        if (mp4) {
+                            if (!com.threedjava.render.VideoExporter.ffmpegAvailable()) {
+                                throw new IllegalArgumentException("FFmpeg not found. Install ffmpeg or place it in tools/ffmpeg. You can also use PNG Sequence.");
+                            }
+                            java.nio.file.Path outMp4 = java.nio.file.Path.of(out);
+                            java.nio.file.Path dir = java.nio.file.Files.createTempDirectory("tdj_render");
+                            try {
+                                renderFramesToDir(dir, start, end, w, h);
+                                com.threedjava.render.VideoExporter.exportMp4(dir, "frame_%05d.png", fps, outMp4);
+                                result = "Rendered MP4:\n" + outMp4.toAbsolutePath();
+                            } finally {
+                                cleanupFrames(dir, start, end);
+                            }
+                        } else {
+                            java.nio.file.Path dir = java.nio.file.Path.of(out);
+                            java.nio.file.Files.createDirectories(dir);
+                            renderFramesToDir(dir, start, end, w, h);
+                            result = "Rendered PNG sequence:\n" + dir.toAbsolutePath() + "\nFrames " + start + ".." + end;
+                        }
+                    } catch (Exception ex) { err = ex; }
+                    return null;
+                }
+                @Override protected void done() {
+                    renderBtn.setEnabled(true);
+                    if (err != null) {
+                        status.setText("Failed.");
+                        JOptionPane.showMessageDialog(dlg, "Render failed: " + err.getMessage(), "Render Error", JOptionPane.ERROR_MESSAGE);
+                    } else {
+                        status.setText("Done.");
+                        JOptionPane.showMessageDialog(dlg, result, "Render Complete", JOptionPane.INFORMATION_MESSAGE);
+                        dlg.dispose();
+                    }
+                }
+            }.execute();
+        });
+
+        javax.swing.JPanel buttons = new javax.swing.JPanel(new java.awt.FlowLayout(java.awt.FlowLayout.RIGHT));
+        buttons.add(cancelBtn); buttons.add(renderBtn);
+
+        dlg.add(form, java.awt.BorderLayout.CENTER);
+        dlg.add(status, java.awt.BorderLayout.NORTH);
+        dlg.add(buttons, java.awt.BorderLayout.SOUTH);
+        dlg.pack();
+        dlg.setLocationRelativeTo(this);
+        dlg.setVisible(true);
+    }
+
+    private void renderFramesToDir(java.nio.file.Path dir, int start, int end, int w, int h) throws Exception {
+        for (int f = start; f <= end; f++) {
+            final int frame = f;
+            timelinePanel.animation.setCurrentFrame(frame);
+            SceneObject a = scene.active();
+            if (a != null && !timelinePanel.animation.keyframes().isEmpty()) timelinePanel.animation.applyCurrentTo(a);
+            // also apply atom animation if present
+            for (com.threedjava.animation.Atom atom : atoms) atom.applyFrame(frame);
+            java.awt.image.BufferedImage img = com.threedjava.render.FrameRenderer.render(scene, viewportPanel.renderer(), w, h);
+            java.nio.file.Path out = dir.resolve(String.format("frame_%05d.png", frame));
+            javax.imageio.ImageIO.write(img, "png", out.toFile());
         }
     }
 
-    private void renderPngSequence() {
-        JFileChooser chooser = new JFileChooser();
-        chooser.setFileSelectionMode(JFileChooser.DIRECTORIES_ONLY);
-        chooser.setDialogTitle("Select output folder for PNG sequence");
-        if (chooser.showSaveDialog(this) != JFileChooser.APPROVE_OPTION) return;
-        try {
-            int start = askInt("Start frame", 0);
-            int end = askInt("End frame", Math.min(timelinePanel.animation.frameCount, Math.max(start, timelinePanel.animation.currentFrame)));
-            int w = askInt("Width", Math.max(1, viewportPanel.getWidth()));
-            int h = askInt("Height", Math.max(1, viewportPanel.getHeight()));
-            if (end < start) end = start;
-            java.nio.file.Path dir = chooser.getSelectedFile().toPath();
-            for (int f = start; f <= end; f++) {
-                timelinePanel.animation.setCurrentFrame(f);
-                SceneObject a = scene.active();
-                if (a != null && !timelinePanel.animation.keyframes().isEmpty()) timelinePanel.animation.applyCurrentTo(a);
-                java.awt.image.BufferedImage img = com.threedjava.render.FrameRenderer.render(scene, viewportPanel.renderer(), w, h);
-                java.nio.file.Path out = dir.resolve(String.format("frame_%05d.png", f));
-                javax.imageio.ImageIO.write(img, "png", out.toFile());
-            }
-            JOptionPane.showMessageDialog(this, "Rendered PNG sequence:\n" + dir + "\nFrames " + start + ".." + end + " (" + w + "x" + h + ")");
-        } catch (Exception ex) {
-            JOptionPane.showMessageDialog(this, "Render failed: " + ex.getMessage(), "Error", JOptionPane.ERROR_MESSAGE);
+    private void cleanupFrames(java.nio.file.Path dir, int start, int end) {
+        for (int f = start; f <= end; f++) {
+            try { java.nio.file.Files.deleteIfExists(dir.resolve(String.format("frame_%05d.png", f))); } catch (Exception ignored) {}
         }
-    }
-
-    private int askInt(String label, int def) {
-        String s = JOptionPane.showInputDialog(this, label, String.valueOf(def));
-        if (s == null || s.isBlank()) return def;
-        try { return Integer.parseInt(s.trim()); } catch (Exception e) { return def; }
+        try { java.nio.file.Files.deleteIfExists(dir); } catch (Exception ignored) {}
     }
 
     private java.util.List<com.threedjava.animation.Atom> atoms = new java.util.ArrayList<>();
