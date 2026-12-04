@@ -19,6 +19,9 @@ public final class DopeSheetPanel extends JPanel {
     private final Animation animation;
     private final Runnable onScrub;
     private final java.util.function.Supplier<String> activeObject;
+    private String dragTrack;
+    private Keyframe dragKey;
+    private int dragFrame;
 
     public DopeSheetPanel(Animation animation, Runnable onScrub, java.util.function.Supplier<String> activeObject) {
         this.animation = animation;
@@ -26,14 +29,34 @@ public final class DopeSheetPanel extends JPanel {
         this.activeObject = activeObject;
         setPreferredSize(new Dimension(400, 80));
         setBackground(new Color(45,45,45));
-        addMouseListener(new MouseAdapter() {
+        MouseAdapter ma = new MouseAdapter() {
             @Override public void mousePressed(MouseEvent e) {
+                dragTrack = null; dragKey = null;
+                KeyHit hit = findKey(e.getX(), e.getY());
+                if (hit != null) { dragTrack = hit.track; dragKey = hit.key; dragFrame = hit.key.frame; repaint(); return; }
                 int frame = frameAt(e.getX());
                 animation.setCurrentFrame(frame);
                 if (onScrub != null) onScrub.run();
                 repaint();
             }
-        });
+            @Override public void mouseDragged(MouseEvent e) {
+                if (dragKey != null) {
+                    dragFrame = frameAt(e.getX());
+                    repaint();
+                }
+            }
+            @Override public void mouseReleased(MouseEvent e) {
+                if (dragKey != null && dragTrack != null) {
+                    int newFrame = frameAt(e.getX());
+                    moveKey(dragTrack, dragKey, newFrame);
+                    dragKey = null; dragTrack = null;
+                    if (onScrub != null) onScrub.run();
+                    repaint();
+                }
+            }
+        };
+        addMouseListener(ma);
+        addMouseMotionListener(ma);
     }
 
     private int frameAt(int x) {
@@ -45,6 +68,38 @@ public final class DopeSheetPanel extends JPanel {
     private int xForFrame(int frame) {
         int w = Math.max(1, getWidth() - 100);
         return 100 + (int) Math.round(frame / (double) Math.max(1, animation.frameCount) * w);
+    }
+
+    private static final class KeyHit { final String track; final Keyframe key; KeyHit(String t, Keyframe k){track=t; key=k;} }
+
+    private KeyHit findKey(int x, int y) {
+        int rowY = 28;
+        for (Map.Entry<String, List<Keyframe>> e : animation.tracks().entrySet()) {
+            for (Keyframe k : e.getValue()) {
+                int kx = xForFrame(k.frame);
+                if (Math.abs(x-kx) <= 5 && Math.abs(y-(rowY-4)) <= 6) return new KeyHit(e.getKey(), k);
+            }
+            rowY += 16;
+        }
+        return null;
+    }
+
+    private void moveKey(String track, Keyframe key, int newFrame) {
+        List<Keyframe> list = animation.tracks().get(track);
+        if (list == null) return;
+        final int nf = Math.max(0, Math.min(animation.frameCount, newFrame));
+        // avoid duplicate frame
+        for (Keyframe other : list) if (other != key && other.frame == nf) return;
+        key.frame = nf;
+        list.sort(java.util.Comparator.comparingInt(k -> k.frame));
+        // also sync legacy keyframes if this is active object track
+        List<Keyframe> legacy = animation.keyframes();
+        legacy.removeIf(k -> k.frame == nf);
+        // keep legacy roughly in sync by rebuilding from active track
+        if (track.equals(activeObject == null ? null : activeObject.get())) {
+            legacy.clear();
+            for (Keyframe k : list) legacy.add(new Keyframe(k.frame, k.transform.copy()));
+        }
     }
 
     @Override protected void paintComponent(Graphics g0) {
@@ -75,8 +130,10 @@ public final class DopeSheetPanel extends JPanel {
             g.setColor(new Color(90,90,90));
             g.drawLine(100, rowY-4, getWidth()-5, rowY-4);
             for (Keyframe k : e.getValue()) {
-                int x = xForFrame(k.frame);
-                g.setColor(isActive ? new Color(255,200,60) : new Color(120,200,255));
+                boolean dragging = (k == dragKey);
+                int frame = dragging ? dragFrame : k.frame;
+                int x = xForFrame(frame);
+                g.setColor(dragging ? new Color(255,120,120) : (isActive ? new Color(255,200,60) : new Color(120,200,255)));
                 int[] xs = {x, x+4, x, x-4};
                 int[] ys = {rowY-8, rowY-4, rowY, rowY-4};
                 g.fillPolygon(xs, ys, 4);
