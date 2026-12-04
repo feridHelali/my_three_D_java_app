@@ -54,6 +54,7 @@ public final class Scene {
         SceneObject copy = new SceneObject(ids.next(), src.name + "_copy", src.mesh.copy());
         copy.transform.copyFrom(src.transform);
         copy.visible = src.visible;
+        if (src.material != null) { copy.material = new com.threedjava.rendering.Material(src.material.albedo); copy.material.metallic = src.material.metallic; copy.material.roughness = src.material.roughness; }
         return add(copy);
     }
 

@@ -193,6 +193,10 @@ public final class WireframeRenderer implements Renderer {
 
         if (doFill) {
             java.awt.Color base = style.flatFillColor;
+            if (obj.material != null && obj.material.albedo != null) {
+                Vec3 a = obj.material.albedo;
+                base = new java.awt.Color((int)(clamp01(a.x)*255),(int)(clamp01(a.y)*255),(int)(clamp01(a.z)*255));
+            }
             Vec3 camEye = scene == null ? null : scene.camera().eye();
             for (com.threedjava.mesh.Face f : mesh.faces()) {
                 if (style.backfaceCulling && solid && camEye != null) {
@@ -396,6 +400,8 @@ public final class WireframeRenderer implements Renderer {
         int bb = (int) Math.max(0, Math.min(255, sum.z * 255));
         return new java.awt.Color(rr, gg, bb, base.getAlpha());
     }
+
+    private static double clamp01(double v) { return Math.max(0, Math.min(1, v)); }
 
     private static java.awt.Color shadeColor(java.awt.Color c, double factor) {
         int r = (int) Math.max(0, Math.min(255, c.getRed() * factor));

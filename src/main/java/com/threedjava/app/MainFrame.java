@@ -247,6 +247,11 @@ public final class MainFrame extends JFrame {
         view.add(item("Toggle Smooth/Flat Shading", 0, 0, e -> { viewportPanel.renderer().style.smoothShading = !viewportPanel.renderer().style.smoothShading; viewportPanel.repaint(); }));
         view.add(item("Toggle Backface Culling", 0, 0, e -> { viewportPanel.renderer().style.backfaceCulling = !viewportPanel.renderer().style.backfaceCulling; viewportPanel.repaint(); }));
         view.add(item("Toggle Shadows (S11)", 0, 0, e -> { viewportPanel.renderer().style.shadows = !viewportPanel.renderer().style.shadows; viewportPanel.repaint(); }));
+        view.add(item("Set Material Color...", 0, 0, e -> {
+            SceneObject o = scene.active(); if (o == null) return;
+            java.awt.Color c = javax.swing.JColorChooser.showDialog(this, "Material Color", java.awt.Color.GRAY);
+            if (c != null) { o.material.albedo = new com.threedjava.math.Vec3(c.getRed()/255.0, c.getGreen()/255.0, c.getBlue()/255.0); viewportPanel.repaint(); }
+        }));
         bar.add(view);
 
         return bar;
