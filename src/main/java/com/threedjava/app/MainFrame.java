@@ -245,6 +245,7 @@ public final class MainFrame extends JFrame {
         renderModeMenu.add(item("Edit", 0, 0, e -> { viewportPanel.renderer().renderMode = com.threedjava.render.RenderMode.EDIT; viewportPanel.renderer().style.flatFill = false; scene.setEditMode(EditMode.EDIT); viewportPanel.repaint(); }));
         view.add(renderModeMenu);
         view.add(item("Toggle Smooth/Flat Shading", 0, 0, e -> { viewportPanel.renderer().style.smoothShading = !viewportPanel.renderer().style.smoothShading; viewportPanel.repaint(); }));
+        view.add(item("Toggle Backface Culling", 0, 0, e -> { viewportPanel.renderer().style.backfaceCulling = !viewportPanel.renderer().style.backfaceCulling; viewportPanel.repaint(); }));
         bar.add(view);
 
         return bar;

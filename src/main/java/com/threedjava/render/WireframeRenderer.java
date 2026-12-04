@@ -101,7 +101,13 @@ public final class WireframeRenderer implements Renderer {
 
         if (doFill) {
             java.awt.Color base = style.flatFillColor;
+            Vec3 camEye = scene == null ? null : scene.camera().eye();
             for (com.threedjava.mesh.Face f : mesh.faces()) {
+                if (style.backfaceCulling && solid && camEye != null) {
+                    Vec3 wn = model.transformVector(f.normal).normalized();
+                    Vec3 wc = model.transformPoint(f.center);
+                    if (wn.dot(camEye.sub(wc)) < 0) continue;
+                }
                 int[] vIds = f.verts;
                 for (int i = 1; i + 1 < vIds.length; i++) {
                     ScreenPoint a = pts[vIds[0]], b = pts[vIds[i]], c = pts[vIds[i + 1]];
