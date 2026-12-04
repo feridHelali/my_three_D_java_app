@@ -620,13 +620,15 @@ public final class MainFrame extends JFrame {
             }
             java.nio.file.Path outMp4 = chooser.getSelectedFile().toPath();
             java.nio.file.Path dir = java.nio.file.Files.createTempDirectory("tdj_render");
-            int start = 0;
-            int end = Math.min(timelinePanel.animation.frameCount, timelinePanel.animation.currentFrame + 30);
+            int start = askInt("Start frame", 0);
+            int end = askInt("End frame", Math.min(timelinePanel.animation.frameCount, Math.max(start, timelinePanel.animation.currentFrame)));
+            int w = askInt("Width", Math.max(1, viewportPanel.getWidth()));
+            int h = askInt("Height", Math.max(1, viewportPanel.getHeight()));
             for (int f = start; f <= end; f++) {
                 timelinePanel.animation.setCurrentFrame(f);
                 SceneObject a = scene.active();
                 if (a != null && !timelinePanel.animation.keyframes().isEmpty()) timelinePanel.animation.applyCurrentTo(a);
-                java.awt.image.BufferedImage img = com.threedjava.render.FrameRenderer.render(scene, viewportPanel.renderer(), viewportPanel.getWidth(), viewportPanel.getHeight());
+                java.awt.image.BufferedImage img = com.threedjava.render.FrameRenderer.render(scene, viewportPanel.renderer(), w, h);
                 javax.imageio.ImageIO.write(img, "png", dir.resolve(String.format("frame_%05d.png", f)).toFile());
             }
             com.threedjava.render.VideoExporter.exportMp4(dir, "frame_%05d.png", Math.max(1, timelinePanel.animation.fps), outMp4);
@@ -644,22 +646,30 @@ public final class MainFrame extends JFrame {
         chooser.setDialogTitle("Select output folder for PNG sequence");
         if (chooser.showSaveDialog(this) != JFileChooser.APPROVE_OPTION) return;
         try {
-            int start = 0;
-            int end = Math.min(timelinePanel.animation.frameCount, timelinePanel.animation.currentFrame + 30);
+            int start = askInt("Start frame", 0);
+            int end = askInt("End frame", Math.min(timelinePanel.animation.frameCount, Math.max(start, timelinePanel.animation.currentFrame)));
+            int w = askInt("Width", Math.max(1, viewportPanel.getWidth()));
+            int h = askInt("Height", Math.max(1, viewportPanel.getHeight()));
             if (end < start) end = start;
             java.nio.file.Path dir = chooser.getSelectedFile().toPath();
             for (int f = start; f <= end; f++) {
                 timelinePanel.animation.setCurrentFrame(f);
                 SceneObject a = scene.active();
                 if (a != null && !timelinePanel.animation.keyframes().isEmpty()) timelinePanel.animation.applyCurrentTo(a);
-                java.awt.image.BufferedImage img = com.threedjava.render.FrameRenderer.render(scene, viewportPanel.renderer(), viewportPanel.getWidth(), viewportPanel.getHeight());
+                java.awt.image.BufferedImage img = com.threedjava.render.FrameRenderer.render(scene, viewportPanel.renderer(), w, h);
                 java.nio.file.Path out = dir.resolve(String.format("frame_%05d.png", f));
                 javax.imageio.ImageIO.write(img, "png", out.toFile());
             }
-            JOptionPane.showMessageDialog(this, "Rendered PNG sequence:\n" + dir + "\nFrames " + start + ".." + end);
+            JOptionPane.showMessageDialog(this, "Rendered PNG sequence:\n" + dir + "\nFrames " + start + ".." + end + " (" + w + "x" + h + ")");
         } catch (Exception ex) {
             JOptionPane.showMessageDialog(this, "Render failed: " + ex.getMessage(), "Error", JOptionPane.ERROR_MESSAGE);
         }
+    }
+
+    private int askInt(String label, int def) {
+        String s = JOptionPane.showInputDialog(this, label, String.valueOf(def));
+        if (s == null || s.isBlank()) return def;
+        try { return Integer.parseInt(s.trim()); } catch (Exception e) { return def; }
     }
 
     private java.util.List<com.threedjava.animation.Atom> atoms = new java.util.ArrayList<>();
