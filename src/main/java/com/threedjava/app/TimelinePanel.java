@@ -37,6 +37,8 @@ public final class TimelinePanel extends JPanel {
     public Runnable onInsertKeyframe = () -> { };
     /** callback to delete keyframe for current selection. */
     public Runnable onDeleteKeyframe = () -> { };
+    public DopeSheetPanel dopeSheet;
+    public String activeObjectName = null;
 
     public TimelinePanel() {
         super(new BorderLayout());
@@ -103,7 +105,8 @@ public final class TimelinePanel extends JPanel {
 
         add(slider, BorderLayout.CENTER);
         add(controls, BorderLayout.NORTH);
-        add(new DopeSheetPanel(animation, () -> { slider.setValue(animation.currentFrame); updateLabel(); onFrame.run(); }, () -> null), BorderLayout.SOUTH);
+        dopeSheet = new DopeSheetPanel(animation, () -> { slider.setValue(animation.currentFrame); updateLabel(); onFrame.run(); }, () -> activeObjectName);
+        add(dopeSheet, BorderLayout.SOUTH);
     }
 
     private static JButton iconBtn(String text, String tip) {

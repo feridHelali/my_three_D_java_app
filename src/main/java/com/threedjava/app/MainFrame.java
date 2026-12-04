@@ -78,6 +78,7 @@ public final class MainFrame extends JFrame {
             if (u instanceof SceneObject sel) {
                 scene.clearSelection();
                 sel.selected = true; scene.setActive(sel);
+                if (timelinePanel != null) { timelinePanel.activeObjectName = sel.name; timelinePanel.dopeSheet.repaint(); }
                 viewportPanel.repaint();
             }
         });
