@@ -309,6 +309,41 @@ public final class MainFrame extends JFrame {
     private void deleteSelected() {
         SceneObject obj = scene.active();
         if (obj == null) return;
+        if (scene.editMode() == com.threedjava.scene.EditMode.EDIT) {
+            boolean hasSel = false;
+            for (com.threedjava.mesh.Vertex v : obj.mesh.vertices()) if (v.selected) { hasSel = true; break; }
+            if (!hasSel) for (com.threedjava.mesh.Face f : obj.mesh.faces()) if (f.selected) { hasSel = true; break; }
+            if (!hasSel) for (com.threedjava.mesh.Edge e : obj.mesh.edges()) if (e.selected) { hasSel = true; break; }
+            if (hasSel) {
+                com.threedjava.scene.ElementMode em = scene.elementMode();
+                if (em == com.threedjava.scene.ElementMode.VERTEX) {
+                    applyMeshOp("Delete Vertices", MeshOps::deleteSelectedVertices);
+                } else {
+                    // EDGE/FACE: delete faces that are selected; if edges selected, delete adjacent faces
+                    applyMeshOp("Delete Elements", m -> {
+                        // if any face selected, delete faces; else if edges selected, delete faces sharing selected edges
+                        boolean anyFace = false;
+                        for (com.threedjava.mesh.Face f : m.faces()) if (f.selected) { anyFace = true; break; }
+                        if (anyFace) { MeshOps.deleteSelectedFaces(m); return; }
+                        boolean anyEdge = false;
+                        for (com.threedjava.mesh.Edge e : m.edges()) if (e.selected) { anyEdge = true; break; }
+                        if (anyEdge) {
+                            java.util.Set<Integer> edgeKeys = new java.util.HashSet<>();
+                            for (com.threedjava.mesh.Edge e : m.edges()) if (e.selected) edgeKeys.add(e.a*100000 + e.b);
+                            for (com.threedjava.mesh.Face f : m.faces()) {
+                                int[] v = f.verts; int n=v.length;
+                                for (int i=0;i<n;i++){ int a=v[i],b=v[(i+1)%n]; int lo=Math.min(a,b),hi=Math.max(a,b);
+                                    if (edgeKeys.contains(lo*100000+hi)) { f.selected=true; break; } }
+                            }
+                            MeshOps.deleteSelectedFaces(m);
+                        } else {
+                            MeshOps.deleteSelectedVertices(m);
+                        }
+                    });
+                }
+                return;
+            }
+        }
         viewportPanel.execute(new RemoveObjectCommand(scene, obj));
     }
 

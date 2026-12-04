@@ -525,6 +525,54 @@ public final class MeshOps {
         return true;
     }
 
+    /** Delete selected faces. Returns number deleted. */
+    public static int deleteSelectedFaces(Mesh mesh) {
+        mesh.rebuild();
+        int before = mesh.faceCount();
+        java.util.List<int[]> keep = new java.util.ArrayList<>();
+        for (Face f : mesh.faces()) if (!f.selected) keep.add(f.verts.clone());
+        mesh.clearFaces();
+        for (int[] fv : keep) mesh.addFace(fv);
+        mesh.rebuild();
+        return before - mesh.faceCount();
+    }
+
+    /** Delete selected vertices and any faces referencing them. Returns number of vertices removed. */
+    public static int deleteSelectedVertices(Mesh mesh) {
+        mesh.rebuild();
+        int n = mesh.vertexCount();
+        boolean[] remove = new boolean[n];
+        int removed = 0;
+        for (Vertex v : mesh.vertices()) { if (v.selected) { remove[v.id] = true; removed++; } }
+        if (removed == 0) return 0;
+        int[] remap = new int[n];
+        java.util.List<Vec3> kept = new java.util.ArrayList<>();
+        for (int i = 0; i < n; i++) {
+            if (remove[i]) { remap[i] = -1; continue; }
+            remap[i] = kept.size();
+            kept.add(mesh.vertex(i).position);
+        }
+        java.util.List<int[]> faces = new java.util.ArrayList<>();
+        for (Face f : mesh.faces()) {
+            boolean drop = false;
+            int[] mapped = new int[f.verts.length];
+            for (int i = 0; i < f.verts.length; i++) {
+                int nv = remap[f.verts[i]];
+                if (nv < 0) { drop = true; break; }
+                mapped[i] = nv;
+            }
+            if (!drop) {
+                int[] cleaned = cleanFace(mapped);
+                if (cleaned.length >= 3) faces.add(cleaned);
+            }
+        }
+        mesh.clear();
+        for (Vec3 p : kept) mesh.addVertex(p);
+        for (int[] fv : faces) mesh.addFace(fv);
+        mesh.rebuild();
+        return removed;
+    }
+
     /** Append {@code other} into {@code target} (indices offset); rebuild. */
     public static void merge(Mesh target, Mesh other) {
         int base = target.vertexCount();

@@ -12,7 +12,7 @@ Focus: control, rendering, editing, one element selection.
 - [ ] `EditMode.EDIT` wiring. 
 - [ ] vertex/edge/face selection. 
 - [ ] element transforms. 
-- [ ] element-level ops. 
+- [x] delete selected vertices/faces in EDIT mode (menu Delete); MeshOps.deleteSelectedFaces/Vertices. 
 - [ ] apply orientation in `TransformSession`. 
 - [ ] orient faces. 
 - [ ] align-to-view/face. 

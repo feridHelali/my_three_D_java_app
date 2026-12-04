@@ -676,6 +676,19 @@ public final class SelfTest {
         int fi = com.threedjava.render.ElementPicker.pickFace(obj, vp, (int)spF.x, (int)spF.y);
         check(fi >= 0, "pick face returns id");
 
+        // Delete selected elements
+        com.threedjava.mesh.Mesh dm = com.threedjava.mesh.PrimitiveFactory.cube(2.0);
+        dm.face(0).selected = true;
+        int dfb = dm.faceCount();
+        com.threedjava.mesh.MeshOps.deleteSelectedFaces(dm);
+        check(dm.faceCount() == dfb - 1, "delete selected face");
+        com.threedjava.mesh.Mesh dm2 = com.threedjava.mesh.PrimitiveFactory.cube(2.0);
+        dm2.vertex(0).selected = true;
+        int dvb = dm2.vertexCount();
+        com.threedjava.mesh.MeshOps.deleteSelectedVertices(dm2);
+        check(dm2.vertexCount() < dvb, "delete selected vertex removes vertex");
+        check(dm2.faceCount() < 6, "delete selected vertex removes adjacent faces");
+
         // Element transform: G moves selected vertex
         com.threedjava.scene.SceneObject obj2 = scene.addPrimitive(com.threedjava.mesh.PrimitiveType.CUBE, "Cube2");
         scene.setActive(obj2);
