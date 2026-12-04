@@ -108,13 +108,13 @@ public final class MainFrame extends JFrame {
         timelinePanel.onInsertKeyframe = () -> {
             SceneObject a = scene.active();
             if (a != null) timelinePanel.animation.insertKeyframe(a.name, timelinePanel.animation.currentFrame, a.transform);
-            refreshOutliner();
+            refreshOutliner(); timelinePanel.dopeSheet.repaint();
         };
         timelinePanel.onDeleteKeyframe = () -> {
             SceneObject a = scene.active();
             if (a != null) timelinePanel.animation.removeKeyframe(a.name, timelinePanel.animation.currentFrame);
             else timelinePanel.animation.removeKeyframe(timelinePanel.animation.currentFrame);
-            refreshOutliner();
+            refreshOutliner(); timelinePanel.dopeSheet.repaint();
         };
         add(timelinePanel, BorderLayout.SOUTH);
 
