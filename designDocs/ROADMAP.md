@@ -169,3 +169,31 @@ scaffold); **installer** scaffold; full **docs**; `LICENSE`; `CHANGELOG`; `CONTR
 - **Contextual mouse button** = `ContextualMouseButton` policy choosing which `MouseButton` starts
   rotation + `RotationTarget`, from `MouseContext`. **Not hard-coded.** Defaults documented; mapping
   configurable. _(Interpretation note in chat; adjust mapping if needed.)_
+
+## S29 — Gap closure / stabilization (before new features)
+
+**Goal:** finish remaining gaps from `sprint-18/gaps.md` / sprint-28; stabilize control/render/edit/selection/MCP. 
+**In:** control feel, axis/orientation/pivot completeness, gizmo polish; S11 follow-ups (shadows optional, shader/material hookup), solid/wireframe/edit consistency; element ops (bevel/knife basics), selection robustness; cumulative/box selection; outliner sync; MCP tools in sync. 
+**Out:** new format/import/video features. 
+**Exit:** key gaps closed or explicitly deferred with tests/docs; `./build.sh` green.
+
+## S30 — Materials & Textures (after S29 gap closure)
+
+**Goal:** material and texture support. 
+**In:** material model (base color, roughness/metallic simple, unlit, opacity); texture maps (albedo via ImageIO PNG/JPG); UVs (per-vertex, basic box/planar projection); material assignment per object/face (scoped); viewport textured solid toggle + material inspector; IO: native + OBJ/MTL material/texture refs. 
+**Out:** full PBR node editor, baking, GPU shaders. 
+**Exit:** material/texture round-trip tests; viewport shows textured solid; `./build.sh` green.
+
+## S31 — Scene import formats (Blender + 3 standard/known)
+
+**Goal:** import common scene/mesh formats. 
+**In:** **glTF 2.0 (.gltf/.glb)** import (standard); **STL** import; **OBJ** import improvements (standard); **Blender `.blend`**: practical path (glTF/OBJ workflow documented + direct parser spike where safe). Import options (scale/axis/normals). Scene graph/material/texture hooks (S30). 
+**Out:** full Blender parity. 
+**Exit:** import tests for glTF/STL/OBJ; Blender workflow documented; `./build.sh` green.
+
+## S32 — Video render / MP4 export
+
+**Goal:** render animation to video. 
+**In:** render frames to PNG sequence; animation range/fps/resolution settings; **MP4 export** via ffmpeg/ProcessBuilder integration (documented) with PNG-sequence fallback (pure-Java encoder if feasible); progress/cancel UI; camera/render settings. 
+**Out:** NLE, compositing, GPU rendering, audio (initially). 
+**Exit:** can render short animation to MP4 (or PNG sequence + documented ffmpeg command); frame-sequence test; `./build.sh` green.
