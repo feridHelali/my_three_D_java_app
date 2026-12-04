@@ -23,6 +23,12 @@ public final class WireframeRenderer implements Renderer {
     /** render mode. */
     public com.threedjava.render.RenderMode renderMode = com.threedjava.render.RenderMode.WIREFRAME;
 
+    // simple z-buffer for solid pass
+    private float[] zDepth;
+    private int[] zPixels;
+    private int zW, zH;
+    private java.awt.image.BufferedImage zImg;
+
     @Override public void render(Scene scene, Viewport viewport, Graphics2D g) {
         if (viewport.width <= 0 || viewport.height <= 0) return;
         RenderingHints hints = g.getRenderingHints();
@@ -38,17 +44,40 @@ public final class WireframeRenderer implements Renderer {
         if (style.grid) drawGrid(g, viewport, vp);
         if (style.axes) drawAxes(g, viewport, vp);
 
+        boolean useZ = renderMode == com.threedjava.render.RenderMode.SOLID;
+        if (useZ) beginZBuffer(viewport.width, viewport.height);
         for (SceneObject obj : scene.objects()) {
             if (!obj.visible) continue;
-            renderObject(scene, obj, viewport, vp, g);
+            renderObject(scene, obj, viewport, vp, g, useZ, useZ ? 1 : 0);
+        }
+        if (useZ) {
+            g.drawImage(zImg, 0, 0, null);
+            for (SceneObject obj : scene.objects()) {
+                if (!obj.visible) continue;
+                renderObject(scene, obj, viewport, vp, g, useZ, 2);
+            }
         }
 
         g.setRenderingHints(hints);
     }
 
-    // ---------------------------------------------------------------- object
+    private void beginZBuffer(int w, int h) {
+        if (zImg == null || zW != w || zH != h) {
+            zW = w; zH = h;
+            zImg = new java.awt.image.BufferedImage(w, h, java.awt.image.BufferedImage.TYPE_INT_ARGB);
+            zPixels = ((java.awt.image.DataBufferInt) zImg.getRaster().getDataBuffer()).getData();
+            zDepth = new float[w * h];
+        } else {
+            zPixels = ((java.awt.image.DataBufferInt) zImg.getRaster().getDataBuffer()).getData();
+        }
+        java.util.Arrays.fill(zPixels, 0);
+        java.util.Arrays.fill(zDepth, Float.POSITIVE_INFINITY);
+    }
 
-    private void renderObject(Scene scene, SceneObject obj, Viewport vp, Mat4 viewProj, Graphics2D g) {
+    // ---------------------------------------------------------------- object
+    // pass: 0=all, 1=solid fill only (z-buffer), 2=lines/verts only
+
+    private void renderObject(Scene scene, SceneObject obj, Viewport vp, Mat4 viewProj, Graphics2D g, boolean useZ, int pass) {
         Mesh mesh = obj.mesh;
         mesh.rebuild();
         int n = mesh.vertexCount();
@@ -61,15 +90,16 @@ public final class WireframeRenderer implements Renderer {
         }
 
         boolean sel = obj.selected;
-
-        // render mode: WIREFRAME=no fill; SOLID=fill; EDIT=wireframe+elements
         boolean solid = renderMode == com.threedjava.render.RenderMode.SOLID;
         boolean edit = renderMode == com.threedjava.render.RenderMode.EDIT || (scene != null && scene.editMode() == com.threedjava.scene.EditMode.EDIT);
-        if (style.flatFill || solid) {
+
+        boolean doFill = (pass == 0 || pass == 1) && (style.flatFill || solid);
+        boolean doLines = (pass == 0 || pass == 2);
+
+        if (doFill) {
             Vec3 lightDir = new Vec3(0.4, 0.3, 0.85).normalized();
             java.awt.Color base = style.flatFillColor;
             for (com.threedjava.mesh.Face f : mesh.faces()) {
-                // simple Lambert shading for solid mode
                 java.awt.Color fc = base;
                 if (solid) {
                     Vec3 wn = model.transformVector(f.normal).normalized();
@@ -77,17 +107,23 @@ public final class WireframeRenderer implements Renderer {
                     double shade = 0.25 + 0.75 * diff;
                     fc = shadeColor(base, shade);
                 }
-                g.setColor(fc);
                 int[] vIds = f.verts;
                 for (int i = 1; i + 1 < vIds.length; i++) {
                     ScreenPoint a = pts[vIds[0]], b = pts[vIds[i]], c = pts[vIds[i + 1]];
                     if (a.behindCamera || b.behindCamera || c.behindCamera) continue;
-                    int[] xs = {(int) Math.round(a.x), (int) Math.round(b.x), (int) Math.round(c.x)};
-                    int[] ys = {(int) Math.round(a.y), (int) Math.round(b.y), (int) Math.round(c.y)};
-                    g.fillPolygon(xs, ys, 3);
+                    if (useZ && pass == 1) {
+                        rasterizeTri(a, b, c, fc.getRGB());
+                    } else {
+                        g.setColor(fc);
+                        int[] xs = {(int) Math.round(a.x), (int) Math.round(b.x), (int) Math.round(c.x)};
+                        int[] ys = {(int) Math.round(a.y), (int) Math.round(b.y), (int) Math.round(c.y)};
+                        g.fillPolygon(xs, ys, 3);
+                    }
                 }
             }
         }
+
+        if (!doLines) return;
 
         // draw selected face highlights in edit mode
         if (edit) {
@@ -113,7 +149,7 @@ public final class WireframeRenderer implements Renderer {
             if (a.behindCamera || b.behindCamera) continue;
             Color c;
             if (edit && e.selected) {
-                c = new Color(255, 140, 0); // highlight selected edge
+                c = new Color(255, 140, 0);
             } else {
                 c = sel ? style.edgeSelected : (e.isBoundary() ? style.boundaryEdge : style.edge);
             }
@@ -133,6 +169,36 @@ public final class WireframeRenderer implements Renderer {
                 g.fillRect((int) Math.round(p.x) - r, (int) Math.round(p.y) - r, r * 2, r * 2);
             }
         }
+    }
+
+    private void rasterizeTri(ScreenPoint a, ScreenPoint b, ScreenPoint c, int argb) {
+        int minX = Math.max(0, (int) Math.floor(Math.min(a.x, Math.min(b.x, c.x))));
+        int maxX = Math.min(zW - 1, (int) Math.ceil(Math.max(a.x, Math.max(b.x, c.x))));
+        int minY = Math.max(0, (int) Math.floor(Math.min(a.y, Math.min(b.y, c.y))));
+        int maxY = Math.min(zH - 1, (int) Math.ceil(Math.max(a.y, Math.max(b.y, c.y))));
+        double area = edgeFn(a.x, a.y, b.x, b.y, c.x, c.y);
+        if (Math.abs(area) < 1e-8) return;
+        for (int y = minY; y <= maxY; y++) {
+            for (int x = minX; x <= maxX; x++) {
+                double px = x + 0.5, py = y + 0.5;
+                double w0 = edgeFn(b.x, b.y, c.x, c.y, px, py);
+                double w1 = edgeFn(c.x, c.y, a.x, a.y, px, py);
+                double w2 = edgeFn(a.x, a.y, b.x, b.y, px, py);
+                if ((w0 >= 0 && w1 >= 0 && w2 >= 0 && area > 0) || (w0 <= 0 && w1 <= 0 && w2 <= 0 && area < 0)) {
+                    w0 /= area; w1 /= area; w2 /= area;
+                    float depth = (float) (w0 * a.depth + w1 * b.depth + w2 * c.depth);
+                    int idx = y * zW + x;
+                    if (depth < zDepth[idx]) {
+                        zDepth[idx] = depth;
+                        zPixels[idx] = argb;
+                    }
+                }
+            }
+        }
+    }
+
+    private static double edgeFn(double ax, double ay, double bx, double by, double cx, double cy) {
+        return (cx - ax) * (by - ay) - (cy - ay) * (bx - ax);
     }
 
     // ---------------------------------------------------------------- grid

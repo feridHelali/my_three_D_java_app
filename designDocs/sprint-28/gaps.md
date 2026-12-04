@@ -77,3 +77,5 @@ Focus: control, rendering, editing, one element selection.
 - [x] ViewportPanel.pickElement: one-element selection, clears all objects, id-based edge/face lookup, object fallback.
 - [x] G/R/S start immediate transform; RMB cancels active transform; LMB release confirms.
 - [x] SelfTest: RenderMode render, element selection, ElementPicker vertex/edge/face (242 passed).
+
+- [x] Z-buffered solid fill pass (scene-wide depth buffer, software rasterizer) in WireframeRenderer.
