@@ -189,6 +189,18 @@ public final class MainFrame extends JFrame {
         mesh.add(meshItem("Origin to Geometry", "Origin to Geometry", MeshOps::originToGeometry));
         mesh.add(meshItem("Recalculate Normals", "Recalculate Normals", MeshOps::recalculateNormals));
         mesh.add(meshItem("Triangulate", "Triangulate", MeshOps::triangulate));
+        mesh.add(item("Bisect (Plane at Selection)...", 0, 0, e -> {
+            SceneObject o = scene.active(); if (o==null) return;
+            com.threedjava.math.Vec3 center = com.threedjava.math.Vec3.ZERO; int n=0;
+            for (com.threedjava.mesh.Vertex v : o.mesh.vertices()) if (v.selected) { center = center.add(v.position); n++; }
+            if (n==0) { for (com.threedjava.mesh.Face f : o.mesh.faces()) if (f.selected) { center = center.add(f.center); n++; } }
+            if (n>0) center = center.mul(1.0/n);
+            String axis = JOptionPane.showInputDialog(this, "Axis (X/Y/Z)", "Y");
+            if (axis == null) return;
+            com.threedjava.math.Vec3 nrm = "X".equalsIgnoreCase(axis) ? new com.threedjava.math.Vec3(1,0,0) : "Z".equalsIgnoreCase(axis) ? new com.threedjava.math.Vec3(0,0,1) : new com.threedjava.math.Vec3(0,1,0);
+            final com.threedjava.math.Vec3 p = center; final com.threedjava.math.Vec3 nn = nrm;
+            applyMeshOp("Bisect", m -> MeshOps.knifePlane(m, p, nn, false));
+        }));
         mesh.add(item("Knife Cut (Plane)...", 0, 0, e -> {
             String axis = JOptionPane.showInputDialog(this, "Axis (X/Y/Z)", "X");
             if (axis == null) return;
