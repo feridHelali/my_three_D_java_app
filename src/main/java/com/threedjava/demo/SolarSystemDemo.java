@@ -60,6 +60,16 @@ public final class SolarSystemDemo {
             } catch (Exception ignored) {}
         }
 
+        // Saturn ring
+        Body saturn = null; for (Body b : bodies) if ("Saturn".equals(b.name)) saturn = b;
+        if (saturn != null) {
+            SceneObject ring = scene.addMesh("Saturn_Ring", saturnRing(1.4, 2.2, 96));
+            ring.material.albedo = new Vec3(0.80, 0.74, 0.58);
+            Body ringBody = new Body("Saturn_Ring", 0, -1, 1, new Color(200,190,150), new Color(180,170,130));
+            ringBody.object = ring;
+            bodies.add(ringBody);
+        }
+
         if (includeOrbits) {
             for (Body b : bodies) {
                 if (b.orbitRadius <= 0 || "Moon".equals(b.name)) continue;
@@ -76,10 +86,16 @@ public final class SolarSystemDemo {
 
     public static void applyFrame(List<Body> bodies, int frame, int totalFrames) {
         Body earth = null;
-        for (Body b : bodies) if ("Earth".equals(b.name)) earth = b;
+        Body saturn = null;
+        for (Body b : bodies) if ("Earth".equals(b.name)) earth = b; else if ("Saturn".equals(b.name)) saturn = b;
         for (Body b : bodies) {
             if (b.object == null) continue;
             double t = (totalFrames <= 0) ? 0 : (double) frame / (double) totalFrames;
+            if ("Saturn_Ring".equals(b.name)) {
+                if (saturn != null && saturn.object != null) b.object.transform.position = saturn.object.transform.position;
+                b.object.transform.rotation = new Vec3(20, 0, 0);
+                continue;
+            }
             // self-rotation (spin)
             double spin = (t * 360.0 * (b.orbitRadius <= 0 ? 2.0 : Math.max(1.0, 365.0 / Math.max(1.0,b.orbitDays)) )) % 360.0;
             b.object.transform.rotation = new Vec3(b.object.transform.rotation.x, spin, b.object.transform.rotation.z);
@@ -110,6 +126,23 @@ public final class SolarSystemDemo {
             int v2 = m.addVertex(c1*(radius+w), 0, s1*(radius+w));
             int v3 = m.addVertex(c0*(radius+w), 0, s0*(radius+w));
             m.addFace(v0,v1,v2,v3);
+        }
+        m.rebuild();
+        return m;
+    }
+
+    private static com.threedjava.mesh.Mesh saturnRing(double inner, double outer, int segments) {
+        com.threedjava.mesh.Mesh m = new com.threedjava.mesh.Mesh();
+        for (int i = 0; i < segments; i++) {
+            double a0 = 2 * Math.PI * i / segments;
+            double a1 = 2 * Math.PI * (i + 1) / segments;
+            double c0=Math.cos(a0), s0=Math.sin(a0), c1=Math.cos(a1), s1=Math.sin(a1);
+            int v0 = m.addVertex(c0*inner, 0, s0*inner);
+            int v1 = m.addVertex(c1*inner, 0, s1*inner);
+            int v2 = m.addVertex(c1*outer, 0, s1*outer);
+            int v3 = m.addVertex(c0*outer, 0, s0*outer);
+            m.addFace(v0,v1,v2,v3);
+            m.addFace(v0,v3,v2,v1); // double sided
         }
         m.rebuild();
         return m;
