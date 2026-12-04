@@ -131,8 +131,9 @@ public final class MainFrame extends JFrame {
         edit.addSeparator();
         edit.add(item("Duplicate", KeyEvent.VK_D, InputEvent.SHIFT_DOWN_MASK, e -> duplicateSelected()));
         edit.add(item("Delete", KeyEvent.VK_X, 0, e -> deleteSelected()));
-        edit.add(item("Select All", KeyEvent.VK_A, InputEvent.CTRL_DOWN_MASK, e -> { scene.selectAll(); viewportPanel.repaint(); }));
-        edit.add(item("Clear Selection", KeyEvent.VK_A, InputEvent.CTRL_DOWN_MASK | InputEvent.SHIFT_DOWN_MASK, e -> { scene.clearSelection(); viewportPanel.repaint(); }));
+        edit.add(item("Select All", KeyEvent.VK_A, InputEvent.CTRL_DOWN_MASK, e -> { selectAllContext(); viewportPanel.repaint(); }));
+        edit.add(item("Clear Selection", KeyEvent.VK_A, InputEvent.CTRL_DOWN_MASK | InputEvent.SHIFT_DOWN_MASK, e -> { clearSelectionContext(); viewportPanel.repaint(); }));
+        edit.add(item("Invert Selection", KeyEvent.VK_I, InputEvent.CTRL_DOWN_MASK, e -> { invertSelectionContext(); viewportPanel.repaint(); }));
         bar.add(edit);
 
         JMenu add = new JMenu("Add");
@@ -371,6 +372,34 @@ public final class MainFrame extends JFrame {
         SceneObject obj = scene.active();
         if (obj == null) return;
         viewportPanel.execute(new com.threedjava.edit.DuplicateObjectCommand(scene, obj));
+    }
+
+    private void selectAllContext() {
+        if (scene.editMode() == com.threedjava.scene.EditMode.EDIT) {
+            SceneObject obj = scene.active(); if (obj == null) return;
+            boolean v = scene.elementMode() == com.threedjava.scene.ElementMode.VERTEX;
+            boolean e = scene.elementMode() == com.threedjava.scene.ElementMode.EDGE;
+            boolean f = scene.elementMode() == com.threedjava.scene.ElementMode.FACE;
+            for (com.threedjava.mesh.Vertex x : obj.mesh.vertices()) x.selected = v;
+            for (com.threedjava.mesh.Edge x : obj.mesh.edges()) x.selected = e;
+            for (com.threedjava.mesh.Face x : obj.mesh.faces()) x.selected = f;
+        } else scene.selectAll();
+    }
+    private void clearSelectionContext() {
+        if (scene.editMode() == com.threedjava.scene.EditMode.EDIT) {
+            SceneObject obj = scene.active(); if (obj == null) return;
+            for (com.threedjava.mesh.Vertex x : obj.mesh.vertices()) x.selected = false;
+            for (com.threedjava.mesh.Edge x : obj.mesh.edges()) x.selected = false;
+            for (com.threedjava.mesh.Face x : obj.mesh.faces()) x.selected = false;
+        } else scene.clearSelection();
+    }
+    private void invertSelectionContext() {
+        if (scene.editMode() == com.threedjava.scene.EditMode.EDIT) {
+            SceneObject obj = scene.active(); if (obj == null) return;
+            if (scene.elementMode() == com.threedjava.scene.ElementMode.VERTEX) for (com.threedjava.mesh.Vertex x : obj.mesh.vertices()) x.selected = !x.selected;
+            else if (scene.elementMode() == com.threedjava.scene.ElementMode.EDGE) for (com.threedjava.mesh.Edge x : obj.mesh.edges()) x.selected = !x.selected;
+            else for (com.threedjava.mesh.Face x : obj.mesh.faces()) x.selected = !x.selected;
+        } else scene.invertSelection();
     }
 
     private void deleteSelected() {
