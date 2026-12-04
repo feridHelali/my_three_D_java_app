@@ -74,6 +74,7 @@ public final class ViewportPanel extends JPanel {
     private boolean knifeMode;
     private boolean knifeDragging;
     private int knifeX0, knifeY0, knifeX1, knifeY1;
+    private Axis knifeAxis;
 
     public ViewportPanel(Scene scene, CommandStack commandStack) {
         this.scene = scene;
@@ -139,6 +140,7 @@ public final class ViewportPanel extends JPanel {
                     knifeDragging = false;
                     applyKnifeCut(knifeX0, knifeY0, knifeX1, knifeY1);
                     knifeMode = false;
+                    knifeAxis = null;
                     repaint(); onChange.run();
                     return;
                 }
@@ -213,12 +215,12 @@ public final class ViewportPanel extends JPanel {
         bind(root, "s", () -> activateTransformTool(TransformSession.Mode.SCALE));
         bind(root, "S", () -> activateTransformTool(TransformSession.Mode.SCALE));
         // axis constraints during transform + standalone
-        bind(root, "x", () -> setTransformAxis(Axis.X));
-        bind(root, "y", () -> setTransformAxis(Axis.Y));
-        bind(root, "z", () -> setTransformAxis(Axis.Z));
-        bind(root, "X", () -> setTransformAxis(Axis.X));
-        bind(root, "Y", () -> setTransformAxis(Axis.Y));
-        bind(root, "Z", () -> setTransformAxis(Axis.Z));
+        bind(root, "x", () -> setAxisKey(Axis.X));
+        bind(root, "y", () -> setAxisKey(Axis.Y));
+        bind(root, "z", () -> setAxisKey(Axis.Z));
+        bind(root, "X", () -> setAxisKey(Axis.X));
+        bind(root, "Y", () -> setAxisKey(Axis.Y));
+        bind(root, "Z", () -> setAxisKey(Axis.Z));
         // snap toggle
         bind(root, "shift S", () -> { snapBase = !snapBase; });
         // cancel
@@ -231,7 +233,7 @@ public final class ViewportPanel extends JPanel {
         bind(root, "F", () -> frameAll());
         bind(root, "DELETE", () -> deleteSelected());
         bind(root, "BACK_SPACE", () -> deleteSelected());
-        bind(root, "K", () -> { knifeMode = !knifeMode; knifeDragging = false; repaint(); });
+        bind(root, "K", () -> { knifeMode = !knifeMode; knifeDragging = false; knifeAxis = null; repaint(); });
     }
 
     private static void bind(JComponent root, String keyStroke, Runnable action) {
@@ -396,6 +398,10 @@ public final class ViewportPanel extends JPanel {
     public void activateSelectTool() { toolManager.setActiveTool(new SelectTool()); }
 
     /** Constrain active transform to an axis (X/Y/Z), or null. */
+    private void setAxisKey(Axis axis) {
+        if (knifeMode || knifeDragging) { knifeAxis = axis; repaint(); return; }
+        setTransformAxis(axis);
+    }
     public void setTransformAxis(Axis axis) { if (transforming != null) transforming.setAxis(axis); }
     public void cancelTransform() {
         if (transforming != null) { transforming.cancel(); transforming = null; gizmo.setActiveHandle(com.threedjava.render.Gizmo.Handle.NONE); repaint(); }
@@ -428,8 +434,14 @@ public final class ViewportPanel extends JPanel {
         Vec3 cutDir = p1.sub(p0);
         Vec3 normal = cutDir.cross(forward).normalized();
         if (normal.length() < 1e-9) return;
-        final Vec3 n = normal;
-        final Vec3 p = cam.target;
+        Vec3 nFinal = normal;
+        Vec3 pFinal = cam.target;
+        if (knifeAxis != null) {
+            nFinal = switch (knifeAxis) { case X -> new Vec3(1,0,0); case Y -> new Vec3(0,1,0); case Z -> new Vec3(0,0,1); };
+            pFinal = cam.target;
+        }
+        final Vec3 n = nFinal;
+        final Vec3 p = pFinal;
         final boolean selectedOnly = scene.editMode() == com.threedjava.scene.EditMode.EDIT;
         execute(new com.threedjava.edit.MeshEditCommand(obj, "Knife Cut", m -> com.threedjava.mesh.MeshOps.knifePlane(m, p, n, selectedOnly)));
     }
@@ -522,7 +534,8 @@ public final class ViewportPanel extends JPanel {
             }
             if (knifeMode || knifeDragging) {
                 g2.setColor(new java.awt.Color(255, 220, 80));
-                g2.drawString("KNIFE (K): drag to cut, K to cancel", 10, 20);
+                String ax = knifeAxis == null ? "" : " axis=" + knifeAxis;
+                g2.drawString("KNIFE (K): drag to cut, X/Y/Z axis" + ax + ", ESC cancel", 10, 20);
             }
             if (knifeDragging) {
                 g2.setColor(new java.awt.Color(255, 80, 80));
