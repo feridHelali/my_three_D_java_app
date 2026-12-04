@@ -66,6 +66,8 @@ public final class ViewportPanel extends JPanel {
     /** Active interactive Grab/Rotate/Scale session, or null. */
     private TransformSession transforming;
     private boolean snapBase;
+    public void toggleSnap() { this.snapBase = !this.snapBase; }
+    public boolean isSnapEnabled() { return snapBase; }
     // box select
     private boolean boxSelecting;
     private boolean pendingSelectClick;

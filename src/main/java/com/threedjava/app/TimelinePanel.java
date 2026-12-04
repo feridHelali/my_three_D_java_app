@@ -89,6 +89,9 @@ public final class TimelinePanel extends JPanel {
         controls.add(new JLabel(" transition ")); controls.add(interp);
         controls.add(loop);
         controls.add(key); controls.add(delKey);
+        JButton tracksBtn = iconBtn("Tracks", "Show keyed object tracks");
+        tracksBtn.addActionListener(e -> showTracks());
+        controls.add(tracksBtn);
         controls.add(label);
 
         timer = new Timer(Math.max(1, 1000 / Math.max(1, animation.fps)), null);
@@ -128,4 +131,15 @@ public final class TimelinePanel extends JPanel {
         return "frame " + animation.currentFrame + " / " + animation.frameCount + "  (" + animation.fps + "fps)" + t;
     }
     private void updateLabel() { label.setText(labelText()); }
+
+    private void showTracks() {
+        StringBuilder sb = new StringBuilder();
+        if (animation.tracks().isEmpty()) sb.append("(no per-object tracks)\n");
+        for (java.util.Map.Entry<String, java.util.List<com.threedjava.animation.Keyframe>> e : animation.tracks().entrySet()) {
+            sb.append(e.getKey()).append(": ").append(e.getValue().size()).append(" keyframes\n");
+        }
+        javax.swing.JTextArea area = new javax.swing.JTextArea(sb.toString(), 10, 40);
+        area.setEditable(false);
+        javax.swing.JOptionPane.showMessageDialog(this, new javax.swing.JScrollPane(area), "Animation Tracks", javax.swing.JOptionPane.INFORMATION_MESSAGE);
+    }
 }

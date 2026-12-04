@@ -209,6 +209,15 @@ public final class MainFrame extends JFrame {
             com.threedjava.math.Vec3 p = n.mul(offset);
             applyMeshOp("Knife Cut", m -> MeshOps.knifePlane(m, p, n));
         }));
+        mesh.add(item("Loop Cut (selected edge, slide)...", 0, 0, e -> {
+            double t = askDouble("Slide (0..1)", 0.5);
+            final double tt = t;
+            applyMeshOp("Loop Cut", m -> {
+                int seed=-1; for (com.threedjava.mesh.Edge ed:m.edges()) if(ed.selected){seed=ed.id;break;}
+                if(seed<0&&m.edgeCount()>0) seed=m.edges().get(0).id;
+                MeshOps.loopCut(m,seed,tt);
+            });
+        }));
         mesh.add(meshItem("Loop Cut (selected edge)", "Loop Cut", m -> {
             int seed = -1;
             for (com.threedjava.mesh.Edge e : m.edges()) if (e.selected) { seed = e.id; break; }
@@ -216,6 +225,7 @@ public final class MainFrame extends JFrame {
             MeshOps.loopCut(m, seed);
         }));
         mesh.add(meshItem("Merge Selected Vertices", "Merge Vertices", MeshOps::mergeSelectedVertices));
+        mesh.add(meshItem("Bridge Selected Faces", "Bridge", MeshOps::bridgeSelectedFaces));
         mesh.add(item("Separate Selected Faces", 0, 0, e -> separateSelected()));
         mesh.add(item("Join Selected Objects", 0, 0, e -> joinSelected()));
         bar.add(mesh);
@@ -296,6 +306,7 @@ public final class MainFrame extends JFrame {
         view.add(item("Toggle Backface Culling", 0, 0, e -> { viewportPanel.renderer().style.backfaceCulling = !viewportPanel.renderer().style.backfaceCulling; viewportPanel.repaint(); }));
         view.add(item("Toggle Shadows (S11)", 0, 0, e -> { viewportPanel.renderer().style.shadows = !viewportPanel.renderer().style.shadows; viewportPanel.repaint(); }));
         view.add(item("Show/Hide Orbit Lines", 0, 0, e -> { toggleOrbitLines(); viewportPanel.repaint(); }));
+        view.add(item("Toggle Snap (Shift+S)", 0, 0, e -> { viewportPanel.toggleSnap(); viewportPanel.repaint(); }));
         view.add(item("Set Material Color...", 0, 0, e -> {
             SceneObject o = scene.active(); if (o == null) return;
             java.awt.Color c = javax.swing.JColorChooser.showDialog(this, "Material Color", java.awt.Color.GRAY);

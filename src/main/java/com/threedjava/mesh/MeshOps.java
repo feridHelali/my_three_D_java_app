@@ -574,7 +574,8 @@ public final class MeshOps {
     }
 
     /** Basic loop cut: split quad ring across selected/seed edge. Returns number of cuts made. */
-    public static int loopCut(Mesh mesh, int seedEdgeId) {
+    public static int loopCut(Mesh mesh, int seedEdgeId) { return loopCut(mesh, seedEdgeId, 0.5); }
+    public static int loopCut(Mesh mesh, int seedEdgeId, double slideT) {
         mesh.rebuild();
         Edge seed = null;
         for (Edge e : mesh.edges()) if (e.id == seedEdgeId) { seed = e; break; }
@@ -604,7 +605,8 @@ public final class MeshOps {
         for (Edge e : ring) {
             long k = Mesh.edgeKey(e.a, e.b);
             if (!midMap.containsKey(k)) {
-                Vec3 p = mesh.vertex(e.a).position.add(mesh.vertex(e.b).position).mul(0.5);
+                Vec3 pa = mesh.vertex(e.a).position; Vec3 pb = mesh.vertex(e.b).position;
+                Vec3 p = pa.lerp(pb, Math.max(0.05, Math.min(0.95, slideT)));
                 midMap.put(k, mesh.addVertex(p));
             }
         }
@@ -940,6 +942,38 @@ public final class MeshOps {
         }
         if (out.size() > 1 && out.get(0).equals(out.get(out.size()-1))) out.remove(out.size()-1);
         return out;
+    }
+
+    /** Bridge two selected faces (same vertex count) by creating side faces. Removes originals. */
+    public static int bridgeSelectedFaces(Mesh mesh) {
+        mesh.rebuild();
+        java.util.List<Face> sel = new java.util.ArrayList<>();
+        for (Face f : mesh.faces()) if (f.selected) sel.add(f);
+        if (sel.size() != 2) return 0;
+        Face a = sel.get(0), b = sel.get(1);
+        if (a.verts.length != b.verts.length) return 0;
+        int n = a.verts.length;
+        // choose offset with minimum total distance
+        int bestOff = 0; double best = Double.POSITIVE_INFINITY;
+        for (int off = 0; off < n; off++) {
+            double d=0; for (int i=0;i<n;i++) d += mesh.vertex(a.verts[i]).position.distance(mesh.vertex(b.verts[(i+off)%n]).position);
+            if (d < best) { best=d; bestOff=off; }
+        }
+        // remove originals (higher index first)
+        int ia = -1, ib=-1;
+        for (int i=0;i<mesh.faceCount();i++){ if(mesh.face(i).id==a.id) ia=i; if(mesh.face(i).id==b.id) ib=i; }
+        java.util.List<int[]> keep = new java.util.ArrayList<>();
+        for (int i=0;i<mesh.faceCount();i++) if (i!=ia && i!=ib) keep.add(mesh.face(i).verts.clone());
+        mesh.clearFaces();
+        for (int[] fv : keep) mesh.addFace(fv);
+        // side faces
+        for (int i=0;i<n;i++) {
+            int a0=a.verts[i], a1=a.verts[(i+1)%n];
+            int b0=b.verts[(i+bestOff)%n], b1=b.verts[((i+1)+bestOff)%n];
+            mesh.addFace(a0,a1,b1,b0);
+        }
+        mesh.rebuild();
+        return n;
     }
 
     /** Append {@code other} into {@code target} (indices offset); rebuild. */
