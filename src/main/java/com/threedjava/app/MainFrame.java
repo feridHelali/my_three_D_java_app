@@ -706,12 +706,24 @@ public final class MainFrame extends JFrame {
         javax.swing.JLabel status = new javax.swing.JLabel("FFmpeg: " + ffStatus);
         status.setBorder(BorderFactory.createEmptyBorder(0,10,10,10));
 
+        javax.swing.JProgressBar progress = new javax.swing.JProgressBar(0, 100);
+        progress.setStringPainted(true);
+        progress.setString("Idle");
+        progress.setBorder(BorderFactory.createEmptyBorder(0,10,10,10));
+
         javax.swing.JButton renderBtn = new javax.swing.JButton("Render");
         javax.swing.JButton cancelBtn = new javax.swing.JButton("Cancel");
-        cancelBtn.addActionListener(e -> dlg.dispose());
+        final java.util.concurrent.atomic.AtomicReference<javax.swing.SwingWorker<Void, Integer>> workerRef = new java.util.concurrent.atomic.AtomicReference<>();
+        cancelBtn.addActionListener(e -> {
+            javax.swing.SwingWorker<Void,Integer> w0 = workerRef.get();
+            if (w0 != null && !w0.isDone()) w0.cancel(true);
+            else dlg.dispose();
+        });
         renderBtn.addActionListener(e -> {
             renderBtn.setEnabled(false);
             status.setText("Rendering...");
+            progress.setValue(0);
+            progress.setString("Starting...");
             int start = (Integer) startSp.getValue();
             int end = (Integer) endSp.getValue();
             int fps = (Integer) fpsSp.getValue();
@@ -719,12 +731,13 @@ public final class MainFrame extends JFrame {
             int h = (Integer) hSp.getValue();
             boolean mp4 = format.getSelectedIndex() == 0;
             String out = outField.getText().trim();
-            new javax.swing.SwingWorker<Void, String>() {
+            javax.swing.SwingWorker<Void, Integer> worker = new javax.swing.SwingWorker<Void, Integer>() {
                 private Exception err;
                 private String result;
                 @Override protected Void doInBackground() {
                     try {
                         if (end < start) throw new IllegalArgumentException("End frame must be >= start frame");
+                        int total = Math.max(1, (end - start + 1));
                         if (mp4) {
                             if (!com.threedjava.render.VideoExporter.ffmpegAvailable()) {
                                 throw new IllegalArgumentException("FFmpeg not found. Install ffmpeg or place it in tools/ffmpeg. You can also use PNG Sequence.");
@@ -732,8 +745,11 @@ public final class MainFrame extends JFrame {
                             java.nio.file.Path outMp4 = java.nio.file.Path.of(out);
                             java.nio.file.Path dir = java.nio.file.Files.createTempDirectory("tdj_render");
                             try {
-                                renderFramesToDir(dir, start, end, w, h);
+                                renderFramesToDir(dir, start, end, w, h, pct -> publish(pct), () -> isCancelled());
+                                if (isCancelled()) return null;
+                                publish(99);
                                 com.threedjava.render.VideoExporter.exportMp4(dir, "frame_%05d.png", fps, outMp4);
+                                publish(100);
                                 result = "Rendered MP4:\n" + outMp4.toAbsolutePath();
                             } finally {
                                 cleanupFrames(dir, start, end);
@@ -741,48 +757,73 @@ public final class MainFrame extends JFrame {
                         } else {
                             java.nio.file.Path dir = java.nio.file.Path.of(out);
                             java.nio.file.Files.createDirectories(dir);
-                            renderFramesToDir(dir, start, end, w, h);
+                            renderFramesToDir(dir, start, end, w, h, pct -> publish(pct), () -> isCancelled());
+                            if (isCancelled()) return null;
+                            publish(100);
                             result = "Rendered PNG sequence:\n" + dir.toAbsolutePath() + "\nFrames " + start + ".." + end;
                         }
                     } catch (Exception ex) { err = ex; }
                     return null;
                 }
+                @Override protected void process(java.util.List<Integer> chunks) {
+                    int v = chunks.get(chunks.size()-1);
+                    progress.setValue(v);
+                    progress.setString("Rendering " + v + "%");
+                }
                 @Override protected void done() {
                     renderBtn.setEnabled(true);
+                    if (isCancelled()) {
+                        status.setText("Cancelled.");
+                        progress.setString("Cancelled");
+                        return;
+                    }
                     if (err != null) {
                         status.setText("Failed: " + shortMsg(err));
+                        progress.setString("Failed");
                         showErrorDialog(dlg, "Render failed", err);
                     } else {
+                        progress.setValue(100);
+                        progress.setString("Done 100%");
                         status.setText("Done.");
                         JOptionPane.showMessageDialog(dlg, result, "Render Complete", JOptionPane.INFORMATION_MESSAGE);
                         dlg.dispose();
                     }
                 }
-            }.execute();
+            };
+            workerRef.set(worker);
+            worker.execute();
         });
 
         javax.swing.JPanel buttons = new javax.swing.JPanel(new java.awt.FlowLayout(java.awt.FlowLayout.RIGHT));
         buttons.add(cancelBtn); buttons.add(renderBtn);
+        javax.swing.JPanel south = new javax.swing.JPanel(new java.awt.BorderLayout());
+        south.add(progress, java.awt.BorderLayout.NORTH);
+        south.add(buttons, java.awt.BorderLayout.SOUTH);
 
         dlg.add(form, java.awt.BorderLayout.CENTER);
         dlg.add(status, java.awt.BorderLayout.NORTH);
-        dlg.add(buttons, java.awt.BorderLayout.SOUTH);
+        dlg.add(south, java.awt.BorderLayout.SOUTH);
         dlg.pack();
         dlg.setLocationRelativeTo(this);
         dlg.setVisible(true);
     }
 
-    private void renderFramesToDir(java.nio.file.Path dir, int start, int end, int w, int h) throws Exception {
+    private void renderFramesToDir(java.nio.file.Path dir, int start, int end, int w, int h,
+            java.util.function.IntConsumer onProgress, java.util.function.BooleanSupplier cancelled) throws Exception {
+        int total = Math.max(1, (end - start + 1));
+        int done = 0;
         for (int f = start; f <= end; f++) {
+            if (cancelled != null && cancelled.getAsBoolean()) return;
             final int frame = f;
             timelinePanel.animation.setCurrentFrame(frame);
             SceneObject a = scene.active();
             if (a != null && !timelinePanel.animation.keyframes().isEmpty()) timelinePanel.animation.applyCurrentTo(a);
-            // also apply atom animation if present
             for (com.threedjava.animation.Atom atom : atoms) atom.applyFrame(frame);
             java.awt.image.BufferedImage img = com.threedjava.render.FrameRenderer.render(scene, viewportPanel.renderer(), w, h);
             java.nio.file.Path out = dir.resolve(String.format("frame_%05d.png", frame));
             javax.imageio.ImageIO.write(img, "png", out.toFile());
+            done++;
+            if (onProgress != null) onProgress.accept((int) (done * 100.0 / total));
         }
     }
 
