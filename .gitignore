@@ -1,13 +1,16 @@
-# build outputs
-build/
-target/
-out/
-*.class
 
+build/
+# build outputs
+# bundled binaries
+*.class
+.DS_Store
 # IDE
 .idea/
 *.iml
-.vscode/
-.DS_Store
-
+out/
 # scaffold local artifacts
+target/
+tools/ffmpeg
+tools/ffmpeg-*-static/
+tools/ffmpeg.tar.xz
+.vscode/

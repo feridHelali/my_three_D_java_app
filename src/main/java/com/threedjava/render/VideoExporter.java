@@ -10,9 +10,25 @@ public final class VideoExporter {
 
     private VideoExporter() { }
 
+    public static String ffmpegCommand() {
+        // prefer bundled ffmpeg (embedded in app) then PATH
+        String[] candidates = {"tools/ffmpeg", "./tools/ffmpeg", "ffmpeg"};
+        for (String c : candidates) {
+            try {
+                java.io.File f = new java.io.File(c);
+                String cmd = f.exists() ? f.getAbsolutePath() : c;
+                Process p = new ProcessBuilder(cmd, "-version").redirectErrorStream(true).start();
+                p.getInputStream().readAllBytes();
+                if (p.waitFor() == 0) return cmd;
+            } catch (Exception ignored) { }
+        }
+        return "ffmpeg";
+    }
+
     public static boolean ffmpegAvailable() {
         try {
-            Process p = new ProcessBuilder("ffmpeg", "-version").redirectErrorStream(true).start();
+            String cmd = ffmpegCommand();
+            Process p = new ProcessBuilder(cmd, "-version").redirectErrorStream(true).start();
             p.getInputStream().readAllBytes();
             return p.waitFor() == 0;
         } catch (Exception e) {
@@ -22,7 +38,7 @@ public final class VideoExporter {
 
     public static void exportMp4(Path pngDir, String pattern, int fps, Path outMp4) throws IOException, InterruptedException {
         List<String> cmd = new ArrayList<>();
-        cmd.add("ffmpeg"); cmd.add("-y");
+        cmd.add(ffmpegCommand()); cmd.add("-y");
         cmd.add("-framerate"); cmd.add(String.valueOf(Math.max(1, fps)));
         cmd.add("-i"); cmd.add(pngDir.resolve(pattern).toString());
         cmd.add("-c:v"); cmd.add("libx264");
