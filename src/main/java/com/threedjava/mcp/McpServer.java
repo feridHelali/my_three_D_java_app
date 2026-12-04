@@ -30,6 +30,7 @@ public final class McpServer {
     private final Scene scene = new Scene();
     private final com.threedjava.animation.Animation animation = new com.threedjava.animation.Animation();
     private String renderMode = "WIREFRAME";
+    private java.util.List<com.threedjava.demo.SolarSystemDemo.Body> solarBodies = new java.util.ArrayList<>();
 
     public static void main(String[] args) { new McpServer().serve(); }
 
@@ -117,6 +118,8 @@ public final class McpServer {
         tools.add(tool("add_two_atoms", "Two atoms, 12 electrons each", schema(Map.of())));
         tools.add(tool("render_png_sequence", "Render scene frames to PNG sequence folder", schema(Map.of("path", prop("string", "output dir"), "start", prop("integer",""), "end", prop("integer",""), "width", prop("integer",""), "height", prop("integer","")))));
         tools.add(tool("render_mp4", "Render scene to MP4 via ffmpeg (fallback: PNGs)", schema(Map.of("path", prop("string", "output mp4"), "start", prop("integer",""), "end", prop("integer",""), "width", prop("integer",""), "height", prop("integer","")))));
+        tools.add(tool("list_capabilities", "List MCP/server capabilities and supported features", schema(Map.of())));
+        tools.add(tool("add_solar_system", "Create a solar system demo (sun/planets/moon), materials/textures, orbit animation keyframes", schema(Map.of("frames", prop("integer", "animation frames (default 1200)"), "includeOrbits", prop("boolean", "add orbit line objects")))));
         tools.add(tool("submit_feedback", "Report issue", schema(Map.of("summary", prop("string", ""), "details", prop("string", "")))));
         return new Json.Obj(Map.of("tools", new Json.Arr(tools)));
     }
@@ -153,7 +156,7 @@ public final class McpServer {
                 case "set_render_mode" -> { renderMode = a.getString("mode","WIREFRAME").toUpperCase(); yield textContent("ok " + renderMode); }
                 case "transform_object" -> { SceneObject o = find(a.getString("object","")); if (o==null) yield toolError("object not found"); if (a.get("px")!=null||a.get("py")!=null||a.get("pz")!=null) o.transform.position = new com.threedjava.math.Vec3(a.getNumber("px",o.transform.position.x),a.getNumber("py",o.transform.position.y),a.getNumber("pz",o.transform.position.z)); if (a.get("rx")!=null||a.get("ry")!=null||a.get("rz")!=null) o.transform.rotation = new com.threedjava.math.Vec3(a.getNumber("rx",o.transform.rotation.x),a.getNumber("ry",o.transform.rotation.y),a.getNumber("rz",o.transform.rotation.z)); if (a.get("sx")!=null||a.get("sy")!=null||a.get("sz")!=null) o.transform.scale = new com.threedjava.math.Vec3(a.getNumber("sx",o.transform.scale.x),a.getNumber("sy",o.transform.scale.y),a.getNumber("sz",o.transform.scale.z)); yield textContent("ok"); }
                 case "add_keyframe" -> { SceneObject o = find(a.getString("object","")); if (o==null) yield toolError("object not found"); animation.insertKeyframe((int)a.getNumber("frame", animation.currentFrame), o.transform); yield textContent("ok"); }
-                case "set_frame" -> { animation.setCurrentFrame((int)a.getNumber("frame",0)); yield textContent("frame=" + animation.currentFrame); }
+                case "set_frame" -> { animation.setCurrentFrame((int)a.getNumber("frame",0)); if (!solarBodies.isEmpty()) com.threedjava.demo.SolarSystemDemo.applyFrame(solarBodies, animation.currentFrame, animation.frameCount); SceneObject act=scene.active(); if(act!=null && !animation.keyframes().isEmpty()) animation.applyCurrentTo(act); yield textContent("frame=" + animation.currentFrame); }
                 case "export_obj" -> { SceneObject o = find(a.getString("object", "")); if (o != null) { com.threedjava.io.ObjExporter.export(o.mesh, java.nio.file.Path.of(a.getString("path", "mesh.obj")), o.name); } yield textContent("ok"); }
                 case "import_obj" -> {
                     java.nio.file.Path objPath = java.nio.file.Path.of(a.getString("path", ""));
@@ -170,6 +173,26 @@ public final class McpServer {
                 case "scene_save" -> { com.threedjava.io.SceneIO.save(scene, java.nio.file.Path.of(a.getString("path", "scene.tdj"))); yield textContent("ok"); }
                 case "scene_load" -> { Scene loaded = com.threedjava.io.SceneIO.load(java.nio.file.Path.of(a.getString("path", "scene.tdj"))); scene.clear(); for (SceneObject o : loaded.objects()) scene.add(o); yield textContent("ok"); }
                 case "add_two_atoms" -> { com.threedjava.animation.Atom.twoAtoms(scene); yield textContent("added two atoms + animated electrons (12 each)"); }
+                case "list_capabilities" -> textContent(String.join("\n",
+                        "three_d_java MCP capabilities:",
+                        "- primitives: add_primitive, add_two_atoms, add_solar_system",
+                        "- scene: list_objects, scene_info, select, duplicate_object, delete_object, transform_object",
+                        "- mesh: mesh_info, extrude_face, subdivide, catmull_clark, triangulate, flip_normals, recalculate_normals, merge_by_distance, merge_selected_vertices, delete_selected_elements, loop_cut",
+                        "- edit/selection: set_edit_mode, set_element_mode, select_element",
+                        "- render/anim: set_render_mode, set_frame, add_keyframe, render_png, render_png_sequence, render_mp4",
+                        "- io: import_obj, import_stl, import_gltf(.gltf/.glb), export_obj, export_stl, scene_save, scene_load",
+                        "- notes: solar system demo creates sun/planets/moon + orbit lines + textures + animation keyframes"));
+                case "add_solar_system" -> {
+                    int frames = (int) a.getNumber("frames", 1200);
+                    boolean orbits = true;
+                    if (a.get("includeOrbits") instanceof Json.Bool bb) orbits = bb.value();
+                    solarBodies = com.threedjava.demo.SolarSystemDemo.create(scene, frames, orbits);
+                    animation.frameCount = frames;
+                    animation.fps = 24;
+                    animation.setCurrentFrame(0);
+                    com.threedjava.demo.SolarSystemDemo.applyFrame(solarBodies, 0, frames);
+                    yield textContent("created solar system: " + solarBodies.size() + " bodies, frames=" + frames + ", orbits=" + orbits + ". Use set_frame/render_png_sequence to animate.");
+                }
                 case "render_png" -> {
                     java.nio.file.Path outP = java.nio.file.Path.of(a.getString("path", "/tmp/opencode/frame.png"));
                     int w=evenDim((int)a.getNumber("width",320)), h=evenDim((int)a.getNumber("height",240));
@@ -189,7 +212,7 @@ public final class McpServer {
                     if ("SOLID".equals(renderMode)) { r.renderMode = com.threedjava.render.RenderMode.SOLID; r.style.flatFill=true; }
                     else if ("EDIT".equals(renderMode)) { r.renderMode = com.threedjava.render.RenderMode.EDIT; }
                     java.nio.file.Files.createDirectories(dir);
-                    for (int f=start; f<=end; f++) { animation.setCurrentFrame(f); SceneObject act=scene.active(); if(act!=null && !animation.keyframes().isEmpty()) animation.applyCurrentTo(act); java.awt.image.BufferedImage img = com.threedjava.render.FrameRenderer.render(scene, r, w, h); javax.imageio.ImageIO.write(img, "png", dir.resolve(String.format("frame_%05d.png", f)).toFile()); }
+                    for (int f=start; f<=end; f++) { animation.setCurrentFrame(f); if (!solarBodies.isEmpty()) com.threedjava.demo.SolarSystemDemo.applyFrame(solarBodies, f, animation.frameCount); SceneObject act=scene.active(); if(act!=null && !animation.keyframes().isEmpty()) animation.applyCurrentTo(act); java.awt.image.BufferedImage img = com.threedjava.render.FrameRenderer.render(scene, r, w, h); javax.imageio.ImageIO.write(img, "png", dir.resolve(String.format("frame_%05d.png", f)).toFile()); }
                     yield textContent("rendered " + dir + " frames " + start + ".." + end);
                 }
                 case "render_mp4" -> {
@@ -200,7 +223,7 @@ public final class McpServer {
                     com.threedjava.render.WireframeRenderer r = new com.threedjava.render.WireframeRenderer();
                     if ("SOLID".equals(renderMode)) { r.renderMode = com.threedjava.render.RenderMode.SOLID; r.style.flatFill=true; }
                     else if ("EDIT".equals(renderMode)) { r.renderMode = com.threedjava.render.RenderMode.EDIT; }
-                    for (int f=start; f<=end; f++) { animation.setCurrentFrame(f); SceneObject act=scene.active(); if(act!=null && !animation.keyframes().isEmpty()) animation.applyCurrentTo(act); java.awt.image.BufferedImage img = com.threedjava.render.FrameRenderer.render(scene, r, w, h); javax.imageio.ImageIO.write(img, "png", dir.resolve(String.format("frame_%05d.png", f)).toFile()); }
+                    for (int f=start; f<=end; f++) { animation.setCurrentFrame(f); if (!solarBodies.isEmpty()) com.threedjava.demo.SolarSystemDemo.applyFrame(solarBodies, f, animation.frameCount); SceneObject act=scene.active(); if(act!=null && !animation.keyframes().isEmpty()) animation.applyCurrentTo(act); java.awt.image.BufferedImage img = com.threedjava.render.FrameRenderer.render(scene, r, w, h); javax.imageio.ImageIO.write(img, "png", dir.resolve(String.format("frame_%05d.png", f)).toFile()); }
                     if (com.threedjava.render.VideoExporter.ffmpegAvailable()) {
                         com.threedjava.render.VideoExporter.exportMp4(dir, "frame_%05d.png", Math.max(1, animation.fps), outMp4);
                         yield textContent("rendered mp4 " + outMp4);
