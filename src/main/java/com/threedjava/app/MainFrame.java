@@ -359,6 +359,13 @@ public final class MainFrame extends JFrame {
         bar.add(iconButton("subdivide", "Subdivide", e -> applyMeshOp("Subdivide", MeshOps::subdivideSelectedFaces)));
         bar.add(iconButton("loopcut", "Loop Cut", e -> applyMeshOp("Loop Cut", m -> { int seed=-1; for (com.threedjava.mesh.Edge ed:m.edges()) if(ed.selected){seed=ed.id;break;} if(seed<0&&m.edgeCount()>0) seed=m.edges().get(0).id; MeshOps.loopCut(m,seed);} )));
         bar.add(iconButton("merge", "Merge Selected", e -> applyMeshOp("Merge Vertices", MeshOps::mergeSelectedVertices)));
+        bar.add(iconButton("knife", "Knife (Plane)", e -> {
+            String axis = JOptionPane.showInputDialog(this, "Axis (X/Y/Z)", "X");
+            if (axis == null) return;
+            double offset = askDouble("Plane offset", 0.0);
+            com.threedjava.math.Vec3 n = "Y".equalsIgnoreCase(axis) ? new com.threedjava.math.Vec3(0,1,0) : "Z".equalsIgnoreCase(axis) ? new com.threedjava.math.Vec3(0,0,1) : new com.threedjava.math.Vec3(1,0,0);
+            applyMeshOp("Knife Cut", m -> MeshOps.knifePlane(m, n.mul(offset), n));
+        }));
         bar.addSeparator();
         // view/render shortcuts
         bar.add(iconButton("frame", "Frame All (F)", e -> viewportPanel.frameAll()));
