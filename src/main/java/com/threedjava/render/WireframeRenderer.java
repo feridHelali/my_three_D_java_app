@@ -138,16 +138,22 @@ public final class WireframeRenderer implements Renderer {
         }
     }
 
-    private boolean inShadow(Vec3 worldPos) {
-        if (shadowDepth == null || !style.shadows) return false;
+    private double shadowFactor(Vec3 worldPos) {
+        if (shadowDepth == null || !style.shadows) return 1.0;
         Vec3 clip = shadowVP.transformPoint(worldPos);
         double sx = (clip.x * 0.5 + 0.5) * (shadowSize - 1);
         double sy = (1.0 - (clip.y * 0.5 + 0.5)) * (shadowSize - 1);
         int ix = (int) Math.round(sx), iy = (int) Math.round(sy);
-        if (ix < 0 || iy < 0 || ix >= shadowSize || iy >= shadowSize) return false;
+        if (ix < 1 || iy < 1 || ix >= shadowSize - 1 || iy >= shadowSize - 1) return 1.0;
         float d = (float) clip.z;
-        float bias = 0.002f;
-        return d - bias > shadowDepth[iy * shadowSize + ix];
+        float bias = 0.0025f;
+        int lit = 0;
+        for (int oy = -1; oy <= 1; oy++) {
+            for (int ox = -1; ox <= 1; ox++) {
+                if (d - bias <= shadowDepth[(iy + oy) * shadowSize + (ix + ox)]) lit++;
+            }
+        }
+        return lit / 9.0;
     }
 
     private void beginZBuffer(int w, int h) {
@@ -367,15 +373,14 @@ public final class WireframeRenderer implements Renderer {
         Vec3 sum = new Vec3(0,0,0);
         double ambient = 0.0;
         boolean hasLight = false;
-        boolean shadowed = worldPos != null && inShadow(worldPos);
+        double sf = worldPos != null ? shadowFactor(worldPos) : 1.0;
         for (com.threedjava.rendering.Light l : lights) {
             hasLight = true;
             if (l.type == com.threedjava.rendering.Light.Type.AMBIENT) {
                 ambient += l.intensity;
                 sum = sum.add(albedo.mul(l.color).mul(l.intensity));
             } else if (l.type == com.threedjava.rendering.Light.Type.DIRECTIONAL) {
-                if (shadowed) continue; // simple: directional light shadowed
-                Vec3 lc = l.color.mul(l.intensity);
+                Vec3 lc = l.color.mul(l.intensity * (0.2 + 0.8 * sf));
                 sum = sum.add(com.threedjava.rendering.ShadingModel.lambert(normal, l.direction, lc, albedo, 1.0, 0.0));
             } else {
                 Vec3 dir = l.direction;
