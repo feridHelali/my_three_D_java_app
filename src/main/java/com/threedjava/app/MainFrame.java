@@ -127,6 +127,8 @@ public final class MainFrame extends JFrame {
         file.add(item("New", KeyEvent.VK_N, InputEvent.CTRL_DOWN_MASK, e -> {
             scene.clear(); commandStack.clear(); refreshOutliner(); viewportPanel.repaint();
         }));
+        file.add(item("Open Scene...", KeyEvent.VK_O, InputEvent.CTRL_DOWN_MASK, e -> openScene()));
+        file.add(item("Save Scene...", 0, 0, e -> saveScene()));
         file.add(item("Import OBJ...", 0, 0, e -> importObj()));
         file.add(item("Import STL...", 0, 0, e -> importStl()));
         file.add(item("Import glTF (.gltf/.glb)...", 0, 0, e -> importGltf()));
@@ -541,6 +543,36 @@ public final class MainFrame extends JFrame {
 
     private static int firstFace(com.threedjava.mesh.Mesh m) {
         return m.faceCount() == 0 ? 0 : 0;
+    }
+
+    private void openScene() {
+        JFileChooser chooser = new JFileChooser();
+        if (chooser.showOpenDialog(this) != JFileChooser.APPROVE_OPTION) return;
+        try {
+            Scene loaded = com.threedjava.io.SceneIO.load(chooser.getSelectedFile().toPath());
+            scene.clear();
+            for (SceneObject o : loaded.objects()) scene.add(o);
+            scene.camera().target = loaded.camera().target;
+            scene.camera().distance = loaded.camera().distance;
+            scene.camera().yaw = loaded.camera().yaw;
+            scene.camera().pitch = loaded.camera().pitch;
+            commandStack.clear();
+            refreshOutliner(); viewportPanel.repaint();
+        } catch (Exception ex) {
+            JOptionPane.showMessageDialog(this, "Open failed: " + ex.getMessage(), "Error", JOptionPane.ERROR_MESSAGE);
+        }
+    }
+
+    private void saveScene() {
+        JFileChooser chooser = new JFileChooser();
+        chooser.setSelectedFile(new File("scene.scn"));
+        if (chooser.showSaveDialog(this) != JFileChooser.APPROVE_OPTION) return;
+        try {
+            com.threedjava.io.SceneIO.save(scene, chooser.getSelectedFile().toPath());
+            JOptionPane.showMessageDialog(this, "Saved:\n" + chooser.getSelectedFile());
+        } catch (Exception ex) {
+            JOptionPane.showMessageDialog(this, "Save failed: " + ex.getMessage(), "Error", JOptionPane.ERROR_MESSAGE);
+        }
     }
 
     private void importObj() {
