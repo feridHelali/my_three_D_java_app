@@ -167,6 +167,7 @@ public final class MainFrame extends JFrame {
             MeshOps.loopCut(m, seed);
         }));
         mesh.add(meshItem("Merge Selected Vertices", "Merge Vertices", MeshOps::mergeSelectedVertices));
+        mesh.add(item("Separate Selected Faces", 0, 0, e -> separateSelected()));
         bar.add(mesh);
 
         JMenu view = new JMenu("View");
@@ -401,6 +402,33 @@ public final class MainFrame extends JFrame {
             else if (scene.elementMode() == com.threedjava.scene.ElementMode.EDGE) for (com.threedjava.mesh.Edge x : obj.mesh.edges()) x.selected = !x.selected;
             else for (com.threedjava.mesh.Face x : obj.mesh.faces()) x.selected = !x.selected;
         } else scene.invertSelection();
+    }
+
+    private void separateSelected() {
+        SceneObject obj = scene.active();
+        if (obj == null) return;
+        final com.threedjava.mesh.Mesh before = obj.mesh.copy();
+        com.threedjava.mesh.Mesh part = MeshOps.separateSelectedFaces(obj.mesh);
+        if (part.faceCount() == 0) { obj.mesh = before; return; }
+        SceneObject added = scene.addMesh(obj.name + "_part", part);
+        final com.threedjava.mesh.Mesh afterSrc = obj.mesh.copy();
+        final com.threedjava.mesh.Mesh afterPart = part.copy();
+        // register undo as a command that swaps states
+        commandStack.execute(new com.threedjava.edit.Command() {
+            private boolean first = true;
+            @Override public void execute() {
+                if (first) { first = false; return; } // already applied
+                obj.mesh = afterSrc.copy();
+                if (!scene.objects().contains(added)) scene.add(added);
+                added.mesh = afterPart.copy();
+            }
+            @Override public void undo() {
+                obj.mesh = before.copy();
+                scene.remove(added);
+            }
+            @Override public String name() { return "Separate"; }
+        });
+        refreshOutliner(); viewportPanel.repaint();
     }
 
     private void deleteSelected() {

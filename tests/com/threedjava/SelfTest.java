@@ -676,6 +676,16 @@ public final class SelfTest {
         int fi = com.threedjava.render.ElementPicker.pickFace(obj, vp, (int)spF.x, (int)spF.y);
         check(fi >= 0, "pick face returns id");
 
+        // Separate selected faces
+        com.threedjava.mesh.Mesh sep = com.threedjava.mesh.PrimitiveFactory.cube(2.0);
+        sep.rebuild(); sep.face(0).selected = true;
+        int sepBefore = sep.faceCount();
+        com.threedjava.mesh.Mesh part = com.threedjava.mesh.MeshOps.separateSelectedFaces(sep);
+        check(part.faceCount() == 1, "separate selected face creates new mesh");
+        check(sep.faceCount() == sepBefore - 1, "separate removes face from source");
+        checkNoDegenerate(sep, "separate source");
+        checkNoDegenerate(part, "separate part");
+
         // Bevel face (basic)
         com.threedjava.mesh.Mesh bv = com.threedjava.mesh.PrimitiveFactory.cube(2.0);
         bv.rebuild();

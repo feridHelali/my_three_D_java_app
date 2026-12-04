@@ -843,6 +843,28 @@ public final class MeshOps {
         mesh.rebuild();
     }
 
+    /** Separate selected faces into a new mesh. Removes them from source. Returns new mesh (empty if none). */
+    public static Mesh separateSelectedFaces(Mesh mesh) {
+        mesh.rebuild();
+        Mesh out = new Mesh();
+        java.util.List<int[]> keep = new java.util.ArrayList<>();
+        for (Face f : mesh.faces()) {
+            if (f.selected) {
+                int[] map = new int[f.verts.length];
+                for (int i = 0; i < f.verts.length; i++) map[i] = out.addVertex(mesh.vertex(f.verts[i]).position);
+                out.addFace(map);
+            } else {
+                keep.add(f.verts.clone());
+            }
+        }
+        mesh.clearFaces();
+        for (int[] fv : keep) mesh.addFace(fv);
+        mesh.rebuild();
+        out.rebuild();
+        compact(mesh);
+        return out;
+    }
+
     /** Append {@code other} into {@code target} (indices offset); rebuild. */
     public static void merge(Mesh target, Mesh other) {
         int base = target.vertexCount();
