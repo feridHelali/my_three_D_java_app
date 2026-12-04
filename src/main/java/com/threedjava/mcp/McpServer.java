@@ -157,9 +157,12 @@ public final class McpServer {
         tools.add(tool("import_gltf", "Import glTF 2.0 (.gltf/.glb) as mesh object (MVP)", schema(Map.of("path", prop("string", ""), "name", prop("string", "")))));
         tools.add(tool("scene_save", "Save native scene", schema(Map.of("path", prop("string", "")))));
         tools.add(tool("scene_load", "Load native scene", schema(Map.of("path", prop("string", "")))));
+        tools.add(tool("animation_save", "Save animation tracks/keyframes to JSON file", schema(Map.of("path", prop("string","")))));
+        tools.add(tool("animation_load", "Load animation tracks/keyframes from JSON file", schema(Map.of("path", prop("string","")))));
         tools.add(tool("add_two_atoms", "Two atoms, 12 electrons each", schema(Map.of())));
         tools.add(tool("new_scene", "Clear the scene and animation (new project)", schema(Map.of())));
         tools.add(tool("set_material", "Set object material (base color/metallic/roughness)", schema(Map.of("object", prop("string",""), "r", prop("number",""), "g", prop("number",""), "b", prop("number",""), "metallic", prop("number",""), "roughness", prop("number","")))));
+        tools.add(tool("set_texture", "Set object texture from image file path (png/jpg)", schema(Map.of("object", prop("string",""), "path", prop("string","image path")))));
         tools.add(tool("bake_solar_system", "Bake solar system demo motion into per-object keyframes", schema(Map.of("step", prop("integer","frame step (default auto)")))));
         tools.add(tool("render_png", "Render current frame to PNG file", schema(Map.of("path", prop("string", "output png path"), "width", prop("integer",""), "height", prop("integer","")))));
         tools.add(tool("render_png_sequence", "Render scene frames to PNG sequence folder", schema(Map.of("path", prop("string", "output dir"), "start", prop("integer",""), "end", prop("integer",""), "width", prop("integer",""), "height", prop("integer","")))));
@@ -222,18 +225,75 @@ public final class McpServer {
                 case "import_gltf" -> { com.threedjava.mesh.Mesh m = com.threedjava.io.GltfImporter.importMesh(java.nio.file.Path.of(a.getString("path", ""))); SceneObject o = scene.addMesh(a.getString("name", "ImportedGLTF"), m); yield textContent("imported " + o.name); }
                 case "scene_save" -> { com.threedjava.io.SceneIO.save(scene, java.nio.file.Path.of(a.getString("path", "scene.tdj"))); yield textContent("ok"); }
                 case "scene_load" -> { Scene loaded = com.threedjava.io.SceneIO.load(java.nio.file.Path.of(a.getString("path", "scene.tdj"))); scene.clear(); for (SceneObject o : loaded.objects()) scene.add(o); yield textContent("ok"); }
+                case "animation_save" -> {
+                    java.nio.file.Path animPath = java.nio.file.Path.of(a.getString("path", "anim.json"));
+                    java.util.Map<String, Json> root = new java.util.LinkedHashMap<>();
+                    root.put("frameCount", new Json.Num(animation.frameCount));
+                    root.put("fps", new Json.Num(animation.fps));
+                    root.put("currentFrame", new Json.Num(animation.currentFrame));
+                    java.util.List<Json> tracks = new java.util.ArrayList<>();
+                    for (java.util.Map.Entry<String, java.util.List<com.threedjava.animation.Keyframe>> en : animation.tracks().entrySet()) {
+                        java.util.Map<String, Json> t = new java.util.LinkedHashMap<>();
+                        t.put("name", new Json.Str(en.getKey()));
+                        java.util.List<Json> keys = new java.util.ArrayList<>();
+                        for (com.threedjava.animation.Keyframe k : en.getValue()) {
+                            java.util.Map<String, Json> kj = new java.util.LinkedHashMap<>();
+                            kj.put("frame", new Json.Num(k.frame));
+                            kj.put("px", new Json.Num(k.transform.position.x)); kj.put("py", new Json.Num(k.transform.position.y)); kj.put("pz", new Json.Num(k.transform.position.z));
+                            kj.put("rx", new Json.Num(k.transform.rotation.x)); kj.put("ry", new Json.Num(k.transform.rotation.y)); kj.put("rz", new Json.Num(k.transform.rotation.z));
+                            kj.put("sx", new Json.Num(k.transform.scale.x)); kj.put("sy", new Json.Num(k.transform.scale.y)); kj.put("sz", new Json.Num(k.transform.scale.z));
+                            keys.add(new Json.Obj(kj));
+                        }
+                        t.put("keys", new Json.Arr(keys));
+                        tracks.add(new Json.Obj(t));
+                    }
+                    root.put("tracks", new Json.Arr(tracks));
+                    if (animPath.getParent()!=null) java.nio.file.Files.createDirectories(animPath.getParent());
+                    java.nio.file.Files.writeString(animPath, Json.write(new Json.Obj(root)));
+                    yield textContent("saved animation " + animPath.toAbsolutePath());
+                }
+                case "animation_load" -> {
+                    java.nio.file.Path animPath2 = java.nio.file.Path.of(a.getString("path", "anim.json"));
+                    Json root = Json.parse(java.nio.file.Files.readString(animPath2));
+                    if (!(root instanceof Json.Obj ro)) yield toolError("invalid animation json");
+                    animation.frameCount = (int) ro.getNumber("frameCount", 1200);
+                    animation.fps = (int) ro.getNumber("fps", 24);
+                    animation.setCurrentFrame((int) ro.getNumber("currentFrame", 0));
+                    animation.tracks().clear();
+                    animation.keyframes().clear();
+                    Json tracksJ = ro.get("tracks");
+                    if (tracksJ instanceof Json.Arr arr) {
+                        for (Json tj : arr.items()) {
+                            if (!(tj instanceof Json.Obj to)) continue;
+                            String tname = to.getString("name", "");
+                            Json keys = to.get("keys");
+                            if (keys instanceof Json.Arr ka) {
+                                for (Json kj : ka.items()) {
+                                    if (!(kj instanceof Json.Obj ko)) continue;
+                                    com.threedjava.scene.Transform tr = new com.threedjava.scene.Transform();
+                                    tr.position = new com.threedjava.math.Vec3(ko.getNumber("px",0), ko.getNumber("py",0), ko.getNumber("pz",0));
+                                    tr.rotation = new com.threedjava.math.Vec3(ko.getNumber("rx",0), ko.getNumber("ry",0), ko.getNumber("rz",0));
+                                    tr.scale = new com.threedjava.math.Vec3(ko.getNumber("sx",1), ko.getNumber("sy",1), ko.getNumber("sz",1));
+                                    animation.insertKeyframe(tname, (int)ko.getNumber("frame",0), tr);
+                                }
+                            }
+                        }
+                    }
+                    yield textContent("loaded animation " + animPath2.toAbsolutePath());
+                }
                 case "add_two_atoms" -> { com.threedjava.animation.Atom.twoAtoms(scene); onChange.run(); yield textContent("added two atoms + animated electrons (12 each)"); }
                 case "new_scene" -> { scene.clear(); animation.keyframes().clear(); animation.tracks().clear(); animation.setCurrentFrame(0); solarBodies.clear(); onSolarBodies.accept(solarBodies); onChange.run(); yield textContent("new scene"); }
                 case "set_material" -> { SceneObject o = find(a.getString("object","")); if (o==null) yield toolError("object not found"); if (a.get("r") instanceof Json.Num n) o.material.albedo = new com.threedjava.math.Vec3(n.value(), o.material.albedo.y, o.material.albedo.z); if (a.get("g") instanceof Json.Num n) o.material.albedo = new com.threedjava.math.Vec3(o.material.albedo.x, n.value(), o.material.albedo.z); if (a.get("b") instanceof Json.Num n) o.material.albedo = new com.threedjava.math.Vec3(o.material.albedo.x, o.material.albedo.y, n.value()); if (a.get("metallic") instanceof Json.Num n) o.material.metallic = n.value(); if (a.get("roughness") instanceof Json.Num n) o.material.roughness = n.value(); onChange.run(); yield textContent("ok"); }
+                case "set_texture" -> { SceneObject o = find(a.getString("object","")); if (o==null) yield toolError("object not found"); String tp=a.getString("path",""); java.awt.image.BufferedImage img = javax.imageio.ImageIO.read(new java.io.File(tp)); if (img==null) yield toolError("could not read image: "+tp); o.material.texture = img; o.material.texturePath = tp; onChange.run(); yield textContent("ok"); }
                 case "bake_solar_system" -> { if (solarBodies.isEmpty()) yield toolError("no solar system demo loaded"); int step = (int)a.getNumber("step", Math.max(1, animation.frameCount/120)); for (int f=0; f<=animation.frameCount; f+=step) { com.threedjava.demo.SolarSystemDemo.applyFrame(solarBodies, f, animation.frameCount); for (com.threedjava.demo.SolarSystemDemo.Body b: solarBodies) if (b.object!=null) animation.insertKeyframe(b.object.name, f, b.object.transform); } com.threedjava.demo.SolarSystemDemo.applyFrame(solarBodies, animation.currentFrame, animation.frameCount); onChange.run(); yield textContent("baked solar system step="+step); }
                 case "list_capabilities" -> textContent(String.join("\n",
                         "three_d_java MCP capabilities:",
                         "- primitives: add_primitive, add_two_atoms, add_solar_system",
-                        "- scene: new_scene, list_objects, scene_info, select, duplicate_object, delete_object, transform_object, set_material, set_object_visible, set_camera",
+                        "- scene: new_scene, list_objects, scene_info, select, duplicate_object, delete_object, transform_object, set_material, set_texture, set_object_visible, set_camera",
                         "- mesh: mesh_info, extrude_face, subdivide, catmull_clark, triangulate, flip_normals, recalculate_normals, merge_by_distance, merge_selected_vertices, delete_selected_elements, loop_cut, knife_plane, bridge_selected_faces",
                         "- edit/selection: set_edit_mode, set_element_mode, select_element",
-                        "- render/anim: set_render_mode, set_frame, add_keyframe, bake_solar_system, render_png, render_png, render_png_sequence, render_mp4",
-                        "- io: import_obj, import_stl, import_gltf(.gltf/.glb), export_obj, export_stl, scene_save, scene_load",
+                        "- render/anim: set_render_mode, set_frame, add_keyframe, bake_solar_system, animation_save, animation_load, render_png, render_png_sequence, render_mp4",
+                        "- io: import_obj, import_stl, import_gltf(.gltf/.glb), export_obj, export_stl, scene_save, scene_load, animation_save, animation_load",
                         "- control: run app with --mcp-tcp <port> to control live UI session; stdio mode also supported",
                         "- notes: solar system demo creates sun/planets/moon + orbit lines + textures + animation; bake_solar_system converts to keyframes"));
                 case "set_camera" -> {
@@ -326,7 +386,7 @@ public final class McpServer {
                  "loop_cut","knife_plane","merge_selected_vertices","bridge_selected_faces","merge_by_distance","delete_selected_elements",
                  "select","set_edit_mode","set_element_mode","select_element","duplicate_object","delete_object","set_render_mode",
                  "transform_object","add_keyframe","set_frame","import_obj","import_stl","import_gltf","scene_save","scene_load",
-                 "add_two_atoms","new_scene","set_material","bake_solar_system","add_solar_system","set_camera","set_object_visible" -> true;
+                 "add_two_atoms","new_scene","set_material","set_texture","bake_solar_system","add_solar_system","set_camera","set_object_visible" -> true;
             default -> false;
         };
     }
