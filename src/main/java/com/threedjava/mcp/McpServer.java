@@ -113,6 +113,8 @@ public final class McpServer {
         tools.add(tool("scene_save", "Save native scene", schema(Map.of("path", prop("string", "")))));
         tools.add(tool("scene_load", "Load native scene", schema(Map.of("path", prop("string", "")))));
         tools.add(tool("add_two_atoms", "Two atoms, 12 electrons each", schema(Map.of())));
+        tools.add(tool("render_png_sequence", "Render scene frames to PNG sequence folder", schema(Map.of("path", prop("string", "output dir"), "start", prop("integer",""), "end", prop("integer",""), "width", prop("integer",""), "height", prop("integer","")))));
+        tools.add(tool("render_mp4", "Render scene to MP4 via ffmpeg (fallback: PNGs)", schema(Map.of("path", prop("string", "output mp4"), "start", prop("integer",""), "end", prop("integer",""), "width", prop("integer",""), "height", prop("integer","")))));
         tools.add(tool("submit_feedback", "Report issue", schema(Map.of("summary", prop("string", ""), "details", prop("string", "")))));
         return new Json.Obj(Map.of("tools", new Json.Arr(tools)));
     }
@@ -156,6 +158,33 @@ public final class McpServer {
                 case "scene_save" -> { com.threedjava.io.SceneIO.save(scene, java.nio.file.Path.of(a.getString("path", "scene.tdj"))); yield textContent("ok"); }
                 case "scene_load" -> { Scene loaded = com.threedjava.io.SceneIO.load(java.nio.file.Path.of(a.getString("path", "scene.tdj"))); scene.clear(); for (SceneObject o : loaded.objects()) scene.add(o); yield textContent("ok"); }
                 case "add_two_atoms" -> { com.threedjava.animation.Atom.twoAtoms(scene); yield textContent("added two atoms + animated electrons (12 each)"); }
+                case "render_png_sequence" -> {
+                    java.nio.file.Path dir = java.nio.file.Path.of(a.getString("path", "/tmp/opencode/frames"));
+                    int start=(int)a.getNumber("start",0), end=(int)a.getNumber("end", Math.min(animation.frameCount, start+30));
+                    int w=(int)a.getNumber("width",320), h=(int)a.getNumber("height",240);
+                    com.threedjava.render.WireframeRenderer r = new com.threedjava.render.WireframeRenderer();
+                    if ("SOLID".equals(renderMode)) { r.renderMode = com.threedjava.render.RenderMode.SOLID; r.style.flatFill=true; }
+                    else if ("EDIT".equals(renderMode)) { r.renderMode = com.threedjava.render.RenderMode.EDIT; }
+                    java.nio.file.Files.createDirectories(dir);
+                    for (int f=start; f<=end; f++) { animation.setCurrentFrame(f); SceneObject act=scene.active(); if(act!=null && !animation.keyframes().isEmpty()) animation.applyCurrentTo(act); java.awt.image.BufferedImage img = com.threedjava.render.FrameRenderer.render(scene, r, w, h); javax.imageio.ImageIO.write(img, "png", dir.resolve(String.format("frame_%05d.png", f)).toFile()); }
+                    yield textContent("rendered " + dir + " frames " + start + ".." + end);
+                }
+                case "render_mp4" -> {
+                    java.nio.file.Path outMp4 = java.nio.file.Path.of(a.getString("path", "/tmp/opencode/render.mp4"));
+                    int start=(int)a.getNumber("start",0), end=(int)a.getNumber("end", Math.min(animation.frameCount, start+30));
+                    int w=(int)a.getNumber("width",320), h=(int)a.getNumber("height",240);
+                    java.nio.file.Path dir = java.nio.file.Files.createTempDirectory("tdj_mcp_render");
+                    com.threedjava.render.WireframeRenderer r = new com.threedjava.render.WireframeRenderer();
+                    if ("SOLID".equals(renderMode)) { r.renderMode = com.threedjava.render.RenderMode.SOLID; r.style.flatFill=true; }
+                    else if ("EDIT".equals(renderMode)) { r.renderMode = com.threedjava.render.RenderMode.EDIT; }
+                    for (int f=start; f<=end; f++) { animation.setCurrentFrame(f); SceneObject act=scene.active(); if(act!=null && !animation.keyframes().isEmpty()) animation.applyCurrentTo(act); java.awt.image.BufferedImage img = com.threedjava.render.FrameRenderer.render(scene, r, w, h); javax.imageio.ImageIO.write(img, "png", dir.resolve(String.format("frame_%05d.png", f)).toFile()); }
+                    if (com.threedjava.render.VideoExporter.ffmpegAvailable()) {
+                        com.threedjava.render.VideoExporter.exportMp4(dir, "frame_%05d.png", Math.max(1, animation.fps), outMp4);
+                        yield textContent("rendered mp4 " + outMp4);
+                    } else {
+                        yield textContent("ffmpeg not found; frames at " + dir);
+                    }
+                }
                 case "submit_feedback" -> textContent("feedback received");
                 default -> toolError("unknown tool: " + name);
             };

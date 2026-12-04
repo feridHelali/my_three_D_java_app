@@ -133,6 +133,7 @@ public final class MainFrame extends JFrame {
         file.add(item("Export OBJ...", KeyEvent.VK_S, InputEvent.CTRL_DOWN_MASK, e -> exportObj()));
         file.add(item("Export STL...", 0, 0, e -> exportStl()));
         file.add(item("Render PNG Sequence...", 0, 0, e -> renderPngSequence()));
+        file.add(item("Render MP4 (ffmpeg)...", 0, 0, e -> renderMp4()));
         file.addSeparator();
         file.add(item("Exit", KeyEvent.VK_Q, InputEvent.CTRL_DOWN_MASK, e -> dispose()));
         bar.add(file);
@@ -605,6 +606,35 @@ public final class MainFrame extends JFrame {
             JOptionPane.showMessageDialog(this, "Exported STL:\n" + chooser.getSelectedFile());
         } catch (Exception ex) {
             JOptionPane.showMessageDialog(this, "Export failed: " + ex.getMessage(), "Error", JOptionPane.ERROR_MESSAGE);
+        }
+    }
+
+    private void renderMp4() {
+        JFileChooser chooser = new JFileChooser();
+        chooser.setSelectedFile(new File("render.mp4"));
+        if (chooser.showSaveDialog(this) != JFileChooser.APPROVE_OPTION) return;
+        try {
+            if (!com.threedjava.render.VideoExporter.ffmpegAvailable()) {
+                JOptionPane.showMessageDialog(this, "ffmpeg not found. Use Render PNG Sequence instead.", "MP4", JOptionPane.WARNING_MESSAGE);
+                return;
+            }
+            java.nio.file.Path outMp4 = chooser.getSelectedFile().toPath();
+            java.nio.file.Path dir = java.nio.file.Files.createTempDirectory("tdj_render");
+            int start = 0;
+            int end = Math.min(timelinePanel.animation.frameCount, timelinePanel.animation.currentFrame + 30);
+            for (int f = start; f <= end; f++) {
+                timelinePanel.animation.setCurrentFrame(f);
+                SceneObject a = scene.active();
+                if (a != null && !timelinePanel.animation.keyframes().isEmpty()) timelinePanel.animation.applyCurrentTo(a);
+                java.awt.image.BufferedImage img = com.threedjava.render.FrameRenderer.render(scene, viewportPanel.renderer(), viewportPanel.getWidth(), viewportPanel.getHeight());
+                javax.imageio.ImageIO.write(img, "png", dir.resolve(String.format("frame_%05d.png", f)).toFile());
+            }
+            com.threedjava.render.VideoExporter.exportMp4(dir, "frame_%05d.png", Math.max(1, timelinePanel.animation.fps), outMp4);
+            for (int f = start; f <= end; f++) java.nio.file.Files.deleteIfExists(dir.resolve(String.format("frame_%05d.png", f)));
+            java.nio.file.Files.deleteIfExists(dir);
+            JOptionPane.showMessageDialog(this, "Rendered MP4:\n" + outMp4);
+        } catch (Exception ex) {
+            JOptionPane.showMessageDialog(this, "Render failed: " + ex.getMessage(), "Error", JOptionPane.ERROR_MESSAGE);
         }
     }
 
