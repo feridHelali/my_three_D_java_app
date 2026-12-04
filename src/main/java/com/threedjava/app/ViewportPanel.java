@@ -201,6 +201,14 @@ public final class ViewportPanel extends JPanel {
         bind(root, "shift S", () -> { snapBase = !snapBase; });
         // cancel
         bind(root, "ESCAPE", this::cancelTransform);
+        // edit mode / element modes
+        bind(root, "TAB", () -> { scene.setEditMode(scene.editMode() == com.threedjava.scene.EditMode.OBJECT ? com.threedjava.scene.EditMode.EDIT : com.threedjava.scene.EditMode.OBJECT); repaint(); onChange.run(); });
+        bind(root, "1", () -> { scene.setEditMode(com.threedjava.scene.EditMode.EDIT); scene.setElementMode(com.threedjava.scene.ElementMode.VERTEX); repaint(); onChange.run(); });
+        bind(root, "2", () -> { scene.setEditMode(com.threedjava.scene.EditMode.EDIT); scene.setElementMode(com.threedjava.scene.ElementMode.EDGE); repaint(); onChange.run(); });
+        bind(root, "3", () -> { scene.setEditMode(com.threedjava.scene.EditMode.EDIT); scene.setElementMode(com.threedjava.scene.ElementMode.FACE); repaint(); onChange.run(); });
+        bind(root, "F", () -> frameAll());
+        bind(root, "DELETE", () -> deleteSelected());
+        bind(root, "BACK_SPACE", () -> deleteSelected());
     }
 
     private static void bind(JComponent root, String keyStroke, Runnable action) {
@@ -367,6 +375,26 @@ public final class ViewportPanel extends JPanel {
     /** Constrain active transform to an axis (X/Y/Z), or null. */
     public void setTransformAxis(Axis axis) { if (transforming != null) transforming.setAxis(axis); }
     public void cancelTransform() { if (transforming != null) { transforming.cancel(); transforming = null; gizmo.setActiveHandle(com.threedjava.render.Gizmo.Handle.NONE); repaint(); } }
+
+    public void deleteSelected() {
+        SceneObject obj = scene.active();
+        if (obj == null) return;
+        if (scene.editMode() == com.threedjava.scene.EditMode.EDIT) {
+            boolean hasSel = false;
+            for (com.threedjava.mesh.Vertex v : obj.mesh.vertices()) if (v.selected) { hasSel = true; break; }
+            if (!hasSel) for (com.threedjava.mesh.Face f : obj.mesh.faces()) if (f.selected) { hasSel = true; break; }
+            if (!hasSel) for (com.threedjava.mesh.Edge e : obj.mesh.edges()) if (e.selected) { hasSel = true; break; }
+            if (hasSel) {
+                final boolean delFaces = scene.elementMode() != com.threedjava.scene.ElementMode.VERTEX;
+                execute(new com.threedjava.edit.MeshEditCommand(obj, "Delete Elements", m -> {
+                    if (delFaces) { com.threedjava.mesh.MeshOps.deleteSelectedFaces(m); com.threedjava.mesh.MeshOps.deleteSelectedVertices(m); }
+                    else com.threedjava.mesh.MeshOps.deleteSelectedVertices(m);
+                }));
+                return;
+            }
+        }
+        execute(new com.threedjava.edit.RemoveObjectCommand(scene, obj));
+    }
 
     private boolean isRightDrag(MouseEvent e) {
         return e.getButton() == MouseEvent.BUTTON3
