@@ -160,8 +160,9 @@ public final class WireframeRenderer implements Renderer {
             g.drawLine((int) Math.round(a.x), (int) Math.round(a.y), (int) Math.round(b.x), (int) Math.round(b.y));
         }
 
-        // vertices
-        if (style.vertices || edit) {
+        // vertices: show in wireframe/edit; hide in SOLID/shaded view unless editing elements
+        boolean showVerts = edit || (renderMode == com.threedjava.render.RenderMode.WIREFRAME && style.vertices);
+        if (showVerts) {
             for (int i = 0; i < n; i++) {
                 ScreenPoint p = pts[i];
                 if (p.behindCamera) continue;

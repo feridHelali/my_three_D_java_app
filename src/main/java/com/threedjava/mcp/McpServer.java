@@ -28,6 +28,8 @@ public final class McpServer {
     public static final String VERSION = "0.1.0";
 
     private final Scene scene = new Scene();
+    private final com.threedjava.animation.Animation animation = new com.threedjava.animation.Animation();
+    private String renderMode = "WIREFRAME";
 
     public static void main(String[] args) { new McpServer().serve(); }
 
@@ -81,18 +83,31 @@ public final class McpServer {
         tools.add(tool("add_primitive", "Add a Blender-style primitive", schema(Map.of(
                 "type", prop("string", "PrimitiveType"), "name", prop("string", "object name")))));
         tools.add(tool("list_objects", "List scene objects", schema(Map.of())));
+        tools.add(tool("scene_info", "Scene summary (objects, edit/element mode, animation)", schema(Map.of())));
         tools.add(tool("mesh_info", "Mesh counts", schema(Map.of("object", prop("string", "name")))));
         tools.add(tool("extrude_face", "Extrude face", schema(Map.of("object", prop("string", ""), "face", prop("integer", ""), "distance", prop("number", "")))));
-        tools.add(tool("subdivide", "Linear subdivide", schema(Map.of("object", prop("string", "")))));
+        tools.add(tool("subdivide", "Linear subdivide (or selected faces)", schema(Map.of("object", prop("string", "")))));
         tools.add(tool("catmull_clark", "Catmull-Clark", schema(Map.of("object", prop("string", "")))));
         tools.add(tool("triangulate", "Triangulate", schema(Map.of("object", prop("string", "")))));
         tools.add(tool("flip_normals", "Flip normals", schema(Map.of("object", prop("string", "")))));
         tools.add(tool("mirror", "Mirror", schema(Map.of("object", prop("string", ""), "axis", prop("string", "X/Y/Z")))));
         tools.add(tool("array", "Array", schema(Map.of("object", prop("string", ""), "count", prop("integer", ""), "dx", prop("number", ""), "dy", prop("number", ""), "dz", prop("number", "")))));
+        tools.add(tool("loop_cut", "Loop cut from seed edge id", schema(Map.of("object", prop("string", ""), "edge", prop("integer", "edge id")))));
+        tools.add(tool("merge_selected_vertices", "Merge selected vertices at center", schema(Map.of("object", prop("string", "")))));
+        tools.add(tool("delete_selected_elements", "Delete selected vertices/faces", schema(Map.of("object", prop("string", "")))));
+        tools.add(tool("select", "Select object by name", schema(Map.of("object", prop("string", "")))));
+        tools.add(tool("set_edit_mode", "Set edit mode OBJECT/EDIT", schema(Map.of("mode", prop("string", "OBJECT|EDIT")))));
+        tools.add(tool("set_element_mode", "Set element mode VERTEX/EDGE/FACE", schema(Map.of("mode", prop("string", "VERTEX|EDGE|FACE")))));
+        tools.add(tool("select_element", "Select one element by index (clears others)", schema(Map.of("object", prop("string", ""), "type", prop("string", "vertex|edge|face"), "index", prop("integer", "")))));
+        tools.add(tool("duplicate_object", "Duplicate object", schema(Map.of("object", prop("string", "")))));
+        tools.add(tool("delete_object", "Delete object by name", schema(Map.of("object", prop("string", "")))));
+        tools.add(tool("set_render_mode", "Set render mode WIREFRAME/SOLID/EDIT", schema(Map.of("mode", prop("string", "WIREFRAME|SOLID|EDIT")))));
+        tools.add(tool("transform_object", "Set object transform", schema(Map.of("object", prop("string", ""), "px", prop("number",""), "py", prop("number",""), "pz", prop("number",""), "rx", prop("number",""), "ry", prop("number",""), "rz", prop("number",""), "sx", prop("number",""), "sy", prop("number",""), "sz", prop("number","")))));
+        tools.add(tool("add_keyframe", "Insert keyframe for object at frame", schema(Map.of("object", prop("string", ""), "frame", prop("integer", "")))));
+        tools.add(tool("set_frame", "Set current animation frame", schema(Map.of("frame", prop("integer", "")))));
         tools.add(tool("export_obj", "Export OBJ path", schema(Map.of("object", prop("string", ""), "path", prop("string", "")))));
         tools.add(tool("scene_save", "Save native scene", schema(Map.of("path", prop("string", "")))));
         tools.add(tool("scene_load", "Load native scene", schema(Map.of("path", prop("string", "")))));
-        tools.add(tool("select", "Select object", schema(Map.of("object", prop("string", "")))));
         tools.add(tool("add_two_atoms", "Two atoms, 12 electrons each", schema(Map.of())));
         tools.add(tool("submit_feedback", "Report issue", schema(Map.of("summary", prop("string", ""), "details", prop("string", "")))));
         return new Json.Obj(Map.of("tools", new Json.Arr(tools)));
@@ -106,19 +121,32 @@ public final class McpServer {
         try {
             return switch (name) {
                 case "add_primitive" -> { SceneObject o = scene.addPrimitive(PrimitiveType.valueOf(a.getString("type", "CUBE")), a.getString("name", "object")); yield textContent("added " + o.name); }
-                case "list_objects" -> { StringBuilder sb = new StringBuilder(); for (SceneObject o : scene.objects()) sb.append(o.name).append(' '); yield textContent(sb.toString().trim()); }
+                case "list_objects" -> { StringBuilder sb = new StringBuilder(); for (SceneObject o : scene.objects()) sb.append(o.name).append(" (").append(o.mesh.vertexCount()).append("v/").append(o.mesh.faceCount()).append("f) "); yield textContent(sb.toString().trim()); }
+                case "scene_info" -> textContent("objects=" + scene.objects().size() + " editMode=" + scene.editMode() + " elementMode=" + scene.elementMode() + " renderMode=" + renderMode + " frame=" + animation.currentFrame + "/" + animation.frameCount);
                 case "mesh_info" -> { SceneObject o = find(a.getString("object", "")); yield o == null ? toolError("object not found") : textContent("verts=" + o.mesh.vertexCount() + " faces=" + o.mesh.faceCount() + " edges=" + o.mesh.edgeCount()); }
                 case "extrude_face" -> { SceneObject o = find(a.getString("object", "")); if (o != null) { MeshOps.extrudeFace(o.mesh, (int) a.getNumber("face", 0), a.getNumber("distance", 0.25)); } yield textContent("ok"); }
-                case "subdivide" -> { SceneObject o = find(a.getString("object", "")); if (o != null) MeshOps.subdivideLinear(o.mesh); yield textContent("ok"); }
+                case "subdivide" -> { SceneObject o = find(a.getString("object", "")); if (o != null) MeshOps.subdivideSelectedFaces(o.mesh); yield textContent("ok"); }
                 case "catmull_clark" -> { SceneObject o = find(a.getString("object", "")); if (o != null) MeshOps.catmullClark(o.mesh); yield textContent("ok"); }
                 case "triangulate" -> { SceneObject o = find(a.getString("object", "")); if (o != null) MeshOps.triangulate(o.mesh); yield textContent("ok"); }
                 case "flip_normals" -> { SceneObject o = find(a.getString("object", "")); if (o != null) MeshOps.flipNormals(o.mesh); yield textContent("ok"); }
                 case "mirror" -> { SceneObject o = find(a.getString("object", "")); if (o != null) MeshOps.mirror(o.mesh, com.threedjava.mesh.Axis.valueOf(a.getString("axis", "X")), true); yield textContent("ok"); }
                 case "array" -> { SceneObject o = find(a.getString("object", "")); if (o != null) MeshOps.array(o.mesh, (int) a.getNumber("count", 3), new com.threedjava.math.Vec3(a.getNumber("dx", 2), a.getNumber("dy", 0), a.getNumber("dz", 0))); yield textContent("ok"); }
+                case "loop_cut" -> { SceneObject o = find(a.getString("object", "")); if (o != null) { int cuts = MeshOps.loopCut(o.mesh, (int) a.getNumber("edge", 0)); yield textContent("loop cut edges=" + cuts); } yield toolError("object not found"); }
+                case "merge_selected_vertices" -> { SceneObject o = find(a.getString("object", "")); if (o != null) { MeshOps.mergeSelectedVertices(o.mesh); yield textContent("ok"); } yield toolError("object not found"); }
+                case "delete_selected_elements" -> { SceneObject o = find(a.getString("object", "")); if (o != null) { MeshOps.deleteSelectedFaces(o.mesh); MeshOps.deleteSelectedVertices(o.mesh); yield textContent("ok"); } yield toolError("object not found"); }
+                case "select" -> { scene.clearSelection(); SceneObject o = find(a.getString("object", "")); if (o != null) { o.selected = true; scene.setActive(o); } yield textContent("ok"); }
+                case "set_edit_mode" -> { scene.setEditMode("EDIT".equalsIgnoreCase(a.getString("mode","OBJECT")) ? com.threedjava.scene.EditMode.EDIT : com.threedjava.scene.EditMode.OBJECT); yield textContent("ok " + scene.editMode()); }
+                case "set_element_mode" -> { scene.setElementMode(com.threedjava.scene.ElementMode.valueOf(a.getString("mode","VERTEX").toUpperCase())); yield textContent("ok " + scene.elementMode()); }
+                case "select_element" -> { SceneObject o = find(a.getString("object","")); if (o==null) yield toolError("object not found"); for (com.threedjava.mesh.Vertex v:o.mesh.vertices()) v.selected=false; for (com.threedjava.mesh.Edge e:o.mesh.edges()) e.selected=false; for (com.threedjava.mesh.Face f:o.mesh.faces()) f.selected=false; String t=a.getString("type","vertex"); int idx=(int)a.getNumber("index",0); if ("vertex".equals(t) && idx < o.mesh.vertexCount()) o.mesh.vertex(idx).selected=true; else if ("edge".equals(t)) { for (com.threedjava.mesh.Edge e:o.mesh.edges()) if (e.id==idx) e.selected=true; } else if ("face".equals(t) && idx < o.mesh.faceCount()) o.mesh.face(idx).selected=true; yield textContent("ok"); }
+                case "duplicate_object" -> { SceneObject o = find(a.getString("object","")); SceneObject c = scene.duplicate(o); yield c==null?toolError("object not found"):textContent("duplicated " + c.name); }
+                case "delete_object" -> { SceneObject o = find(a.getString("object","")); if (o!=null) scene.remove(o); yield textContent("ok"); }
+                case "set_render_mode" -> { renderMode = a.getString("mode","WIREFRAME").toUpperCase(); yield textContent("ok " + renderMode); }
+                case "transform_object" -> { SceneObject o = find(a.getString("object","")); if (o==null) yield toolError("object not found"); if (a.get("px")!=null||a.get("py")!=null||a.get("pz")!=null) o.transform.position = new com.threedjava.math.Vec3(a.getNumber("px",o.transform.position.x),a.getNumber("py",o.transform.position.y),a.getNumber("pz",o.transform.position.z)); if (a.get("rx")!=null||a.get("ry")!=null||a.get("rz")!=null) o.transform.rotation = new com.threedjava.math.Vec3(a.getNumber("rx",o.transform.rotation.x),a.getNumber("ry",o.transform.rotation.y),a.getNumber("rz",o.transform.rotation.z)); if (a.get("sx")!=null||a.get("sy")!=null||a.get("sz")!=null) o.transform.scale = new com.threedjava.math.Vec3(a.getNumber("sx",o.transform.scale.x),a.getNumber("sy",o.transform.scale.y),a.getNumber("sz",o.transform.scale.z)); yield textContent("ok"); }
+                case "add_keyframe" -> { SceneObject o = find(a.getString("object","")); if (o==null) yield toolError("object not found"); animation.insertKeyframe((int)a.getNumber("frame", animation.currentFrame), o.transform); yield textContent("ok"); }
+                case "set_frame" -> { animation.setCurrentFrame((int)a.getNumber("frame",0)); yield textContent("frame=" + animation.currentFrame); }
                 case "export_obj" -> { SceneObject o = find(a.getString("object", "")); if (o != null) { com.threedjava.io.ObjExporter.export(o.mesh, java.nio.file.Path.of(a.getString("path", "mesh.obj")), o.name); } yield textContent("ok"); }
                 case "scene_save" -> { com.threedjava.io.SceneIO.save(scene, java.nio.file.Path.of(a.getString("path", "scene.tdj"))); yield textContent("ok"); }
                 case "scene_load" -> { Scene loaded = com.threedjava.io.SceneIO.load(java.nio.file.Path.of(a.getString("path", "scene.tdj"))); scene.clear(); for (SceneObject o : loaded.objects()) scene.add(o); yield textContent("ok"); }
-                case "select" -> { scene.clearSelection(); SceneObject o = find(a.getString("object", "")); if (o != null) { o.selected = true; scene.setActive(o); } yield textContent("ok"); }
                 case "add_two_atoms" -> { com.threedjava.animation.Atom.twoAtoms(scene); yield textContent("added two atoms + animated electrons (12 each)"); }
                 case "submit_feedback" -> textContent("feedback received");
                 default -> toolError("unknown tool: " + name);

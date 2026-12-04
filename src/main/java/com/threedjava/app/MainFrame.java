@@ -14,11 +14,9 @@ import com.threedjava.scene.SceneObject;
 
 import javax.swing.AbstractAction;
 import javax.swing.BorderFactory;
-import javax.swing.DefaultListModel;
 import javax.swing.JButton;
 import javax.swing.JFileChooser;
 import javax.swing.JFrame;
-import javax.swing.JList;
 import javax.swing.JMenu;
 import javax.swing.JMenuBar;
 import javax.swing.JMenuItem;
@@ -27,7 +25,6 @@ import javax.swing.JScrollPane;
 import javax.swing.JSplitPane;
 import javax.swing.JToolBar;
 import javax.swing.KeyStroke;
-import javax.swing.ListSelectionModel;
 import javax.swing.SwingConstants;
 import java.awt.BorderLayout;
 import java.awt.event.ActionEvent;
@@ -48,8 +45,9 @@ public final class MainFrame extends JFrame {
     private final ViewportPanel viewportPanel = new ViewportPanel(scene, commandStack);
     private final ThemeManager themeManager = new ThemeManager();
     private TimelinePanel timelinePanel;
-    private final DefaultListModel<SceneObject> outlinerModel = new DefaultListModel<>();
-    private final JList<SceneObject> outliner = new JList<>(outlinerModel);
+    private final javax.swing.tree.DefaultMutableTreeNode outlinerRoot = new javax.swing.tree.DefaultMutableTreeNode("Scene");
+    private final javax.swing.tree.DefaultTreeModel outlinerTreeModel = new javax.swing.tree.DefaultTreeModel(outlinerRoot);
+    private final javax.swing.JTree outliner = new javax.swing.JTree(outlinerTreeModel);
 
     public MainFrame() {
         super("three_d_java — mesh editor");
@@ -67,20 +65,24 @@ public final class MainFrame extends JFrame {
         viewportPanel.setOnChange(this::refreshOutliner);
         installContextMenus();
 
-        outliner.setSelectionMode(ListSelectionModel.SINGLE_SELECTION);
-        outliner.addListSelectionListener(e -> {
-            if (e.getValueIsAdjusting()) return;
-            SceneObject sel = outliner.getSelectedValue();
-            scene.clearSelection();
-            if (sel != null) { sel.selected = true; scene.setActive(sel); }
-            viewportPanel.repaint();
+        outliner.setRootVisible(true);
+        outliner.setShowsRootHandles(true);
+        outliner.addTreeSelectionListener(e -> {
+            javax.swing.tree.DefaultMutableTreeNode node = (javax.swing.tree.DefaultMutableTreeNode) outliner.getLastSelectedPathComponent();
+            if (node == null) return;
+            Object u = node.getUserObject();
+            if (u instanceof SceneObject sel) {
+                scene.clearSelection();
+                sel.selected = true; scene.setActive(sel);
+                viewportPanel.repaint();
+            }
         });
 
-        // outliner on the RIGHT
+        // outliner on the LEFT (Blender-like)
         JSplitPane split = new JSplitPane(JSplitPane.HORIZONTAL_SPLIT,
-                viewportPanel, new JScrollPane(outliner));
-        split.setDividerLocation(880);
-        split.setResizeWeight(1.0);
+                new JScrollPane(outliner), viewportPanel);
+        split.setDividerLocation(220);
+        split.setResizeWeight(0.0);
         outliner.setBorder(BorderFactory.createTitledBorder("Outliner"));
 
         setJMenuBar(buildMenuBar());
@@ -88,7 +90,20 @@ public final class MainFrame extends JFrame {
         add(buildLeftToolBar(), BorderLayout.WEST);
         add(split, BorderLayout.CENTER);
         timelinePanel = new TimelinePanel();
-        timelinePanel.onFrame = () -> { /* apply animation to scene */ viewportPanel.repaint(); };
+        timelinePanel.onFrame = () -> {
+            SceneObject a = scene.active();
+            if (a != null && !timelinePanel.animation.keyframes().isEmpty()) timelinePanel.animation.applyCurrentTo(a);
+            viewportPanel.repaint();
+        };
+        timelinePanel.onInsertKeyframe = () -> {
+            SceneObject a = scene.active();
+            if (a != null) timelinePanel.animation.insertKeyframe(timelinePanel.animation.currentFrame, a.transform);
+            refreshOutliner();
+        };
+        timelinePanel.onDeleteKeyframe = () -> {
+            timelinePanel.animation.removeKeyframe(timelinePanel.animation.currentFrame);
+            refreshOutliner();
+        };
         add(timelinePanel, BorderLayout.SOUTH);
 
         applyTheme(Theme.best());
@@ -267,29 +282,49 @@ public final class MainFrame extends JFrame {
     private javax.swing.JToolBar buildLeftToolBar() {
         javax.swing.JToolBar bar = new javax.swing.JToolBar("Tools", javax.swing.JToolBar.VERTICAL);
         bar.setFloatable(false);
-        // left-side toolbar with icons + sub-menu
-        bar.add(iconButton("select", "Select", e -> viewportPanel.activateSelectTool()));
+        // transform tools
+        bar.add(iconButton("select", "Select (Box)", e -> viewportPanel.activateSelectTool()));
         bar.add(iconButton("move", "Move (G)", e -> viewportPanel.activateTransformTool(com.threedjava.edit.TransformSession.Mode.GRAB)));
         bar.add(iconButton("rotate", "Rotate (R)", e -> viewportPanel.activateTransformTool(com.threedjava.edit.TransformSession.Mode.ROTATE)));
         bar.add(iconButton("scale", "Scale (S)", e -> viewportPanel.activateTransformTool(com.threedjava.edit.TransformSession.Mode.SCALE)));
         bar.addSeparator();
-        // element selection modes: vertex / edge / hole(face) + icons + shortcuts
-        bar.add(iconButton("select-vertex", "Select Vertex", e -> selectElementMode(com.threedjava.scene.ElementMode.VERTEX)));
-        bar.add(iconButton("select-edge", "Select Edge", e -> selectElementMode(com.threedjava.scene.ElementMode.EDGE)));
-        bar.add(iconButton("select-hole", "Select Hole / Face", e -> selectElementMode(com.threedjava.scene.ElementMode.FACE)));
+        // element selection modes
+        bar.add(iconButton("select-vertex", "Select Vertex (1)", e -> selectElementMode(com.threedjava.scene.ElementMode.VERTEX)));
+        bar.add(iconButton("select-edge", "Select Edge (2)", e -> selectElementMode(com.threedjava.scene.ElementMode.EDGE)));
+        bar.add(iconButton("select-hole", "Select Face (3)", e -> selectElementMode(com.threedjava.scene.ElementMode.FACE)));
         bar.addSeparator();
-        // sub-menu: add primitives
+        // edit/object
+        bar.add(iconButton("edit", "Edit Mode (Tab)", e -> { scene.setEditMode(scene.editMode()==EditMode.OBJECT?EditMode.EDIT:EditMode.OBJECT); viewportPanel.repaint(); }));
+        bar.add(iconButton("object", "Object Mode", e -> { scene.setEditMode(EditMode.OBJECT); viewportPanel.repaint(); }));
+        bar.addSeparator();
+        // common ops
+        bar.add(iconButton("undo", "Undo (Ctrl+Z)", e -> viewportPanel.undo()));
+        bar.add(iconButton("redo", "Redo (Ctrl+Y)", e -> viewportPanel.redo()));
+        bar.add(iconButton("duplicate", "Duplicate (Shift+D)", e -> duplicateSelected()));
+        bar.add(iconButton("delete", "Delete (X)", e -> deleteSelected()));
+        bar.addSeparator();
+        // mesh ops
+        bar.add(iconButton("extrude", "Extrude", e -> applyMeshOp("Extrude", m -> MeshOps.extrudeSelectedFaces(m, 0.25))));
+        bar.add(iconButton("subdivide", "Subdivide", e -> applyMeshOp("Subdivide", MeshOps::subdivideSelectedFaces)));
+        bar.add(iconButton("loopcut", "Loop Cut", e -> applyMeshOp("Loop Cut", m -> { int seed=-1; for (com.threedjava.mesh.Edge ed:m.edges()) if(ed.selected){seed=ed.id;break;} if(seed<0&&m.edgeCount()>0) seed=m.edges().get(0).id; MeshOps.loopCut(m,seed);} )));
+        bar.add(iconButton("merge", "Merge Selected", e -> applyMeshOp("Merge Vertices", MeshOps::mergeSelectedVertices)));
+        bar.addSeparator();
+        // view/render shortcuts
+        bar.add(iconButton("frame", "Frame All (F)", e -> viewportPanel.frameAll()));
+        bar.add(iconButton("wire", "Wireframe", e -> { viewportPanel.renderer().renderMode = com.threedjava.render.RenderMode.WIREFRAME; viewportPanel.renderer().style.flatFill=false; viewportPanel.repaint(); }));
+        bar.add(iconButton("solid", "Solid", e -> { viewportPanel.renderer().renderMode = com.threedjava.render.RenderMode.SOLID; viewportPanel.renderer().style.flatFill=true; viewportPanel.repaint(); }));
+        bar.add(iconButton("shade", "Edit Render", e -> { viewportPanel.renderer().renderMode = com.threedjava.render.RenderMode.EDIT; scene.setEditMode(EditMode.EDIT); viewportPanel.repaint(); }));
+        bar.addSeparator();
+        // add primitives popup
         javax.swing.JPopupMenu addMenu = new javax.swing.JPopupMenu();
-        for (PrimitiveType t : PrimitiveType.values()) addMenu.add(new javax.swing.JMenuItem(t.label()));
-        javax.swing.JButton addBtn = iconButton("add", "Add", null);
+        for (PrimitiveType t : PrimitiveType.values()) {
+            javax.swing.JMenuItem mi = new javax.swing.JMenuItem(t.label());
+            mi.addActionListener(e -> addPrimitive(t));
+            addMenu.add(mi);
+        }
+        javax.swing.JButton addBtn = iconButton("add", "Add Primitive", null);
         addBtn.addActionListener(e -> addMenu.show(addBtn, addBtn.getWidth(), 0));
         bar.add(addBtn);
-        bar.addSeparator();
-        javax.swing.JButton meshBtn = iconButton("mesh", "Mesh ops", null);
-        javax.swing.JPopupMenu meshMenu = new javax.swing.JPopupMenu();
-        meshMenu.add(new javax.swing.JMenuItem("Subdivide")); meshMenu.add(new javax.swing.JMenuItem("Extrude")); meshMenu.add(new javax.swing.JMenuItem("Inset"));
-        meshBtn.addActionListener(e -> meshMenu.show(meshBtn, meshBtn.getWidth(), 0));
-        bar.add(meshBtn);
         return bar;
     }
 
@@ -450,10 +485,18 @@ public final class MainFrame extends JFrame {
     // ---------------------------------------------------------------- outliner
 
     private void refreshOutliner() {
-        SceneObject selected = outliner.getSelectedValue();
-        outlinerModel.clear();
-        for (SceneObject o : scene.objects()) outlinerModel.addElement(o);
-        if (selected != null && scene.objects().contains(selected)) outliner.setSelectedValue(selected, false);
+        outlinerRoot.removeAllChildren();
+        for (SceneObject o : scene.objects()) {
+            javax.swing.tree.DefaultMutableTreeNode objNode = new javax.swing.tree.DefaultMutableTreeNode(o);
+            // hierarchical children (mesh summary)
+            objNode.add(new javax.swing.tree.DefaultMutableTreeNode("Vertices: " + o.mesh.vertexCount()));
+            objNode.add(new javax.swing.tree.DefaultMutableTreeNode("Edges: " + o.mesh.edgeCount()));
+            objNode.add(new javax.swing.tree.DefaultMutableTreeNode("Faces: " + o.mesh.faceCount()));
+            outlinerRoot.add(objNode);
+        }
+        outlinerTreeModel.reload();
+        // expand
+        for (int i = 0; i < outliner.getRowCount(); i++) outliner.expandRow(i);
     }
 
     // keep AbstractAction referenced (scaffold convenience)

@@ -2,25 +2,28 @@ package com.threedjava.app;
 
 import com.threedjava.animation.Animation;
 import com.threedjava.animation.AnimationClock;
+import com.threedjava.animation.Interpolation;
 
 import javax.swing.JButton;
+import javax.swing.JComboBox;
 import javax.swing.JLabel;
 import javax.swing.JPanel;
 import javax.swing.JSlider;
 import javax.swing.JSpinner;
+import javax.swing.JToggleButton;
 import javax.swing.SpinnerNumberModel;
 import javax.swing.SwingConstants;
 import javax.swing.Timer;
 import java.awt.BorderLayout;
+import java.awt.FlowLayout;
 
 /**
- * Blender-style animation controls. **1200-frame default.** Scrub; play/pause; stop; rewind;
- * step; loop; fps; keyframe insert; playback `Swing Timer`. 
+ * Animation controls (Blender-like). 1200-frame default. Play/pause/stop/scrub/keyframe/transition.
  */
 @SuppressWarnings("serial")
 public final class TimelinePanel extends JPanel {
 
-    public final Animation animation = new Animation();   // DEFAULT_FRAME_COUNT=1200
+    public final Animation animation = new Animation();
     public final AnimationClock clock = new AnimationClock(animation);
 
     private final JSlider slider;
@@ -30,52 +33,84 @@ public final class TimelinePanel extends JPanel {
 
     /** callback to apply animation to scene. */
     public Runnable onFrame = () -> { };
+    /** callback to insert keyframe for current selection (wired by MainFrame). */
+    public Runnable onInsertKeyframe = () -> { };
+    /** callback to delete keyframe for current selection. */
+    public Runnable onDeleteKeyframe = () -> { };
 
     public TimelinePanel() {
         super(new BorderLayout());
         slider = new JSlider(0, animation.frameCount, 0);
         slider.setOrientation(SwingConstants.HORIZONTAL);
-        label = new JLabel("0 / " + animation.frameCount + "  fps=" + animation.fps);
+        label = new JLabel(labelText());
         slider.addChangeListener(e -> { clock.scrub(slider.getValue()); updateLabel(); onFrame.run(); });
 
-        play = new JButton("Play");
+        play = iconBtn("▶ Play", "Play / Pause");
         play.addActionListener(e -> togglePlay());
-
-        JButton stop = new JButton("Stop");
+        JButton stop = iconBtn("⏹ Stop", "Stop and rewind");
         stop.addActionListener(e -> stop());
-        JButton rewind = new JButton("|<");
+        JButton rewind = iconBtn("⏮", "Rewind to start");
         rewind.addActionListener(e -> scrub(0));
-        JButton prev = new JButton("<");
+        JButton prev = iconBtn("◀", "Previous frame");
         prev.addActionListener(e -> scrub(animation.currentFrame - 1));
-        JButton next = new JButton(">");
+        JButton next = iconBtn("▶|", "Next frame");
         next.addActionListener(e -> scrub(animation.currentFrame + 1));
-        JButton end = new JButton(">|");
+        JButton end = iconBtn("⏭", "Go to end");
         end.addActionListener(e -> scrub(animation.frameCount));
-        JButton key = new JButton("Insert Keyframe");
-        key.addActionListener(e -> insertKeyframe());
+        JButton key = iconBtn("◆ Key", "Insert keyframe at current frame");
+        key.addActionListener(e -> { if (onInsertKeyframe != null) onInsertKeyframe.run(); updateLabel(); });
+        JButton delKey = iconBtn("◇ Del Key", "Delete keyframe at current frame");
+        delKey.addActionListener(e -> { if (onDeleteKeyframe != null) onDeleteKeyframe.run(); updateLabel(); });
+        JToggleButton loop = new JToggleButton("↺ Loop", true);
+        loop.setToolTipText("Loop playback");
+        loop.addActionListener(e -> clock.loop = loop.isSelected());
 
         JSpinner fpsSpinner = new JSpinner(new SpinnerNumberModel(animation.fps, 1, 240, 1));
+        fpsSpinner.setToolTipText("Frames per second");
         fpsSpinner.addChangeListener(e -> { animation.fps = (Integer) fpsSpinner.getValue(); updateLabel(); });
 
-        JPanel controls = new JPanel();
+        JComboBox<Interpolation> interp = new JComboBox<>(Interpolation.values());
+        interp.setSelectedItem(animation.interpolation);
+        interp.setToolTipText("Transition / interpolation");
+        interp.addActionListener(e -> animation.interpolation = (Interpolation) interp.getSelectedItem());
+
+        JSpinner frameCountSpinner = new JSpinner(new SpinnerNumberModel(animation.frameCount, 1, 100000, 1));
+        frameCountSpinner.setToolTipText("Frame count / insert frames (timeline length)");
+        frameCountSpinner.addChangeListener(e -> {
+            animation.frameCount = (Integer) frameCountSpinner.getValue();
+            slider.setMaximum(animation.frameCount);
+            updateLabel();
+        });
+
+        JPanel controls = new JPanel(new FlowLayout(FlowLayout.LEFT, 4, 2));
         controls.add(rewind); controls.add(prev); controls.add(play); controls.add(stop); controls.add(next); controls.add(end);
         controls.add(new JLabel(" fps ")); controls.add(fpsSpinner);
-        controls.add(key); controls.add(label);
+        controls.add(new JLabel(" frames ")); controls.add(frameCountSpinner);
+        controls.add(new JLabel(" transition ")); controls.add(interp);
+        controls.add(loop);
+        controls.add(key); controls.add(delKey);
+        controls.add(label);
 
-        // Blender-like playback timer (not sleeping; check ready)
         timer = new Timer(Math.max(1, 1000 / Math.max(1, animation.fps)), null);
         timer.addActionListener(e -> {
             int f = clock.advance(1.0 / Math.max(1, animation.fps));
             slider.setValue(f); updateLabel(); onFrame.run();
-            if (!clock.playing) { timer.stop(); play.setText("Play"); }
+            if (!clock.playing) { timer.stop(); play.setText("▶ Play"); }
         });
 
         add(slider, BorderLayout.CENTER);
         add(controls, BorderLayout.NORTH);
     }
 
+    private static JButton iconBtn(String text, String tip) {
+        JButton b = new JButton(text);
+        b.setToolTipText(tip);
+        b.setFocusable(false);
+        return b;
+    }
+
     public void togglePlay() {
-        clock.toggle(); play.setText(clock.playing ? "Pause" : "Play");
+        clock.toggle(); play.setText(clock.playing ? "⏸ Pause" : "▶ Play");
         if (clock.playing) { timer.setDelay(Math.max(1, 1000 / Math.max(1, animation.fps))); timer.start(); } else timer.stop();
     }
 
@@ -83,8 +118,9 @@ public final class TimelinePanel extends JPanel {
     public void pause() { if (clock.playing) togglePlay(); }
     public void stop() { pause(); scrub(0); }
     public void scrub(int frame) { clock.scrub(frame); slider.setValue(animation.currentFrame); updateLabel(); onFrame.run(); }
-    public void insertKeyframe() { /* keyframe current selection externally */ }
+    public void insertKeyframe() { if (onInsertKeyframe != null) onInsertKeyframe.run(); }
     public void setLoop(boolean loop) { clock.loop = loop; }
 
-    private void updateLabel() { label.setText(animation.currentFrame + " / " + animation.frameCount + "  fps=" + animation.fps); }
+    private String labelText() { return "frame " + animation.currentFrame + " / " + animation.frameCount + "  (" + animation.fps + "fps)"; }
+    private void updateLabel() { label.setText(labelText()); }
 }
