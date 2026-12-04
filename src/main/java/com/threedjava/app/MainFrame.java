@@ -810,7 +810,9 @@ public final class MainFrame extends JFrame {
                         progress.setValue(100);
                         progress.setString("Done 100%");
                         status.setText("Done.");
-                        JOptionPane.showMessageDialog(dlg, result, "Render Complete", JOptionPane.INFORMATION_MESSAGE);
+                        Object[] opts = {"Open Folder", "Close"};
+                        int choice = JOptionPane.showOptionDialog(dlg, result, "Render Complete", JOptionPane.DEFAULT_OPTION, JOptionPane.INFORMATION_MESSAGE, null, opts, opts[0]);
+                        if (choice == 0) openContainingFolder(out);
                         dlg.dispose();
                     }
                 }
@@ -866,6 +868,15 @@ public final class MainFrame extends JFrame {
         if (m == null) return t.getClass().getSimpleName();
         m = m.replaceAll("\\s+", " ").trim();
         return m.length() > 180 ? m.substring(0, 180) + "..." : m;
+    }
+
+    private void openContainingFolder(String path) {
+        try {
+            java.io.File f = new java.io.File(path);
+            java.io.File dir = f.isDirectory() ? f : f.getParentFile();
+            if (dir == null) return;
+            if (java.awt.Desktop.isDesktopSupported()) java.awt.Desktop.getDesktop().open(dir);
+        } catch (Exception ignored) { }
     }
 
     private void showErrorDialog(java.awt.Component parent, String title, Throwable t) {
