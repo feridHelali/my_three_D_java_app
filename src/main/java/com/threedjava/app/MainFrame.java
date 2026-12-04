@@ -114,6 +114,7 @@ public final class MainFrame extends JFrame {
         edit.add(item("Redo", KeyEvent.VK_Y, InputEvent.CTRL_DOWN_MASK, e -> { viewportPanel.redo(); }));
         edit.add(item("Redo (Ctrl+Shift+Z)", KeyEvent.VK_Z, InputEvent.CTRL_DOWN_MASK | InputEvent.SHIFT_DOWN_MASK, e -> { viewportPanel.redo(); }));
         edit.addSeparator();
+        edit.add(item("Duplicate", KeyEvent.VK_D, InputEvent.SHIFT_DOWN_MASK, e -> duplicateSelected()));
         edit.add(item("Delete", KeyEvent.VK_X, 0, e -> deleteSelected()));
         edit.add(item("Select All", KeyEvent.VK_A, InputEvent.CTRL_DOWN_MASK, e -> { scene.selectAll(); viewportPanel.repaint(); }));
         edit.add(item("Clear Selection", KeyEvent.VK_A, InputEvent.CTRL_DOWN_MASK | InputEvent.SHIFT_DOWN_MASK, e -> { scene.clearSelection(); viewportPanel.repaint(); }));
@@ -316,6 +317,12 @@ public final class MainFrame extends JFrame {
         viewportPanel.execute(new MeshEditCommand(obj, name, op));
     }
 
+    private void duplicateSelected() {
+        SceneObject obj = scene.active();
+        if (obj == null) return;
+        viewportPanel.execute(new com.threedjava.edit.DuplicateObjectCommand(scene, obj));
+    }
+
     private void deleteSelected() {
         SceneObject obj = scene.active();
         if (obj == null) return;
@@ -414,7 +421,7 @@ public final class MainFrame extends JFrame {
 
         javax.swing.JPopupMenu objMenu = new javax.swing.JPopupMenu();
         objMenu.add(item("Delete", 0, 0, e -> deleteSelected()));
-        objMenu.add(item("Duplicate scaffold", 0, 0, e -> { }));
+        objMenu.add(item("Duplicate", 0, 0, e -> duplicateSelected()));
         outliner.setComponentPopupMenu(objMenu);
     }
 

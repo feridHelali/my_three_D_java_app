@@ -48,6 +48,15 @@ public final class Scene {
         return add(new SceneObject(ids.next(), name, mesh));
     }
 
+    /** Duplicate an object (mesh + transform) with a new id. */
+    public SceneObject duplicate(SceneObject src) {
+        if (src == null) return null;
+        SceneObject copy = new SceneObject(ids.next(), src.name + "_copy", src.mesh.copy());
+        copy.transform.copyFrom(src.transform);
+        copy.visible = src.visible;
+        return add(copy);
+    }
+
     public void remove(SceneObject obj) {
         objects.remove(obj);
         if (active == obj) active = objects.isEmpty() ? null : objects.get(0);

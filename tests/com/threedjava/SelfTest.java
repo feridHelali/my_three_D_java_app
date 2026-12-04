@@ -676,6 +676,17 @@ public final class SelfTest {
         int fi = com.threedjava.render.ElementPicker.pickFace(obj, vp, (int)spF.x, (int)spF.y);
         check(fi >= 0, "pick face returns id");
 
+        // Duplicate object
+        com.threedjava.scene.Scene dupScene = new com.threedjava.scene.Scene();
+        com.threedjava.scene.SceneObject dsrc = dupScene.addPrimitive(com.threedjava.mesh.PrimitiveType.CUBE, "Cube");
+        int dobj = dupScene.objects().size();
+        com.threedjava.edit.CommandStack dcs = new com.threedjava.edit.CommandStack();
+        dcs.execute(new com.threedjava.edit.DuplicateObjectCommand(dupScene, dsrc));
+        check(dupScene.objects().size() == dobj + 1, "duplicate adds object");
+        check(dupScene.active() != null && dupScene.active() != dsrc, "duplicate selects copy");
+        dcs.undo();
+        check(dupScene.objects().size() == dobj, "duplicate undo removes copy");
+
         // Delete selected elements
         com.threedjava.mesh.Mesh dm = com.threedjava.mesh.PrimitiveFactory.cube(2.0);
         dm.face(0).selected = true;
