@@ -676,6 +676,15 @@ public final class SelfTest {
         int fi = com.threedjava.render.ElementPicker.pickFace(obj, vp, (int)spF.x, (int)spF.y);
         check(fi >= 0, "pick face returns id");
 
+        // Merge selected vertices
+        com.threedjava.mesh.Mesh mv = com.threedjava.mesh.PrimitiveFactory.plane(2.0,1,1);
+        mv.rebuild();
+        int mvBefore = mv.vertexCount();
+        mv.vertex(0).selected = true; mv.vertex(1).selected = true;
+        com.threedjava.mesh.MeshOps.mergeSelectedVertices(mv);
+        check(mv.vertexCount() == mvBefore - 1, "merge selected vertices reduces count");
+        checkNoDegenerate(mv, "merge selected vertices");
+
         // Loop cut (basic quad ring)
         com.threedjava.mesh.Mesh lc = com.threedjava.mesh.PrimitiveFactory.plane(2.0, 2, 2);
         lc.rebuild();

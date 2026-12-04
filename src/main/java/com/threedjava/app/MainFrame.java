@@ -149,6 +149,7 @@ public final class MainFrame extends JFrame {
             if (seed < 0 && m.edgeCount() > 0) seed = m.edges().get(0).id;
             MeshOps.loopCut(m, seed);
         }));
+        mesh.add(meshItem("Merge Selected Vertices", "Merge Vertices", MeshOps::mergeSelectedVertices));
         bar.add(mesh);
 
         JMenu view = new JMenu("View");

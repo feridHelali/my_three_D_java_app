@@ -79,3 +79,5 @@ Focus: control, rendering, editing, one element selection.
 - [x] SelfTest: RenderMode render, element selection, ElementPicker vertex/edge/face (242 passed).
 
 - [x] Z-buffered solid fill pass (scene-wide depth buffer, software rasterizer) in WireframeRenderer.
+
+- [x] Merge selected vertices at center + compact (menu). 

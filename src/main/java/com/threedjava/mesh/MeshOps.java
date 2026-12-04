@@ -689,6 +689,65 @@ public final class MeshOps {
         return (a.f0 >= 0 && (a.f0 == b.f0 || a.f0 == b.f1)) || (a.f1 >= 0 && (a.f1 == b.f0 || a.f1 == b.f1));
     }
 
+    /** Merge selected vertices into their center. Returns number removed. */
+    public static int mergeSelectedVertices(Mesh mesh) {
+        mesh.rebuild();
+        java.util.List<Integer> sel = new java.util.ArrayList<>();
+        for (Vertex v : mesh.vertices()) if (v.selected) sel.add(v.id);
+        if (sel.size() < 2) return 0;
+        Vec3 center = Vec3.ZERO;
+        for (int id : sel) center = center.add(mesh.vertex(id).position);
+        center = center.mul(1.0 / sel.size());
+        int keep = sel.get(0);
+        int[] remap = new int[mesh.vertexCount()];
+        for (int i = 0; i < remap.length; i++) remap[i] = i;
+        for (int i = 1; i < sel.size(); i++) remap[sel.get(i)] = keep;
+        java.util.List<Vec3> positions = new java.util.ArrayList<>();
+        for (int i = 0; i < mesh.vertexCount(); i++) positions.add(mesh.vertex(i).position);
+        positions.set(keep, center);
+        java.util.List<int[]> faces = new java.util.ArrayList<>();
+        for (Face f : mesh.faces()) faces.add(f.verts.clone());
+        mesh.clear();
+        for (Vec3 p : positions) mesh.addVertex(p);
+        for (int[] fv : faces) {
+            int[] mapped = new int[fv.length];
+            for (int i = 0; i < fv.length; i++) mapped[i] = remap[fv[i]];
+            int[] cleaned = cleanFace(mapped);
+            if (cleaned.length >= 3) mesh.addFace(cleaned);
+        }
+        mergeVerticesByDistance(mesh, 0.0); // compact duplicates? no, 0 only exact; but we need to remove unreferenced
+        // compact unreferenced vertices by rebuilding
+        compact(mesh);
+        return sel.size() - 1;
+    }
+
+    /** Remove unreferenced vertices and remap faces. */
+    public static void compact(Mesh mesh) {
+        mesh.rebuild();
+        boolean[] used = new boolean[mesh.vertexCount()];
+        for (Face f : mesh.faces()) for (int v : f.verts) if (v >= 0 && v < used.length) used[v] = true;
+        int[] remap = new int[mesh.vertexCount()];
+        java.util.List<Vec3> kept = new java.util.ArrayList<>();
+        for (int i = 0; i < used.length; i++) {
+            if (used[i]) { remap[i] = kept.size(); kept.add(mesh.vertex(i).position); }
+            else remap[i] = -1;
+        }
+        java.util.List<int[]> faces = new java.util.ArrayList<>();
+        for (Face f : mesh.faces()) {
+            int[] mapped = new int[f.verts.length];
+            boolean ok = true;
+            for (int i = 0; i < f.verts.length; i++) { mapped[i] = remap[f.verts[i]]; if (mapped[i] < 0) { ok = false; break; } }
+            if (ok) {
+                int[] cleaned = cleanFace(mapped);
+                if (cleaned.length >= 3) faces.add(cleaned);
+            }
+        }
+        mesh.clear();
+        for (Vec3 p : kept) mesh.addVertex(p);
+        for (int[] fv : faces) mesh.addFace(fv);
+        mesh.rebuild();
+    }
+
     /** Append {@code other} into {@code target} (indices offset); rebuild. */
     public static void merge(Mesh target, Mesh other) {
         int base = target.vertexCount();
