@@ -262,7 +262,8 @@ public final class MainFrame extends JFrame {
         renderModeMenu.add(item("Solid (shaded)", 0, 0, e -> { viewportPanel.renderer().renderMode = com.threedjava.render.RenderMode.SOLID; viewportPanel.renderer().style.flatFill = true; viewportPanel.repaint(); }));
         renderModeMenu.add(item("Edit", 0, 0, e -> { viewportPanel.renderer().renderMode = com.threedjava.render.RenderMode.EDIT; viewportPanel.renderer().style.flatFill = false; scene.setEditMode(EditMode.EDIT); viewportPanel.repaint(); }));
         view.add(renderModeMenu);
-        view.add(item("Toggle Smooth/Flat Shading", 0, 0, e -> { viewportPanel.renderer().style.smoothShading = !viewportPanel.renderer().style.smoothShading; viewportPanel.repaint(); }));
+        view.add(item("Toggle Smooth/Flat Shading (Global)", 0, 0, e -> { viewportPanel.renderer().style.smoothShading = !viewportPanel.renderer().style.smoothShading; viewportPanel.repaint(); }));
+        view.add(item("Toggle Object Smooth Shading", 0, 0, e -> { SceneObject o = scene.active(); if (o!=null){ o.smoothShading=!o.smoothShading; viewportPanel.repaint(); refreshProps(); } }));
         view.add(item("Toggle Backface Culling", 0, 0, e -> { viewportPanel.renderer().style.backfaceCulling = !viewportPanel.renderer().style.backfaceCulling; viewportPanel.repaint(); }));
         view.add(item("Toggle Shadows (S11)", 0, 0, e -> { viewportPanel.renderer().style.shadows = !viewportPanel.renderer().style.shadows; viewportPanel.repaint(); }));
         view.add(item("Set Material Color...", 0, 0, e -> {

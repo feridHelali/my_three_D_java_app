@@ -14,6 +14,7 @@ public final class SceneObject {
     public boolean visible = true;
     public boolean selected;
     public com.threedjava.rendering.Material material = new com.threedjava.rendering.Material();
+    public boolean smoothShading = true;
 
     public SceneObject(int id, String name, Mesh mesh) {
         this.id = id;

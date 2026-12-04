@@ -210,7 +210,7 @@ public final class WireframeRenderer implements Renderer {
                     if (a.behindCamera || b.behindCamera || c.behindCamera) continue;
                     if (useZ && pass == 1) {
                         Vec3 n0, n1, n2;
-                        if (style.smoothShading) {
+                        if (style.smoothShading && obj.smoothShading) {
                             n0 = model.transformVector(mesh.vertex(vIds[0]).normal).normalized();
                             n1 = model.transformVector(mesh.vertex(vIds[i]).normal).normalized();
                             n2 = model.transformVector(mesh.vertex(vIds[i + 1]).normal).normalized();
