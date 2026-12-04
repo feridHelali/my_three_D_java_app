@@ -32,6 +32,10 @@ public final class SceneIO {
                 w.write("object " + safe(o.name) + " " + o.transform.position.x + " " + o.transform.position.y + " " + o.transform.position.z
                         + " " + o.transform.rotation.x + " " + o.transform.rotation.y + " " + o.transform.rotation.z
                         + " " + o.transform.scale.x + " " + o.transform.scale.y + " " + o.transform.scale.z + "\n");
+                if (o.material != null && o.material.albedo != null) {
+                    String tex = o.material.texturePath == null ? "-" : o.material.texturePath.replace("\\", "/").replace(" ", "%20");
+                    w.write("material " + o.material.albedo.x + " " + o.material.albedo.y + " " + o.material.albedo.z + " " + tex + "\n");
+                }
                 Mesh m = o.mesh; m.rebuild();
                 w.write("mesh " + m.vertexCount() + " " + m.faceCount() + "\n");
                 for (Vertex v : m.vertices()) w.write("v " + v.position.x + " " + v.position.y + " " + v.position.z + "\n");
@@ -69,6 +73,18 @@ public final class SceneIO {
                         current.transform.scale = new Vec3(parse(t[8]), parse(t[9]), parse(t[10]));
                     }
                     scene.add(current);
+                }
+                case "material" -> {
+                    if (current != null && t.length >= 4) {
+                        current.material.albedo = new Vec3(parse(t[1]), parse(t[2]), parse(t[3]));
+                        if (t.length >= 5 && !"-".equals(t[4])) {
+                            current.material.texturePath = t[4].replace("%20", " ");
+                            try {
+                                java.nio.file.Path tp = java.nio.file.Path.of(current.material.texturePath);
+                                if (java.nio.file.Files.exists(tp)) current.material.texture = javax.imageio.ImageIO.read(tp.toFile());
+                            } catch (Exception ignored) { }
+                        }
+                    }
                 }
                 case "mesh" -> { }
                 case "v" -> { if (currentMesh != null && t.length >= 4) currentMesh.addVertex(parse(t[1]), parse(t[2]), parse(t[3])); }

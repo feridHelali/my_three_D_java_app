@@ -66,12 +66,30 @@ public final class SelfTest {
         testToolbarIcons();
         testTwoAtoms();
         testIoImportExport();
+        testSceneIoMaterial();
         testRenderFrame();
 
         System.out.println("== passed=" + passed + " failed=" + failed + " ==");
         if (failed == 0) System.out.println("ALL SELF-TESTS PASSED");
         else System.out.println("SELF-TESTS FAILED");
         return failed;
+    }
+
+    private static void testSceneIoMaterial() {
+        try {
+            com.threedjava.scene.Scene scene = new com.threedjava.scene.Scene();
+            com.threedjava.scene.SceneObject o = scene.addMesh("Cube", com.threedjava.mesh.PrimitiveFactory.cube(2.0));
+            o.material.albedo = new com.threedjava.math.Vec3(0.1, 0.2, 0.3);
+            java.nio.file.Path p = java.nio.file.Files.createTempFile("tdj", ".scn");
+            com.threedjava.io.SceneIO.save(scene, p);
+            com.threedjava.scene.Scene loaded = com.threedjava.io.SceneIO.load(p);
+            check(loaded.objects().size() == 1, "scene io object count");
+            com.threedjava.math.Vec3 a = loaded.objects().get(0).material.albedo;
+            check(Math.abs(a.x-0.1)<1e-6 && Math.abs(a.y-0.2)<1e-6 && Math.abs(a.z-0.3)<1e-6, "scene io material albedo");
+            java.nio.file.Files.deleteIfExists(p);
+        } catch (Exception e) {
+            check(false, "scene io material: " + e);
+        }
     }
 
     private static void testRenderFrame() {
