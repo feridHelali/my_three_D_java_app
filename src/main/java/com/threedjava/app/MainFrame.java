@@ -579,9 +579,19 @@ public final class MainFrame extends JFrame {
         JFileChooser chooser = new JFileChooser();
         if (chooser.showOpenDialog(this) != JFileChooser.APPROVE_OPTION) return;
         try {
-            com.threedjava.mesh.Mesh mesh = com.threedjava.io.ObjImporter.importMesh(chooser.getSelectedFile().toPath());
+            java.nio.file.Path p = chooser.getSelectedFile().toPath();
+            com.threedjava.mesh.Mesh mesh = com.threedjava.io.ObjImporter.importMesh(p);
             String name = chooser.getSelectedFile().getName().replaceFirst("\\.[^.]+$", "");
-            scene.addMesh(name.isEmpty() ? "ImportedOBJ" : name, mesh);
+            SceneObject o = scene.addMesh(name.isEmpty() ? "ImportedOBJ" : name, mesh);
+            // best-effort MTL
+            java.nio.file.Path mtl = p.resolveSibling(name + ".mtl");
+            com.threedjava.io.MtlImporter.MaterialData md = com.threedjava.io.MtlImporter.readFirst(mtl);
+            o.material.albedo = md.kd;
+            if (md.mapKd != null) {
+                java.nio.file.Path tp = java.nio.file.Path.of(md.mapKd);
+                if (!tp.isAbsolute()) tp = p.getParent() == null ? tp : p.getParent().resolve(md.mapKd);
+                if (java.nio.file.Files.exists(tp)) { o.material.texturePath = tp.toString(); o.material.texture = javax.imageio.ImageIO.read(tp.toFile()); }
+            }
             refreshOutliner(); viewportPanel.repaint();
         } catch (Exception ex) {
             JOptionPane.showMessageDialog(this, "Import failed: " + ex.getMessage(), "Error", JOptionPane.ERROR_MESSAGE);

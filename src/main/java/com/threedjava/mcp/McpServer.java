@@ -151,7 +151,15 @@ public final class McpServer {
                 case "add_keyframe" -> { SceneObject o = find(a.getString("object","")); if (o==null) yield toolError("object not found"); animation.insertKeyframe((int)a.getNumber("frame", animation.currentFrame), o.transform); yield textContent("ok"); }
                 case "set_frame" -> { animation.setCurrentFrame((int)a.getNumber("frame",0)); yield textContent("frame=" + animation.currentFrame); }
                 case "export_obj" -> { SceneObject o = find(a.getString("object", "")); if (o != null) { com.threedjava.io.ObjExporter.export(o.mesh, java.nio.file.Path.of(a.getString("path", "mesh.obj")), o.name); } yield textContent("ok"); }
-                case "import_obj" -> { com.threedjava.mesh.Mesh m = com.threedjava.io.ObjImporter.importMesh(java.nio.file.Path.of(a.getString("path", ""))); SceneObject o = scene.addMesh(a.getString("name", "ImportedOBJ"), m); yield textContent("imported " + o.name); }
+                case "import_obj" -> {
+                    java.nio.file.Path objPath = java.nio.file.Path.of(a.getString("path", ""));
+                    com.threedjava.mesh.Mesh m = com.threedjava.io.ObjImporter.importMesh(objPath);
+                    SceneObject o = scene.addMesh(a.getString("name", "ImportedOBJ"), m);
+                    String base = objPath.getFileName().toString().replaceFirst("\\.[^.]+$", "");
+                    com.threedjava.io.MtlImporter.MaterialData md = com.threedjava.io.MtlImporter.readFirst(objPath.resolveSibling(base + ".mtl"));
+                    o.material.albedo = md.kd;
+                    yield textContent("imported " + o.name);
+                }
                 case "export_stl" -> { SceneObject o = find(a.getString("object", "")); if (o == null) o = scene.active(); if (o != null) { com.threedjava.io.StlExporter.export(o.mesh, java.nio.file.Path.of(a.getString("path", "mesh.stl")), o.name); } yield textContent("ok"); }
                 case "import_stl" -> { com.threedjava.mesh.Mesh m = com.threedjava.io.StlImporter.importAscii(java.nio.file.Path.of(a.getString("path", ""))); SceneObject o = scene.addMesh(a.getString("name", "ImportedSTL"), m); yield textContent("imported " + o.name); }
                 case "import_gltf" -> { com.threedjava.mesh.Mesh m = com.threedjava.io.GltfImporter.importMesh(java.nio.file.Path.of(a.getString("path", ""))); SceneObject o = scene.addMesh(a.getString("name", "ImportedGLTF"), m); yield textContent("imported " + o.name); }

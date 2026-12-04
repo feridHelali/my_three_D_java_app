@@ -178,6 +178,14 @@ public final class SelfTest {
             check(gm2.vertexCount() == 3, "GLB import vertex count");
             check(gm2.faceCount() == 1, "GLB import face count");
             java.nio.file.Files.deleteIfExists(gb);
+
+            // MTL read
+            java.nio.file.Path mtlp = java.nio.file.Files.createTempFile("tdj", ".mtl");
+            java.nio.file.Files.writeString(mtlp, "newmtl m1\nKd 0.1 0.2 0.3\nmap_Kd tex.png\n");
+            com.threedjava.io.MtlImporter.MaterialData md = com.threedjava.io.MtlImporter.readFirst(mtlp);
+            check(Math.abs(md.kd.x-0.1)<1e-6 && Math.abs(md.kd.z-0.3)<1e-6, "MTL Kd read");
+            check("tex.png".equals(md.mapKd), "MTL map_Kd read");
+            java.nio.file.Files.deleteIfExists(mtlp);
         } catch (Exception e) {
             check(false, "IO import/export: " + e);
         }
