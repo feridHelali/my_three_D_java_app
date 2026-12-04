@@ -748,6 +748,60 @@ public final class MeshOps {
         mesh.rebuild();
     }
 
+    /** Subdivide selected faces (linear). If none selected, subdivide all. */
+    public static void subdivideSelectedFaces(Mesh mesh) {
+        mesh.rebuild();
+        boolean any = false;
+        for (Face f : mesh.faces()) if (f.selected) { any = true; break; }
+        if (!any) { subdivideLinear(mesh); return; }
+        java.util.List<int[]> keep = new java.util.ArrayList<>();
+        java.util.List<int[]> toSub = new java.util.ArrayList<>();
+        for (Face f : mesh.faces()) {
+            if (f.selected) toSub.add(f.verts.clone());
+            else keep.add(f.verts.clone());
+        }
+        // build new mesh: keep unselected + subdivided selected
+        Mesh out = new Mesh();
+        java.util.Map<Integer,Integer> remap = new java.util.HashMap<>();
+        for (int[] fv : keep) for (int v : fv) remap.putIfAbsent(v, -1);
+        for (int[] fv : toSub) for (int v : fv) remap.putIfAbsent(v, -1);
+        // add all original vertices
+        for (int i = 0; i < mesh.vertexCount(); i++) remap.put(i, out.addVertex(mesh.vertex(i).position));
+        // keep unselected faces
+        for (int[] fv : keep) {
+            int[] m = new int[fv.length]; for (int i=0;i<fv.length;i++) m[i]=remap.get(fv[i]); out.addFace(m);
+        }
+        // subdivide selected faces
+        java.util.Map<Long,Integer> edgeMid = new java.util.HashMap<>();
+        for (int[] fv : toSub) {
+            int n = fv.length;
+            int[] mids = new int[n];
+            for (int i = 0; i < n; i++) {
+                int a = fv[i], b = fv[(i+1)%n];
+                long key = Mesh.edgeKey(a,b);
+                Integer mid = edgeMid.get(key);
+                if (mid == null) {
+                    Vec3 pa = mesh.vertex(a).position; Vec3 pb = mesh.vertex(b).position;
+                    mid = out.addVertex(pa.add(pb).mul(0.5));
+                    edgeMid.put(key, mid);
+                }
+                mids[i] = mid;
+            }
+            Vec3 c = Vec3.ZERO; for (int vid : fv) c = c.add(mesh.vertex(vid).position);
+            int center = out.addVertex(c.div(n));
+            for (int i = 0; i < n; i++) {
+                int prevMid = mids[(i - 1 + n) % n];
+                int curMid = mids[i];
+                out.addFace(remap.get(fv[i]), curMid, center, prevMid);
+            }
+        }
+        out.rebuild();
+        mesh.clear();
+        for (Vertex v : out.vertices()) mesh.addVertex(v.position);
+        for (Face f : out.faces()) mesh.addFace(f.verts.clone());
+        mesh.rebuild();
+    }
+
     /** Append {@code other} into {@code target} (indices offset); rebuild. */
     public static void merge(Mesh target, Mesh other) {
         int base = target.vertexCount();

@@ -676,6 +676,15 @@ public final class SelfTest {
         int fi = com.threedjava.render.ElementPicker.pickFace(obj, vp, (int)spF.x, (int)spF.y);
         check(fi >= 0, "pick face returns id");
 
+        // Subdivide selected faces
+        com.threedjava.mesh.Mesh sf = com.threedjava.mesh.PrimitiveFactory.cube(2.0);
+        sf.rebuild();
+        int sfBefore = sf.faceCount();
+        sf.face(0).selected = true;
+        com.threedjava.mesh.MeshOps.subdivideSelectedFaces(sf);
+        check(sf.faceCount() > sfBefore, "subdivide selected face increases faces");
+        checkNoDegenerate(sf, "subdivide selected faces");
+
         // Merge selected vertices
         com.threedjava.mesh.Mesh mv = com.threedjava.mesh.PrimitiveFactory.plane(2.0,1,1);
         mv.rebuild();
