@@ -95,6 +95,7 @@ public final class McpServer {
         tools.add(tool("mirror", "Mirror", schema(Map.of("object", prop("string", ""), "axis", prop("string", "X/Y/Z")))));
         tools.add(tool("array", "Array", schema(Map.of("object", prop("string", ""), "count", prop("integer", ""), "dx", prop("number", ""), "dy", prop("number", ""), "dz", prop("number", "")))));
         tools.add(tool("loop_cut", "Loop cut from seed edge id", schema(Map.of("object", prop("string", ""), "edge", prop("integer", "edge id")))));
+        tools.add(tool("knife_plane", "Knife cut mesh by axis-aligned plane", schema(Map.of("object", prop("string", ""), "axis", prop("string", "X/Y/Z"), "offset", prop("number", "plane offset")))));
         tools.add(tool("merge_selected_vertices", "Merge selected vertices at center", schema(Map.of("object", prop("string", "")))));
         tools.add(tool("merge_by_distance", "Merge vertices by distance", schema(Map.of("object", prop("string", ""), "distance", prop("number", "")))));
         tools.add(tool("delete_selected_elements", "Delete selected vertices/faces", schema(Map.of("object", prop("string", "")))));
@@ -146,6 +147,7 @@ public final class McpServer {
                 case "mirror" -> { SceneObject o = find(a.getString("object", "")); if (o != null) MeshOps.mirror(o.mesh, com.threedjava.mesh.Axis.valueOf(a.getString("axis", "X")), true); yield textContent("ok"); }
                 case "array" -> { SceneObject o = find(a.getString("object", "")); if (o != null) MeshOps.array(o.mesh, (int) a.getNumber("count", 3), new com.threedjava.math.Vec3(a.getNumber("dx", 2), a.getNumber("dy", 0), a.getNumber("dz", 0))); yield textContent("ok"); }
                 case "loop_cut" -> { SceneObject o = find(a.getString("object", "")); if (o != null) { int cuts = MeshOps.loopCut(o.mesh, (int) a.getNumber("edge", 0)); yield textContent("loop cut edges=" + cuts); } yield toolError("object not found"); }
+                case "knife_plane" -> { SceneObject o = find(a.getString("object", "")); if (o != null) { String axis=a.getString("axis","X"); com.threedjava.math.Vec3 n = "Y".equalsIgnoreCase(axis)?new com.threedjava.math.Vec3(0,1,0):"Z".equalsIgnoreCase(axis)?new com.threedjava.math.Vec3(0,0,1):new com.threedjava.math.Vec3(1,0,0); double off=a.getNumber("offset",0); int cuts=MeshOps.knifePlane(o.mesh, n.mul(off), n); yield textContent("knife cuts="+cuts); } yield toolError("object not found"); }
                 case "merge_selected_vertices" -> { SceneObject o = find(a.getString("object", "")); if (o != null) { MeshOps.mergeSelectedVertices(o.mesh); yield textContent("ok"); } yield toolError("object not found"); }
                 case "merge_by_distance" -> { SceneObject o = find(a.getString("object", "")); if (o != null) { MeshOps.mergeVerticesByDistance(o.mesh, a.getNumber("distance", 1e-4)); yield textContent("ok"); } yield toolError("object not found"); }
                 case "delete_selected_elements" -> { SceneObject o = find(a.getString("object", "")); if (o != null) { MeshOps.deleteSelectedFaces(o.mesh); MeshOps.deleteSelectedVertices(o.mesh); yield textContent("ok"); } yield toolError("object not found"); }

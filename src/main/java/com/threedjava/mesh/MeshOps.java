@@ -880,6 +880,65 @@ public final class MeshOps {
         mesh.rebuild();
     }
 
+    /** Knife cut (MVP): split faces by plane (point+normal). Keeps both sides. */
+    public static int knifePlane(Mesh mesh, Vec3 planePoint, Vec3 planeNormal) {
+        mesh.rebuild();
+        Vec3 n = planeNormal.normalized();
+        java.util.List<int[]> newFaces = new java.util.ArrayList<>();
+        int cuts = 0;
+        for (Face f : mesh.faces()) {
+            int[] v = f.verts;
+            java.util.List<Integer> pos = new java.util.ArrayList<>();
+            java.util.List<Integer> neg = new java.util.ArrayList<>();
+            java.util.List<Integer> on = new java.util.ArrayList<>();
+            double[] d = new double[v.length];
+            for (int i = 0; i < v.length; i++) d[i] = n.dot(mesh.vertex(v[i]).position.sub(planePoint));
+            boolean hasPos=false, hasNeg=false;
+            for (double dv : d) { if (dv > 1e-6) hasPos=true; if (dv < -1e-6) hasNeg=true; }
+            if (!(hasPos && hasNeg)) { newFaces.add(v.clone()); continue; }
+            cuts++;
+            java.util.List<Integer> outPos = new java.util.ArrayList<>();
+            java.util.List<Integer> outNeg = new java.util.ArrayList<>();
+            for (int i = 0; i < v.length; i++) {
+                int a = v[i], b = v[(i+1)%v.length];
+                double da = d[i], db = d[(i+1)%v.length];
+                boolean aPos = da >= -1e-6, aNeg = da <= 1e-6;
+                if (da >= -1e-6) outPos.add(a);
+                if (da <= 1e-6) outNeg.add(a);
+                if ((da > 1e-6 && db < -1e-6) || (da < -1e-6 && db > 1e-6)) {
+                    double t = da / (da - db);
+                    Vec3 pa = mesh.vertex(a).position;
+                    Vec3 pb = mesh.vertex(b).position;
+                    Vec3 inter = pa.lerp(pb, t);
+                    int vi = mesh.addVertex(inter);
+                    outPos.add(vi);
+                    outNeg.add(vi);
+                }
+            }
+            // dedupe consecutive
+            outPos = dedupeSeq(outPos);
+            outNeg = dedupeSeq(outNeg);
+            if (outPos.size() >= 3) newFaces.add(outPos.stream().mapToInt(Integer::intValue).toArray());
+            if (outNeg.size() >= 3) newFaces.add(outNeg.stream().mapToInt(Integer::intValue).toArray());
+        }
+        if (cuts > 0) {
+            mesh.clearFaces();
+            for (int[] f : newFaces) mesh.addFace(f);
+            mesh.rebuild();
+            mergeVerticesByDistance(mesh, 1e-6);
+        }
+        return cuts;
+    }
+
+    private static java.util.List<Integer> dedupeSeq(java.util.List<Integer> in) {
+        java.util.List<Integer> out = new java.util.ArrayList<>();
+        for (Integer v : in) {
+            if (out.isEmpty() || !out.get(out.size()-1).equals(v)) out.add(v);
+        }
+        if (out.size() > 1 && out.get(0).equals(out.get(out.size()-1))) out.remove(out.size()-1);
+        return out;
+    }
+
     /** Append {@code other} into {@code target} (indices offset); rebuild. */
     public static void merge(Mesh target, Mesh other) {
         int base = target.vertexCount();

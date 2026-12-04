@@ -189,6 +189,14 @@ public final class MainFrame extends JFrame {
         mesh.add(meshItem("Origin to Geometry", "Origin to Geometry", MeshOps::originToGeometry));
         mesh.add(meshItem("Recalculate Normals", "Recalculate Normals", MeshOps::recalculateNormals));
         mesh.add(meshItem("Triangulate", "Triangulate", MeshOps::triangulate));
+        mesh.add(item("Knife Cut (Plane)...", 0, 0, e -> {
+            String axis = JOptionPane.showInputDialog(this, "Axis (X/Y/Z)", "X");
+            if (axis == null) return;
+            double offset = askDouble("Plane offset", 0.0);
+            com.threedjava.math.Vec3 n = "Y".equalsIgnoreCase(axis) ? new com.threedjava.math.Vec3(0,1,0) : "Z".equalsIgnoreCase(axis) ? new com.threedjava.math.Vec3(0,0,1) : new com.threedjava.math.Vec3(1,0,0);
+            com.threedjava.math.Vec3 p = n.mul(offset);
+            applyMeshOp("Knife Cut", m -> MeshOps.knifePlane(m, p, n));
+        }));
         mesh.add(meshItem("Loop Cut (selected edge)", "Loop Cut", m -> {
             int seed = -1;
             for (com.threedjava.mesh.Edge e : m.edges()) if (e.selected) { seed = e.id; break; }

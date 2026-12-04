@@ -67,12 +67,22 @@ public final class SelfTest {
         testTwoAtoms();
         testIoImportExport();
         testSceneIoMaterial();
+        testKnifePlane();
         testRenderFrame();
 
         System.out.println("== passed=" + passed + " failed=" + failed + " ==");
         if (failed == 0) System.out.println("ALL SELF-TESTS PASSED");
         else System.out.println("SELF-TESTS FAILED");
         return failed;
+    }
+
+    private static void testKnifePlane() {
+        com.threedjava.mesh.Mesh m = com.threedjava.mesh.PrimitiveFactory.cube(2.0);
+        int before = m.faceCount();
+        int cuts = com.threedjava.mesh.MeshOps.knifePlane(m, new com.threedjava.math.Vec3(0,0,0), new com.threedjava.math.Vec3(1,0,0));
+        check(cuts > 0, "knife plane cuts cube");
+        check(m.faceCount() >= before, "knife plane keeps/splits faces");
+        checkNoDegenerate(m, "knife plane");
     }
 
     private static void testSceneIoMaterial() {
