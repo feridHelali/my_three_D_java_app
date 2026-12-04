@@ -25,6 +25,7 @@ public final class Gizmo {
     private int margin = 12;
     private Corner corner = Corner.TOP_RIGHT;
     private Mode mode = Mode.MOVE;
+    private Handle activeHandle = Handle.NONE;
 
     public int size() { return size; }
     public void setSize(int size) { this.size = Math.max(16, size); }
@@ -32,6 +33,8 @@ public final class Gizmo {
     public void setCorner(Corner corner) { this.corner = corner == null ? Corner.TOP_RIGHT : corner; }
     public Mode mode() { return mode; }
     public void setMode(Mode mode) { this.mode = mode == null ? Mode.MOVE : mode; }
+    public Handle activeHandle() { return activeHandle; }
+    public void setActiveHandle(Handle h) { this.activeHandle = h == null ? Handle.NONE : h; }
 
     public int[] origin(int w, int h) {
         int ox, oy;
@@ -57,16 +60,18 @@ public final class Gizmo {
         g.setColor(new Color(0, 0, 0, 0x40));
         g.fillRoundRect(ox - len - 4, oy - len - 4, size + 8, size + 8, 6, 6);
 
-        g.setStroke(new BasicStroke(2.0f));
         int[] ex = axisEnd(ox, oy, len, Vec3.UNIT_X, cam);
         int[] ey = axisEnd(ox, oy, len, Vec3.UNIT_Y, cam);
         int[] ez = axisEnd(ox, oy, len, Vec3.UNIT_Z, cam);
-        drawAxis(g, ox, oy, ex[0], ex[1], X_COLOR, 'X');
-        drawAxis(g, ox, oy, ey[0], ey[1], Y_COLOR, 'Y');
-        drawAxis(g, ox, oy, ez[0], ez[1], Z_COLOR, 'Z');
+        g.setStroke(new BasicStroke(activeHandle == Handle.X ? 3.5f : 2.0f));
+        drawAxis(g, ox, oy, ex[0], ex[1], activeHandle == Handle.X ? Color.WHITE : X_COLOR, 'X');
+        g.setStroke(new BasicStroke(activeHandle == Handle.Y ? 3.5f : 2.0f));
+        drawAxis(g, ox, oy, ey[0], ey[1], activeHandle == Handle.Y ? Color.WHITE : Y_COLOR, 'Y');
+        g.setStroke(new BasicStroke(activeHandle == Handle.Z ? 3.5f : 2.0f));
+        drawAxis(g, ox, oy, ez[0], ez[1], activeHandle == Handle.Z ? Color.WHITE : Z_COLOR, 'Z');
 
-        g.setColor(Color.WHITE);
-        int r = 3;
+        g.setColor(activeHandle == Handle.CENTER ? Color.YELLOW : Color.WHITE);
+        int r = activeHandle == Handle.CENTER ? 4 : 3;
         g.fillRect(ox - r, oy - r, r * 2, r * 2);
 
         g.setColor(Color.WHITE);

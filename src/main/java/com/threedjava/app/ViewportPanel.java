@@ -84,6 +84,7 @@ public final class ViewportPanel extends JPanel {
                     if (e.getButton() == MouseEvent.BUTTON3) {
                         transforming.cancel();
                         transforming = null;
+                        gizmo.setActiveHandle(com.threedjava.render.Gizmo.Handle.NONE);
                         setCursor(Cursor.getDefaultCursor());
                         repaint(); onChange.run();
                     }
@@ -95,6 +96,7 @@ public final class ViewportPanel extends JPanel {
                             e.getX(), e.getY(), Math.max(1, getWidth()), Math.max(1, getHeight()), scene.camera());
                     SceneObject sel = scene.active();
                     if (h != com.threedjava.render.Gizmo.Handle.NONE && sel != null && sel.selected) {
+                        gizmo.setActiveHandle(h);
                         transforming = new TransformSession(sel, gizmoMode(), axisForHandle(h), snapBase);
                         transformStartX = e.getX();
                         transformStartY = e.getY();
@@ -117,6 +119,7 @@ public final class ViewportPanel extends JPanel {
                 if (transforming != null) {
                     transforming.commit(commandStack);
                     transforming = null;
+                    gizmo.setActiveHandle(com.threedjava.render.Gizmo.Handle.NONE);
                     repaint(); onChange.run();
                 }
                 setCursor(Cursor.getDefaultCursor());
@@ -281,6 +284,7 @@ public final class ViewportPanel extends JPanel {
             // confirm current transform, then start new mode
             transforming.commit(commandStack);
         }
+        gizmo.setActiveHandle(com.threedjava.render.Gizmo.Handle.NONE);
         transforming = new TransformSession(sel, mode, null, snapBase);
         transformStartX = lastX;
         transformStartY = lastY;
@@ -292,7 +296,7 @@ public final class ViewportPanel extends JPanel {
 
     /** Constrain active transform to an axis (X/Y/Z), or null. */
     public void setTransformAxis(Axis axis) { if (transforming != null) transforming.setAxis(axis); }
-    public void cancelTransform() { if (transforming != null) { transforming.cancel(); transforming = null; repaint(); } }
+    public void cancelTransform() { if (transforming != null) { transforming.cancel(); transforming = null; gizmo.setActiveHandle(com.threedjava.render.Gizmo.Handle.NONE); repaint(); } }
 
     private boolean isRightDrag(MouseEvent e) {
         return e.getButton() == MouseEvent.BUTTON3
