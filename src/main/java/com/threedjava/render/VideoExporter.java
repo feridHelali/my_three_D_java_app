@@ -12,7 +12,18 @@ public final class VideoExporter {
 
     public static String ffmpegCommand() {
         // prefer bundled ffmpeg (embedded in app) then PATH
-        String[] candidates = {"tools/ffmpeg", "./tools/ffmpeg", "ffmpeg"};
+        String jarDir = "";
+        try {
+            java.net.URL loc = VideoExporter.class.getProtectionDomain().getCodeSource().getLocation();
+            if (loc != null) jarDir = new java.io.File(loc.toURI()).getParent();
+        } catch (Exception ignored) { }
+        String[] candidates = {
+            "tools/ffmpeg",
+            "./tools/ffmpeg",
+            jarDir + "/tools/ffmpeg",
+            jarDir + "/ffmpeg",
+            "ffmpeg"
+        };
         for (String c : candidates) {
             try {
                 java.io.File f = new java.io.File(c);
