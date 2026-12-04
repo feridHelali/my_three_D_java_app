@@ -31,6 +31,10 @@ public final class WireframeRenderer implements Renderer {
     private int[] zPixels;
     private int zW, zH;
     private java.awt.image.BufferedImage zImg;
+    // shadow map (basic)
+    private float[] shadowDepth;
+    private int shadowSize = 512;
+    private Mat4 shadowVP = Mat4.identity();
 
     @Override public void render(Scene scene, Viewport viewport, Graphics2D g) {
         if (viewport.width <= 0 || viewport.height <= 0) return;
@@ -49,6 +53,7 @@ public final class WireframeRenderer implements Renderer {
 
         boolean useZ = renderMode == com.threedjava.render.RenderMode.SOLID;
         if (useZ) beginZBuffer(viewport.width, viewport.height);
+        if (useZ && style.shadows) buildShadowMap(scene);
         for (SceneObject obj : scene.objects()) {
             if (!obj.visible) continue;
             renderObject(scene, obj, viewport, vp, g, useZ, useZ ? 1 : 0);
@@ -62,6 +67,87 @@ public final class WireframeRenderer implements Renderer {
         }
 
         g.setRenderingHints(hints);
+    }
+
+    private void buildShadowMap(Scene scene) {
+        shadowDepth = new float[shadowSize * shadowSize];
+        java.util.Arrays.fill(shadowDepth, Float.POSITIVE_INFINITY);
+        Vec3 lightDir = new Vec3(-0.4, -0.3, -0.85).normalized(); // shine direction
+        for (com.threedjava.rendering.Light l : lights) {
+            if (l.type == com.threedjava.rendering.Light.Type.DIRECTIONAL) { lightDir = l.direction.normalized(); break; }
+        }
+        // light looks toward scene center along lightDir
+        com.threedjava.math.Bounds b = scene.worldBounds();
+        Vec3 center = b.isEmpty() ? Vec3.ZERO : b.center();
+        double r = b.isEmpty() ? 10 : Math.max(10, b.radius() * 2.0);
+        Vec3 lightPos = center.sub(lightDir.mul(r));
+        Vec3 up = Math.abs(lightDir.dot(Vec3.UNIT_Y)) > 0.9 ? Vec3.UNIT_Z : Vec3.UNIT_Y;
+        Mat4 view = Mat4.lookAt(lightPos, center, up);
+        Mat4 proj = Mat4.orthographic(-r, r, -r, r, 0.1, r * 4.0);
+        shadowVP = proj.multiply(view);
+
+        // rasterize scene into shadow depth
+        for (SceneObject obj : scene.objects()) {
+            if (!obj.visible) continue;
+            Mesh mesh = obj.mesh; mesh.rebuild();
+            Mat4 model = obj.modelMatrix();
+            int n = mesh.vertexCount();
+            ScreenPoint[] pts = new ScreenPoint[n];
+            for (int i = 0; i < n; i++) {
+                pts[i] = projectToShadow(mesh.vertex(i).position, shadowVP, model);
+            }
+            for (com.threedjava.mesh.Face f : mesh.faces()) {
+                int[] vIds = f.verts;
+                for (int i = 1; i + 1 < vIds.length; i++) {
+                    ScreenPoint sa = pts[vIds[0]], sb = pts[vIds[i]], sc = pts[vIds[i+1]];
+                    if (sa.behindCamera || sb.behindCamera || sc.behindCamera) continue;
+                    rasterizeShadowTri(sa, sb, sc);
+                }
+            }
+        }
+    }
+
+    private ScreenPoint projectToShadow(Vec3 local, Mat4 vp, Mat4 model) {
+        Vec3 world = model.transformPoint(local);
+        Vec3 clip = vp.transformPoint(world);
+        double x = (clip.x * 0.5 + 0.5) * (shadowSize - 1);
+        double y = (1.0 - (clip.y * 0.5 + 0.5)) * (shadowSize - 1);
+        return new ScreenPoint(x, y, clip.z, false);
+    }
+
+    private void rasterizeShadowTri(ScreenPoint a, ScreenPoint b, ScreenPoint c) {
+        int minX = Math.max(0, (int) Math.floor(Math.min(a.x, Math.min(b.x, c.x))));
+        int maxX = Math.min(shadowSize - 1, (int) Math.ceil(Math.max(a.x, Math.max(b.x, c.x))));
+        int minY = Math.max(0, (int) Math.floor(Math.min(a.y, Math.min(b.y, c.y))));
+        int maxY = Math.min(shadowSize - 1, (int) Math.ceil(Math.max(a.y, Math.max(b.y, c.y))));
+        double area = edgeFn(a.x, a.y, b.x, b.y, c.x, c.y);
+        if (Math.abs(area) < 1e-8) return;
+        for (int y = minY; y <= maxY; y++) {
+            for (int x = minX; x <= maxX; x++) {
+                double px = x + 0.5, py = y + 0.5;
+                double w0 = edgeFn(b.x, b.y, c.x, c.y, px, py);
+                double w1 = edgeFn(c.x, c.y, a.x, a.y, px, py);
+                double w2 = edgeFn(a.x, a.y, b.x, b.y, px, py);
+                if ((w0 >= 0 && w1 >= 0 && w2 >= 0 && area > 0) || (w0 <= 0 && w1 <= 0 && w2 <= 0 && area < 0)) {
+                    w0 /= area; w1 /= area; w2 /= area;
+                    float depth = (float) (w0 * a.depth + w1 * b.depth + w2 * c.depth);
+                    int idx = y * shadowSize + x;
+                    if (depth < shadowDepth[idx]) shadowDepth[idx] = depth;
+                }
+            }
+        }
+    }
+
+    private boolean inShadow(Vec3 worldPos) {
+        if (shadowDepth == null || !style.shadows) return false;
+        Vec3 clip = shadowVP.transformPoint(worldPos);
+        double sx = (clip.x * 0.5 + 0.5) * (shadowSize - 1);
+        double sy = (1.0 - (clip.y * 0.5 + 0.5)) * (shadowSize - 1);
+        int ix = (int) Math.round(sx), iy = (int) Math.round(sy);
+        if (ix < 0 || iy < 0 || ix >= shadowSize || iy >= shadowSize) return false;
+        float d = (float) clip.z;
+        float bias = 0.002f;
+        return d - bias > shadowDepth[iy * shadowSize + ix];
     }
 
     private void beginZBuffer(int w, int h) {
@@ -122,7 +208,10 @@ public final class WireframeRenderer implements Renderer {
                             Vec3 fn = model.transformVector(f.normal).normalized();
                             n0 = fn; n1 = fn; n2 = fn;
                         }
-                        rasterizeTri(a, b, c, n0, n1, n2, base, solid);
+                        Vec3 wp0 = model.transformPoint(mesh.vertex(vIds[0]).position);
+                        Vec3 wp1 = model.transformPoint(mesh.vertex(vIds[i]).position);
+                        Vec3 wp2 = model.transformPoint(mesh.vertex(vIds[i + 1]).position);
+                        rasterizeTri(a, b, c, n0, n1, n2, wp0, wp1, wp2, base, solid);
                     } else {
                         java.awt.Color fc = base;
                         if (solid) {
@@ -189,6 +278,7 @@ public final class WireframeRenderer implements Renderer {
 
     private void rasterizeTri(ScreenPoint a, ScreenPoint b, ScreenPoint c,
                                Vec3 n0, Vec3 n1, Vec3 n2,
+                               Vec3 wp0, Vec3 wp1, Vec3 wp2,
                                java.awt.Color base, boolean shaded) {
         int minX = Math.max(0, (int) Math.floor(Math.min(a.x, Math.min(b.x, c.x))));
         int maxX = Math.min(zW - 1, (int) Math.ceil(Math.max(a.x, Math.max(b.x, c.x))));
@@ -214,7 +304,11 @@ public final class WireframeRenderer implements Renderer {
                                     n0.x * w0 + n1.x * w1 + n2.x * w2,
                                     n0.y * w0 + n1.y * w1 + n2.y * w2,
                                     n0.z * w0 + n1.z * w1 + n2.z * w2).normalized();
-                            zPixels[idx] = shadeColorLit(base, n).getRGB();
+                            Vec3 worldPos = new Vec3(
+                                    wp0.x * w0 + wp1.x * w1 + wp2.x * w2,
+                                    wp0.y * w0 + wp1.y * w1 + wp2.y * w2,
+                                    wp0.z * w0 + wp1.z * w1 + wp2.z * w2);
+                            zPixels[idx] = shadeColorLit(base, n, worldPos).getRGB();
                         } else {
                             zPixels[idx] = baseRgb;
                         }
@@ -266,28 +360,30 @@ public final class WireframeRenderer implements Renderer {
         g.drawLine((int) Math.round(pa.x), (int) Math.round(pa.y), (int) Math.round(pb.x), (int) Math.round(pb.y));
     }
 
-    private java.awt.Color shadeColorLit(java.awt.Color base, Vec3 normal) {
+    private java.awt.Color shadeColorLit(java.awt.Color base, Vec3 normal) { return shadeColorLit(base, normal, null); }
+
+    private java.awt.Color shadeColorLit(java.awt.Color base, Vec3 normal, Vec3 worldPos) {
         Vec3 albedo = new Vec3(base.getRed()/255.0, base.getGreen()/255.0, base.getBlue()/255.0);
         Vec3 sum = new Vec3(0,0,0);
         double ambient = 0.0;
         boolean hasLight = false;
+        boolean shadowed = worldPos != null && inShadow(worldPos);
         for (com.threedjava.rendering.Light l : lights) {
             hasLight = true;
             if (l.type == com.threedjava.rendering.Light.Type.AMBIENT) {
                 ambient += l.intensity;
                 sum = sum.add(albedo.mul(l.color).mul(l.intensity));
             } else if (l.type == com.threedjava.rendering.Light.Type.DIRECTIONAL) {
+                if (shadowed) continue; // simple: directional light shadowed
                 Vec3 lc = l.color.mul(l.intensity);
                 sum = sum.add(com.threedjava.rendering.ShadingModel.lambert(normal, l.direction, lc, albedo, 1.0, 0.0));
             } else {
-                // point/spot: treat as directional from position for now (scaffold)
                 Vec3 dir = l.direction;
                 Vec3 lc = l.color.mul(l.intensity);
                 sum = sum.add(com.threedjava.rendering.ShadingModel.lambert(normal, dir, lc, albedo, 1.0, 0.0));
             }
         }
         if (!hasLight) sum = albedo;
-        // ensure some ambient floor
         sum = sum.add(albedo.mul(Math.max(0.0, 0.18 - ambient)));
         sum = sum.clamp(0, 1);
         int rr = (int) Math.max(0, Math.min(255, sum.x * 255));

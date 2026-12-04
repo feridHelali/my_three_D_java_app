@@ -8,6 +8,7 @@ public final class RenderStyle {
     public boolean flatFill = false;      // optional UNLIT flat fill; never shadows
     public boolean smoothShading = true;  // smooth (vertex normals) vs flat (face normal)
     public boolean backfaceCulling = false; // hide backfaces in solid mode
+    public boolean shadows = false;         // simple shadow map (S11)
     public boolean grid = true;
     public boolean axes = true;
     public boolean vertices = true;
