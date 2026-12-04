@@ -173,7 +173,7 @@ public final class McpServer {
                 case "render_png_sequence" -> {
                     java.nio.file.Path dir = java.nio.file.Path.of(a.getString("path", "/tmp/opencode/frames"));
                     int start=(int)a.getNumber("start",0), end=(int)a.getNumber("end", Math.min(animation.frameCount, start+30));
-                    int w=(int)a.getNumber("width",320), h=(int)a.getNumber("height",240);
+                    int w=evenDim((int)a.getNumber("width",320)), h=evenDim((int)a.getNumber("height",240));
                     com.threedjava.render.WireframeRenderer r = new com.threedjava.render.WireframeRenderer();
                     if ("SOLID".equals(renderMode)) { r.renderMode = com.threedjava.render.RenderMode.SOLID; r.style.flatFill=true; }
                     else if ("EDIT".equals(renderMode)) { r.renderMode = com.threedjava.render.RenderMode.EDIT; }
@@ -184,7 +184,7 @@ public final class McpServer {
                 case "render_mp4" -> {
                     java.nio.file.Path outMp4 = java.nio.file.Path.of(a.getString("path", "/tmp/opencode/render.mp4"));
                     int start=(int)a.getNumber("start",0), end=(int)a.getNumber("end", Math.min(animation.frameCount, start+30));
-                    int w=(int)a.getNumber("width",320), h=(int)a.getNumber("height",240);
+                    int w=evenDim((int)a.getNumber("width",320)), h=evenDim((int)a.getNumber("height",240));
                     java.nio.file.Path dir = java.nio.file.Files.createTempDirectory("tdj_mcp_render");
                     com.threedjava.render.WireframeRenderer r = new com.threedjava.render.WireframeRenderer();
                     if ("SOLID".equals(renderMode)) { r.renderMode = com.threedjava.render.RenderMode.SOLID; r.style.flatFill=true; }
@@ -216,6 +216,8 @@ public final class McpServer {
         m.put("name", new Json.Str(name)); m.put("description", new Json.Str(desc)); m.put("inputSchema", inputSchema);
         return new Json.Obj(m);
     }
+
+    private static int evenDim(int v) { int n = Math.max(2, v); return (n % 2 == 0) ? n : n + 1; }
 
     private static Json.Obj schema(Map<String, Json> props) { return new Json.Obj(Map.of("type", new Json.Str("object"), "properties", new Json.Obj(props))); }
     private static Json.Obj prop(String type, String desc) { return new Json.Obj(Map.of("type", new Json.Str(type), "description", new Json.Str(desc))); }

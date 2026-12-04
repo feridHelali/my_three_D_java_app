@@ -727,8 +727,8 @@ public final class MainFrame extends JFrame {
             int start = (Integer) startSp.getValue();
             int end = (Integer) endSp.getValue();
             int fps = (Integer) fpsSp.getValue();
-            int w = (Integer) wSp.getValue();
-            int h = (Integer) hSp.getValue();
+            int w = even((Integer) wSp.getValue());
+            int h = even((Integer) hSp.getValue());
             boolean mp4 = format.getSelectedIndex() == 0;
             String out = outField.getText().trim();
             javax.swing.SwingWorker<Void, Integer> worker = new javax.swing.SwingWorker<Void, Integer>() {
@@ -807,6 +807,8 @@ public final class MainFrame extends JFrame {
         dlg.setLocationRelativeTo(this);
         dlg.setVisible(true);
     }
+
+    private static int even(int v) { int n = Math.max(2, v); return (n % 2 == 0) ? n : n + 1; }
 
     private void renderFramesToDir(java.nio.file.Path dir, int start, int end, int w, int h,
             java.util.function.IntConsumer onProgress, java.util.function.BooleanSupplier cancelled) throws Exception {
