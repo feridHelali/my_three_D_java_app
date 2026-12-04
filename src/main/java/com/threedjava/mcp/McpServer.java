@@ -199,6 +199,8 @@ public final class McpServer {
                     com.threedjava.render.WireframeRenderer r = new com.threedjava.render.WireframeRenderer();
                     if ("SOLID".equals(renderMode)) { r.renderMode = com.threedjava.render.RenderMode.SOLID; r.style.flatFill=true; }
                     else if ("EDIT".equals(renderMode)) { r.renderMode = com.threedjava.render.RenderMode.EDIT; }
+                    if (!solarBodies.isEmpty()) com.threedjava.demo.SolarSystemDemo.applyFrame(solarBodies, animation.currentFrame, animation.frameCount);
+                    SceneObject act=scene.active(); if(act!=null && !animation.keyframes().isEmpty()) animation.applyCurrentTo(act);
                     java.awt.image.BufferedImage img = com.threedjava.render.FrameRenderer.render(scene, r, w, h);
                     if (outP.getParent()!=null) java.nio.file.Files.createDirectories(outP.getParent());
                     javax.imageio.ImageIO.write(img, "png", outP.toFile());
