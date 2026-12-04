@@ -180,8 +180,18 @@ public final class MainFrame extends JFrame {
         elemCmds.add(meshItem("Flip Selected Faces", "Flip Face", MeshOps::flipSelectedFaces));
         elemCmds.add(meshItem("Extrude Selected Faces", "Extrude Face", m -> MeshOps.extrudeSelectedFaces(m, 0.25)));
         elemCmds.add(meshItem("Inset Selected Faces", "Inset Face", m -> MeshOps.insetSelectedFaces(m, 0.15)));
-        elemCmds.add(meshItem("Fill Hole (from boundary edge)", "Fill Hole", m -> MeshOps.fillHole(m, 0)));
+        elemCmds.add(meshItem("Fill Hole (from boundary edge)", "Fill Hole", m -> {
+            int seed = -1;
+            for (com.threedjava.mesh.Edge e : m.edges()) if (e.selected && e.isBoundary()) { seed = e.id; break; }
+            if (seed < 0) for (com.threedjava.mesh.Edge e : m.edges()) if (e.isBoundary()) { seed = e.id; break; }
+            if (seed >= 0) MeshOps.fillHole(m, seed);
+        }));
         view.add(elemCmds);
+        JMenu orientMenu = new JMenu("Transform Orientation");
+        for (com.threedjava.scene.TransformOrientation o : com.threedjava.scene.TransformOrientation.values()) {
+            orientMenu.add(item(o.label(), 0, 0, e -> { scene.setOrientation(o); viewportPanel.repaint(); }));
+        }
+        view.add(orientMenu);
         // 3-axis gizmo mode
         JMenu gizmoMenu = new JMenu("Gizmo");
         gizmoMenu.add(item("Move", 0, 0, e -> { viewportPanel.gizmo().setMode(com.threedjava.render.Gizmo.Mode.MOVE); viewportPanel.repaint(); }));

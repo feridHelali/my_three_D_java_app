@@ -13,7 +13,7 @@ Focus: control, rendering, editing, one element selection.
 - [ ] vertex/edge/face selection. 
 - [ ] element transforms. 
 - [x] delete selected vertices/faces in EDIT mode (menu Delete); MeshOps.deleteSelectedFaces/Vertices. 
-- [ ] apply orientation in `TransformSession`. 
+- [x] apply orientation in TransformSession (LOCAL axis constraint) + Scene.orientation + menu. 
 - [ ] orient faces. 
 - [ ] align-to-view/face. 
 - [ ] snapping + pivot. 
@@ -25,7 +25,7 @@ Focus: control, rendering, editing, one element selection.
 
 ## designDocs/sprint-04/tasks.md
 - [ ] full individual-arrow drag. 
-- [ ] apply orientation in `TransformSession`. 
+- [x] apply orientation in TransformSession (LOCAL axis constraint) + Scene.orientation + menu. 
 - [ ] hole/window/door cuts (needs boolean S05). 
 
 ## designDocs/sprint-05/tasks.md

@@ -17,6 +17,7 @@ public final class Scene {
     private SceneObject active;
     private EditMode editMode = EditMode.OBJECT;
     private ElementMode elementMode = ElementMode.VERTEX;
+    private TransformOrientation orientation = TransformOrientation.GLOBAL;
     private final Cursor3D cursor = new Cursor3D();
     private Pivot pivot = Pivot.OBJECT_ORIGIN;
 
@@ -27,6 +28,8 @@ public final class Scene {
     public void setEditMode(EditMode mode) { this.editMode = mode; }
     public ElementMode elementMode() { return elementMode; }
     public void setElementMode(ElementMode mode) { this.elementMode = mode; }
+    public TransformOrientation orientation() { return orientation; }
+    public void setOrientation(TransformOrientation o) { this.orientation = o == null ? TransformOrientation.GLOBAL : o; }
 
     public SceneObject add(SceneObject obj) {
         objects.add(obj);

@@ -8,6 +8,7 @@ import com.threedjava.mesh.Face;
 import com.threedjava.mesh.Vertex;
 import com.threedjava.scene.SceneObject;
 import com.threedjava.scene.Transform;
+import com.threedjava.scene.TransformOrientation;
 
 import java.util.LinkedHashSet;
 import java.util.Set;
@@ -29,6 +30,7 @@ public final class TransformSession {
     private final double snapIncrementDeg;
     private final double snapGrid;
     private final RotationController rotation = new RotationController();
+    private TransformOrientation orientation = TransformOrientation.GLOBAL;
 
     // element-mode: transform selected mesh vertices instead of object transform
     private final boolean elementMode;
@@ -37,6 +39,10 @@ public final class TransformSession {
     private final Vec3 elementCenterLocal;
 
     public TransformSession(SceneObject object, Mode mode, Axis axis, boolean snap) {
+        this(object, mode, axis, snap, TransformOrientation.GLOBAL);
+    }
+
+    public TransformSession(SceneObject object, Mode mode, Axis axis, boolean snap, TransformOrientation orientation) {
         this.object = object;
         this.before = object.transform.copy();
         this.mode = mode;
@@ -44,6 +50,7 @@ public final class TransformSession {
         this.snap = snap;
         this.snapIncrementDeg = rotation.snapIncrementDeg;
         this.snapGrid = 1.0;
+        this.orientation = orientation == null ? TransformOrientation.GLOBAL : orientation;
 
         int[] verts = collectSelectedVerts(object);
         this.elementMode = verts.length > 0;
@@ -76,6 +83,8 @@ public final class TransformSession {
     public Axis axis() { return axis; }
     public boolean snap() { return snap; }
     public boolean elementMode() { return elementMode; }
+    public TransformOrientation orientation() { return orientation; }
+    public void setOrientation(TransformOrientation o) { this.orientation = o == null ? TransformOrientation.GLOBAL : o; }
     public void setAxis(Axis axis) { this.axis = axis; }
     public void clearAxis() { this.axis = null; }
     public void setSnap(boolean snap) { this.snap = snap; }
@@ -184,9 +193,20 @@ public final class TransformSession {
         return v.mul(c).add(axis.cross(v).mul(s)).add(axis.mul(axis.dot(v) * (1 - c)));
     }
 
+    private Vec3 axisVector() {
+        Vec3 a = switch (axis == null ? Axis.X : axis) {
+            case X -> Vec3.UNIT_X; case Y -> Vec3.UNIT_Y; case Z -> Vec3.UNIT_Z;
+        };
+        if (orientation == TransformOrientation.LOCAL) {
+            // object local axis in world space
+            a = object.modelMatrix().transformVector(a).normalized();
+        }
+        return a;
+    }
+
     private Vec3 constrainVector(Vec3 v) {
         if (axis == null) return v;
-        Vec3 a = switch (axis) { case X -> Vec3.UNIT_X; case Y -> Vec3.UNIT_Y; case Z -> Vec3.UNIT_Z; };
+        Vec3 a = axisVector();
         return a.mul(v.dot(a));
     }
 
