@@ -10,6 +10,7 @@ SRC_TEST="tests"
 OUT="build/classes"
 TEST_OUT="build/test-classes"
 
+rm -rf "$OUT" "$TEST_OUT"
 mkdir -p "$OUT" "$TEST_OUT" build
 
 # ---- main ----

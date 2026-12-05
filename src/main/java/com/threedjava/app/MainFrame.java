@@ -1138,10 +1138,13 @@ public final class MainFrame extends JFrame {
             timelinePanel.syncUi();
             viewportPanel.repaint();
         }));
-        Thread t = new Thread(() -> { try { server.serveTcp(port); } catch (Exception e) { e.printStackTrace(); } }, "mcp-tcp");
+        Thread t = new Thread(() -> {
+            try { server.serveTcp(port); }
+            catch (java.net.BindException e) { System.err.println("MCP TCP port " + port + " already in use (is another server running?). Skipping MCP TCP."); }
+            catch (Exception e) { System.err.println("MCP TCP server error: " + e.getMessage()); }
+        }, "mcp-tcp");
         t.setDaemon(true);
         t.start();
-        System.err.println("MCP TCP server started on port " + port);
     }
 
     private void addSolarSystemDemo() {
