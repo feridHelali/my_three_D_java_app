@@ -638,6 +638,7 @@ public final class ViewportPanel extends JPanel {
         else if (c == 7) execute(new com.threedjava.edit.MeshEditCommand(obj, "UV Box", m -> com.threedjava.mesh.MeshOps.uvProjectBox(m, 1.0)));
         else if (c == 8) execute(new com.threedjava.edit.MeshEditCommand(obj, "Delete Loose", m -> com.threedjava.mesh.MeshOps.deleteLooseVertices(m)));
         else if (c == 9) { com.threedjava.mesh.MeshOps.selectSharpEdges(obj.mesh, 30.0); repaint(); onChange.run(); }
+        else if (c == 10) { String sv = javax.swing.JOptionPane.showInputDialog(this, "Slide factor (-1..1):", "0.1"); if (sv!=null) { try { final double f = Double.parseDouble(sv.trim()); execute(new com.threedjava.edit.MeshEditCommand(obj, "Edge Slide", m -> com.threedjava.mesh.MeshOps.edgeSlideSelected(m, f))); } catch(Exception ignored){} } }
     }
 
     public void extrudeSelected() {

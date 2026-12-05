@@ -590,6 +590,32 @@ public final class MeshOps {
         return true;
     }
 
+    /** Slide selected vertices along their dominant connected edge (MVP edge/vertex slide). factor -1..1 */
+    public static void edgeSlideSelected(Mesh mesh, double factor) {
+        mesh.rebuild();
+        java.util.Map<Integer, java.util.List<Integer>> adj = new java.util.HashMap<>();
+        for (Edge e : mesh.edges()) {
+            adj.computeIfAbsent(e.a, k -> new java.util.ArrayList<>()).add(e.b);
+            adj.computeIfAbsent(e.b, k -> new java.util.ArrayList<>()).add(e.a);
+        }
+        for (Vertex v : mesh.vertices()) {
+            if (!v.selected) continue;
+            java.util.List<Integer> ns = adj.get(v.id);
+            if (ns == null || ns.size() < 2) continue;
+            // pick two opposite neighbors: farthest pair
+            int bestA = ns.get(0), bestB = ns.get(1); double best = -1;
+            for (int i=0;i<ns.size();i++) for (int j=i+1;j<ns.size();j++) {
+                com.threedjava.math.Vec3 a=mesh.vertex(ns.get(i)).position, b=mesh.vertex(ns.get(j)).position;
+                double d = a.sub(b).length(); d = d*d; if (d > best) { best=d; bestA=ns.get(i); bestB=ns.get(j); }
+            }
+            com.threedjava.math.Vec3 a = mesh.vertex(bestA).position;
+            com.threedjava.math.Vec3 b = mesh.vertex(bestB).position;
+            com.threedjava.math.Vec3 dir = b.sub(a);
+            v.position = v.position.add(dir.mul(0.5 * factor));
+        }
+        mesh.rebuild();
+    }
+
     /** Select edge loop from a selected edge (quad loop). */
     public static int selectEdgeLoop(Mesh mesh) {
         mesh.rebuild();
