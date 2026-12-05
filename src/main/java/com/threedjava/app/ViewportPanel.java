@@ -248,6 +248,7 @@ public final class ViewportPanel extends JPanel {
         bind(root, "ctrl L", () -> { SceneObject obj = scene.active(); if (obj!=null && scene.editMode()==com.threedjava.scene.EditMode.EDIT){ execute(new com.threedjava.edit.MeshEditCommand(obj, "Select Linked", m -> com.threedjava.mesh.MeshOps.selectLinked(m))); } });
         bind(root, "alt F", () -> { SceneObject obj = scene.active(); if (obj!=null && scene.editMode()==com.threedjava.scene.EditMode.EDIT){ execute(new com.threedjava.edit.MeshEditCommand(obj, "Make Face", m -> com.threedjava.mesh.MeshOps.makeFaceFromSelected(m))); } });
         bind(root, "ctrl shift N", () -> { SceneObject obj = scene.active(); if (obj!=null){ execute(new com.threedjava.edit.MeshEditCommand(obj, "Recalculate Normals", m -> com.threedjava.mesh.MeshOps.recalculateNormals(m))); } });
+        bind(root, "ctrl B", () -> bevelSelected());
     }
 
     private static void bind(JComponent root, String keyStroke, Runnable action) {
@@ -530,6 +531,19 @@ public final class ViewportPanel extends JPanel {
                 repaint(); onChange.run();
             }
         }
+    }
+
+    public void bevelSelected() {
+        SceneObject obj = scene.active();
+        if (obj == null) return;
+        String s = javax.swing.JOptionPane.showInputDialog(this, "Bevel amount,height:", "0.1,0.05");
+        if (s == null) return;
+        try {
+            String[] p = s.split(",");
+            final double amount = Double.parseDouble(p[0].trim());
+            final double height = p.length > 1 ? Double.parseDouble(p[1].trim()) : 0.0;
+            execute(new com.threedjava.edit.MeshEditCommand(obj, "Bevel", m -> com.threedjava.mesh.MeshOps.bevelSelectedFaces(m, amount, height)));
+        } catch (Exception ignored) {}
     }
 
     public void loopCutSelectedEdge() {
