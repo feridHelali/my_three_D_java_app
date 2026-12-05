@@ -736,14 +736,47 @@ public final class MainFrame extends JFrame {
         if (sel == null) return;
         int idx = 0; try { idx = Integer.parseInt(sel.substring(0, sel.indexOf('.'))) - 1; } catch (Exception ignored) {}
         if (idx < 0 || idx >= o.modifiers.size()) return;
-        String[] actions = {"Toggle Enable", "Remove", "Move Up", "Move Down", "Cancel"};
+        String[] actions = {"Toggle Enable", "Edit Params", "Remove", "Move Up", "Move Down", "Cancel"};
         int a = JOptionPane.showOptionDialog(this, "Action for " + o.modifiers.get(idx).name(), "Modifier",
                 JOptionPane.DEFAULT_OPTION, JOptionPane.PLAIN_MESSAGE, null, actions, actions[0]);
-        if (a == 0) { /* toggle */ try { java.lang.reflect.Field f = o.modifiers.get(idx).getClass().getField("enabled"); f.setBoolean(o.modifiers.get(idx), !f.getBoolean(o.modifiers.get(idx))); } catch (Exception ignored) {} }
-        else if (a == 1) { o.modifiers.remove(idx); }
-        else if (a == 2 && idx > 0) { o.modifiers.add(idx-1, o.modifiers.remove(idx)); }
-        else if (a == 3 && idx < o.modifiers.size()-1) { o.modifiers.add(idx+1, o.modifiers.remove(idx)); }
+        if (a == 0) { try { java.lang.reflect.Field f = o.modifiers.get(idx).getClass().getField("enabled"); f.setBoolean(o.modifiers.get(idx), !f.getBoolean(o.modifiers.get(idx))); } catch (Exception ignored) {} }
+        else if (a == 1) { editModifierParams(o.modifiers.get(idx)); }
+        else if (a == 2) { o.modifiers.remove(idx); }
+        else if (a == 3 && idx > 0) { o.modifiers.add(idx-1, o.modifiers.remove(idx)); }
+        else if (a == 4 && idx < o.modifiers.size()-1) { o.modifiers.add(idx+1, o.modifiers.remove(idx)); }
         viewportPanel.repaint(); refreshOutliner(); refreshProps();
+    }
+
+    private void editModifierParams(com.threedjava.mesh.Modifier m) {
+        try {
+            if (m instanceof com.threedjava.mesh.ArrayModifier am) {
+                String s = JOptionPane.showInputDialog(this, "count,dx,dy,dz:", am.count + "," + am.offset.x + "," + am.offset.y + "," + am.offset.z);
+                if (s==null) return; String[] p=s.split(","); am.count=Integer.parseInt(p[0].trim()); am.offset=new com.threedjava.math.Vec3(Double.parseDouble(p[1].trim()), Double.parseDouble(p[2].trim()), Double.parseDouble(p[3].trim()));
+            } else if (m instanceof com.threedjava.mesh.BevelModifier bm) {
+                String s = JOptionPane.showInputDialog(this, "amount,height:", bm.amount + "," + bm.height);
+                if (s==null) return; String[] p=s.split(","); bm.amount=Double.parseDouble(p[0].trim()); bm.height=Double.parseDouble(p[1].trim());
+            } else if (m instanceof com.threedjava.mesh.SolidifyModifier sm) {
+                String s = JOptionPane.showInputDialog(this, "thickness:", String.valueOf(sm.thickness));
+                if (s==null) return; sm.thickness=Double.parseDouble(s.trim());
+            } else if (m instanceof com.threedjava.mesh.SubdivisionModifier sm) {
+                String s = JOptionPane.showInputDialog(this, "levels,catmullClark(true/false):", sm.levels + "," + sm.catmullClark);
+                if (s==null) return; String[] p=s.split(","); sm.levels=Integer.parseInt(p[0].trim()); sm.catmullClark = p.length>1 && Boolean.parseBoolean(p[1].trim());
+            } else if (m instanceof com.threedjava.mesh.SmoothModifier sm) {
+                String s = JOptionPane.showInputDialog(this, "iterations,factor:", sm.iterations + "," + sm.factor);
+                if (s==null) return; String[] p=s.split(","); sm.iterations=Integer.parseInt(p[0].trim()); sm.factor=Double.parseDouble(p[1].trim());
+            } else if (m instanceof com.threedjava.mesh.WeldModifier wm) {
+                String s = JOptionPane.showInputDialog(this, "epsilon:", String.valueOf(wm.epsilon));
+                if (s==null) return; wm.epsilon=Double.parseDouble(s.trim());
+            } else if (m instanceof com.threedjava.mesh.DisplaceModifier dm) {
+                String s = JOptionPane.showInputDialog(this, "strength,frequency:", dm.strength + "," + dm.frequency);
+                if (s==null) return; String[] p=s.split(","); dm.strength=Double.parseDouble(p[0].trim()); dm.frequency=Double.parseDouble(p[1].trim());
+            } else if (m instanceof com.threedjava.mesh.MirrorModifier mm) {
+                String s = JOptionPane.showInputDialog(this, "axis(X/Y/Z),mergeSeam(true/false):", mm.axis + "," + mm.mergeSeam);
+                if (s==null) return; String[] p=s.split(","); mm.axis=com.threedjava.mesh.Axis.valueOf(p[0].trim().toUpperCase()); mm.mergeSeam = p.length>1 && Boolean.parseBoolean(p[1].trim());
+            } else {
+                JOptionPane.showMessageDialog(this, "No editable params for " + m.name());
+            }
+        } catch (Exception ignored) {}
     }
 
     private void applyTransformActive(boolean loc, boolean rot, boolean scl) {
