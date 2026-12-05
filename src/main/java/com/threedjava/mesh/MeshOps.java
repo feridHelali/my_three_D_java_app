@@ -676,6 +676,38 @@ public final class MeshOps {
         return n - kept.size();
     }
 
+    /** Remove degenerate faces (too few unique verts, zero area, NaN coords). */
+    public static int cleanDegenerate(Mesh mesh) {
+        if (mesh == null) return 0;
+        mesh.rebuild();
+        int before = mesh.faceCount();
+        java.util.List<Face> keep = new java.util.ArrayList<>();
+        for (Face f : mesh.faces()) {
+            if (f.verts.length < 3) continue;
+            boolean bad = false;
+            java.util.HashSet<Integer> seen = new java.util.HashSet<>();
+            for (int vid : f.verts) {
+                if (vid < 0 || vid >= mesh.vertexCount() || !seen.add(vid)) { bad = true; break; }
+                com.threedjava.math.Vec3 p = mesh.vertex(vid).position;
+                if (Double.isNaN(p.x) || Double.isNaN(p.y) || Double.isNaN(p.z) || Double.isInfinite(p.x) || Double.isInfinite(p.y) || Double.isInfinite(p.z)) { bad = true; break; }
+            }
+            if (bad) continue;
+            // zero-area check (triangle fan)
+            double area2 = 0.0;
+            for (int i=1;i<f.verts.length-1;i++) {
+                com.threedjava.math.Vec3 a=mesh.vertex(f.verts[0]).position;
+                com.threedjava.math.Vec3 b=mesh.vertex(f.verts[i]).position;
+                com.threedjava.math.Vec3 c=mesh.vertex(f.verts[i+1]).position;
+                area2 += b.sub(a).cross(c.sub(a)).length();
+            }
+            if (area2 < 1e-12) continue;
+            keep.add(f);
+        }
+        mesh.faces().clear(); mesh.faces().addAll(keep);
+        mesh.rebuild();
+        return before - mesh.faceCount();
+    }
+
     /** Remove vertices not referenced by any face. */
     public static int deleteLooseVertices(Mesh mesh) {
         boolean[] used = new boolean[mesh.vertexCount()];
