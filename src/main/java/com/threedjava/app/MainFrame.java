@@ -148,6 +148,16 @@ public final class MainFrame extends JFrame {
         bind(im, am, "quickAdd", java.awt.event.KeyEvent.VK_A, java.awt.event.InputEvent.SHIFT_DOWN_MASK, () -> showQuickAddMenu());
         bind(im, am, "joinObjects", java.awt.event.KeyEvent.VK_J, java.awt.event.InputEvent.CTRL_DOWN_MASK, () -> joinSelectedObjects());
         bind(im, am, "helpHotkeys", java.awt.event.KeyEvent.VK_F1, 0, () -> showHotkeys());
+        bind(im, am, "toggleWireframe", java.awt.event.KeyEvent.VK_Z, java.awt.event.InputEvent.SHIFT_DOWN_MASK, () -> {
+            if (viewportPanel.renderer().renderMode == com.threedjava.render.RenderMode.WIREFRAME) {
+                viewportPanel.renderer().renderMode = com.threedjava.render.RenderMode.SOLID;
+                viewportPanel.renderer().style.flatFill = true;
+            } else {
+                viewportPanel.renderer().renderMode = com.threedjava.render.RenderMode.WIREFRAME;
+                viewportPanel.renderer().style.flatFill = false;
+            }
+            viewportPanel.repaint();
+        });
     }
 
     private void installOutlinerContextMenu() {
@@ -404,7 +414,7 @@ public final class MainFrame extends JFrame {
             "Edit: Tab edit mode, 1/2/3 Vertex/Edge/Face, A select toggle, Alt+A deselect, Ctrl+L select linked",
             "Mesh: E extrude, I inset, Ctrl+B bevel, Ctrl+R loop cut, K knife, M merge, P separate, Alt+F make face, Ctrl+Shift+N normals",
             "Objects: Shift+A add, Shift+D duplicate, X/Delete delete, H hide, Alt+H unhide, Shift+H hide unselected, Ctrl+J join, F2 rename",
-            "UI: N properties panel",
+            "UI: N properties panel, Shift+Z wireframe/solid toggle, F1 hotkeys",
             "MCP: run with --mcp-tcp <port> --log <file>"
         );
         javax.swing.JTextArea ta = new javax.swing.JTextArea(msg, 12, 70);
