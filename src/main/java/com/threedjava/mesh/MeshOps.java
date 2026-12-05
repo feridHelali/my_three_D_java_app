@@ -526,6 +526,18 @@ public final class MeshOps {
     }
 
     /** Delete selected faces. Returns number deleted. */
+    /** Create a face from selected vertices (3+). Order = selection order by vertex index (MVP). */
+    public static boolean makeFaceFromSelected(Mesh mesh) {
+        java.util.List<Integer> ids = new java.util.ArrayList<>();
+        for (Vertex v : mesh.vertices()) if (v.selected) ids.add(v.id);
+        if (ids.size() < 3) return false;
+        int[] face = new int[ids.size()];
+        for (int i = 0; i < ids.size(); i++) face[i] = ids.get(i);
+        mesh.addFace(face);
+        mesh.rebuild();
+        return true;
+    }
+
     /** Select all vertices/faces connected to currently selected vertices (flood fill). */
     public static void selectLinked(Mesh mesh) {
         java.util.Set<Integer> selected = new java.util.HashSet<>();
