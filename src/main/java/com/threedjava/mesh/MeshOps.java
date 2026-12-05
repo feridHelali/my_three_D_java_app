@@ -537,6 +537,52 @@ public final class MeshOps {
         double s = scale == 0 ? 1.0 : scale;
         for (Vertex v : mesh.vertices()) { v.u = v.position.x / s; v.v = v.position.y / s; }
     }
+    /** Merge vertices closer than epsilon (remove doubles). */
+    public static int weldByDistance(Mesh mesh, double epsilon) {
+        if (mesh == null) return 0;
+        mesh.rebuild();
+        double eps2 = epsilon * epsilon;
+        int n = mesh.vertexCount();
+        int[] map = new int[n];
+        for (int i=0;i<n;i++) map[i] = i;
+        for (int i=0;i<n;i++) {
+            if (map[i] != i) continue;
+            com.threedjava.math.Vec3 pi = mesh.vertex(i).position;
+            for (int j=i+1;j<n;j++) {
+                if (map[j] != j) continue;
+                com.threedjava.math.Vec3 d = mesh.vertex(j).position.sub(pi);
+                if (d.x*d.x + d.y*d.y + d.z*d.z <= eps2) map[j] = i;
+            }
+        }
+        // compact
+        java.util.Map<Integer,Integer> remap = new java.util.HashMap<>();
+        java.util.List<Vertex> kept = new java.util.ArrayList<>();
+        for (int i=0;i<n;i++) {
+            int root = map[i];
+            if (!remap.containsKey(root)) { remap.put(root, kept.size()); kept.add(mesh.vertex(root).copy()); }
+            remap.put(i, remap.get(root));
+        }
+        if (kept.size() == n) return 0;
+        mesh.vertices().clear();
+        for (Vertex src : kept) {
+            mesh.addVertex(src.position.x, src.position.y, src.position.z);
+            Vertex nv = mesh.vertex(mesh.vertexCount()-1);
+            nv.normal = src.normal; nv.selected = src.selected; nv.u = src.u; nv.v = src.v;
+        }
+        java.util.List<Face> newFaces = new java.util.ArrayList<>();
+        for (Face f : mesh.faces()) {
+            int[] nv = new int[f.verts.length];
+            for (int i=0;i<f.verts.length;i++) nv[i] = remap.getOrDefault(f.verts[i], f.verts[i]);
+            // skip degenerate
+            boolean bad = false;
+            for (int i=0;i<nv.length;i++) for (int j=i+1;j<nv.length;j++) if (nv[i]==nv[j]) { bad=true; break; }
+            if (!bad) newFaces.add(new Face(f.id, nv));
+        }
+        mesh.faces().clear(); mesh.faces().addAll(newFaces);
+        mesh.rebuild();
+        return n - kept.size();
+    }
+
     /** Remove vertices not referenced by any face. */
     public static int deleteLooseVertices(Mesh mesh) {
         boolean[] used = new boolean[mesh.vertexCount()];
