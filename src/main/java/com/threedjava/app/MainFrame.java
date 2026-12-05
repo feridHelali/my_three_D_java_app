@@ -163,6 +163,7 @@ public final class MainFrame extends JFrame {
             scene.cursor().cursorToOrigin();
             viewportPanel.frameAll();
         });
+        bind(im, am, "snapSelection", java.awt.event.KeyEvent.VK_S, java.awt.event.InputEvent.CTRL_DOWN_MASK | java.awt.event.InputEvent.SHIFT_DOWN_MASK, () -> snapSelectionToGrid());
     }
 
     private void installOutlinerContextMenu() {
@@ -561,6 +562,14 @@ public final class MainFrame extends JFrame {
     }
 
     // ---------------------------------------------------------------- actions
+
+    private void snapSelectionToGrid() {
+        double g = viewportPanel.snapGrid();
+        for (SceneObject o : scene.selectedObjects()) {
+            o.transform.position = new com.threedjava.math.Vec3(Math.round(o.transform.position.x/g)*g, Math.round(o.transform.position.y/g)*g, Math.round(o.transform.position.z/g)*g);
+        }
+        refreshOutliner(); viewportPanel.repaint();
+    }
 
     private void setTransformDialog() {
         SceneObject o = scene.active(); if (o == null) return;
