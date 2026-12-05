@@ -27,8 +27,8 @@ Date: 2026-12-05 (post MCP control + scene generation pass)
 - **Workflow:** multi-window/layouts, Python API/add-ons, full keymap parity, undo for every action.
 
 ## Priority next
-1. Persist animation inside scene format (or unified project save/load in UI).
-2. UVs + proper texture mapping/material inspector.
+1. [DONE MVP] Persist animation inside scene format (or unified project save/load in UI) — SceneIO now saves/loads anim tracks+keyframes+visibility; UI/MCP use it.
+2. [DONE MVP] UVs + proper texture mapping/material inspector — per-vertex UVs, OBJ vt import, UV texture sampling fallback to planar, properties panel shows material/texture/shading.
 3. glTF materials/nodes/multi-object + texture export/import completeness.
 4. Knife/bevel/boolean robustness + modifier-style non-destructive workflow.
 5. More Blender keymap parity (GG slide, I inset, Ctrl+R loop cut interactive, etc.).

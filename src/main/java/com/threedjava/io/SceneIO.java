@@ -1,11 +1,17 @@
 package com.threedjava.io;
 
+import com.threedjava.animation.Animation;
+import com.threedjava.animation.Keyframe;
 import com.threedjava.math.Vec3;
 import com.threedjava.mesh.Face;
 import com.threedjava.mesh.Mesh;
 import com.threedjava.mesh.Vertex;
 import com.threedjava.scene.Scene;
 import com.threedjava.scene.SceneObject;
+import com.threedjava.scene.Transform;
+
+import java.util.List;
+import java.util.Map;
 
 import java.io.BufferedWriter;
 import java.io.IOException;
@@ -23,7 +29,9 @@ public final class SceneIO {
 
     private SceneIO() { }
 
-    public static void save(Scene scene, Path out) throws IOException {
+    public static void save(Scene scene, Path out) throws IOException { save(scene, null, out); }
+
+    public static void save(Scene scene, Animation anim, Path out) throws IOException {
         try (BufferedWriter w = Files.newBufferedWriter(out, StandardCharsets.UTF_8)) {
             w.write(FORMAT + " " + VERSION + "\n");
             w.write("camera " + scene.camera().target.x + " " + scene.camera().target.y + " " + scene.camera().target.z
@@ -33,6 +41,7 @@ public final class SceneIO {
                         + " " + o.transform.rotation.x + " " + o.transform.rotation.y + " " + o.transform.rotation.z
                         + " " + o.transform.scale.x + " " + o.transform.scale.y + " " + o.transform.scale.z + "\n");
                 w.write("shading " + (o.smoothShading ? "smooth" : "flat") + "\n");
+                w.write("visible " + (o.visible ? "1" : "0") + "\n");
                 if (o.material != null && o.material.albedo != null) {
                     String tex = o.material.texturePath == null ? "-" : o.material.texturePath.replace("\\", "/").replace(" ", "%20");
                     w.write("material " + o.material.albedo.x + " " + o.material.albedo.y + " " + o.material.albedo.z + " " + tex + "\n");
@@ -47,13 +56,33 @@ public final class SceneIO {
                 }
                 w.write("end\n");
             }
+            if (anim != null) {
+                w.write("anim " + anim.frameCount + " " + anim.fps + " " + anim.currentFrame + "\n");
+                for (Map.Entry<String, List<Keyframe>> en : anim.tracks().entrySet()) {
+                    w.write("track " + safe(en.getKey()) + "\n");
+                    for (Keyframe k : en.getValue()) {
+                        Transform tr = k.transform;
+                        w.write("key " + k.frame
+                                + " " + tr.position.x + " " + tr.position.y + " " + tr.position.z
+                                + " " + tr.rotation.x + " " + tr.rotation.y + " " + tr.rotation.z
+                                + " " + tr.scale.x + " " + tr.scale.y + " " + tr.scale.z + "\n");
+                    }
+                    w.write("endtrack\n");
+                }
+                w.write("endanim\n");
+            }
         }
     }
 
-    public static Scene load(Path in) throws IOException {
+    public static Scene load(Path in) throws IOException { return load(in, null); }
+
+    public static Scene load(Path in, Animation anim) throws IOException {
         Scene scene = new Scene();
         String[] lines = Files.readString(in, StandardCharsets.UTF_8).split("\n");
         SceneObject current = null; Mesh currentMesh = null;
+        String currentTrack = null;
+        boolean inAnim = false;
+        if (anim != null) { anim.keyframes().clear(); anim.tracks().clear(); }
         for (String raw : lines) {
             String line = raw.trim(); if (line.isEmpty()) continue;
             String[] t = line.split("\\s+");
@@ -76,6 +105,7 @@ public final class SceneIO {
                     scene.add(current);
                 }
                 case "shading" -> { if (current != null && t.length >= 2) current.smoothShading = "smooth".equalsIgnoreCase(t[1]); }
+                case "visible" -> { if (current != null && t.length >= 2) current.visible = !"0".equals(t[1]); }
                 case "material" -> {
                     if (current != null && t.length >= 4) {
                         current.material.albedo = new Vec3(parse(t[1]), parse(t[2]), parse(t[3]));
@@ -97,6 +127,26 @@ public final class SceneIO {
                     }
                 }
                 case "end" -> { if (currentMesh != null) currentMesh.rebuild(); currentMesh = null; current = null; }
+                case "anim" -> {
+                    inAnim = true;
+                    if (anim != null && t.length >= 4) {
+                        anim.frameCount = Integer.parseInt(t[1]);
+                        anim.fps = Integer.parseInt(t[2]);
+                        anim.setCurrentFrame(Integer.parseInt(t[3]));
+                    }
+                }
+                case "track" -> { currentTrack = t.length > 1 ? t[1].replace('_', ' ') : "track"; }
+                case "key" -> {
+                    if (anim != null && currentTrack != null && t.length >= 11) {
+                        Transform tr = new Transform();
+                        tr.position = new Vec3(parse(t[2]), parse(t[3]), parse(t[4]));
+                        tr.rotation = new Vec3(parse(t[5]), parse(t[6]), parse(t[7]));
+                        tr.scale = new Vec3(parse(t[8]), parse(t[9]), parse(t[10]));
+                        anim.insertKeyframe(currentTrack, Integer.parseInt(t[1]), tr);
+                    }
+                }
+                case "endtrack" -> { currentTrack = null; }
+                case "endanim" -> { inAnim = false; }
                 default -> { }
             }
         }

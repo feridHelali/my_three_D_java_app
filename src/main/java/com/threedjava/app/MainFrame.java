@@ -52,6 +52,8 @@ public final class MainFrame extends JFrame {
     private javax.swing.JLabel propName = new javax.swing.JLabel("Name: -");
     private javax.swing.JLabel propVerts = new javax.swing.JLabel("Verts: -");
     private javax.swing.JLabel propMat = new javax.swing.JLabel("Material: -");
+    private javax.swing.JLabel propTex = new javax.swing.JLabel("Texture: -");
+    private javax.swing.JLabel propShade = new javax.swing.JLabel("Shading: -");
 
     public MainFrame() {
         super("three_d_java — mesh editor");
@@ -694,7 +696,7 @@ public final class MainFrame extends JFrame {
         JFileChooser chooser = new JFileChooser();
         if (chooser.showOpenDialog(this) != JFileChooser.APPROVE_OPTION) return;
         try {
-            Scene loaded = com.threedjava.io.SceneIO.load(chooser.getSelectedFile().toPath());
+            Scene loaded = com.threedjava.io.SceneIO.load(chooser.getSelectedFile().toPath(), timelinePanel.animation);
             scene.clear();
             for (SceneObject o : loaded.objects()) scene.add(o);
             scene.camera().target = loaded.camera().target;
@@ -702,7 +704,7 @@ public final class MainFrame extends JFrame {
             scene.camera().yaw = loaded.camera().yaw;
             scene.camera().pitch = loaded.camera().pitch;
             commandStack.clear();
-            refreshOutliner(); viewportPanel.repaint();
+            refreshOutliner(); timelinePanel.syncUi(); viewportPanel.repaint();
         } catch (Exception ex) {
             JOptionPane.showMessageDialog(this, "Open failed: " + ex.getMessage(), "Error", JOptionPane.ERROR_MESSAGE);
         }
@@ -710,10 +712,10 @@ public final class MainFrame extends JFrame {
 
     private void saveScene() {
         JFileChooser chooser = new JFileChooser();
-        chooser.setSelectedFile(new File("scene.scn"));
+        chooser.setSelectedFile(new File("scene.tdj"));
         if (chooser.showSaveDialog(this) != JFileChooser.APPROVE_OPTION) return;
         try {
-            com.threedjava.io.SceneIO.save(scene, chooser.getSelectedFile().toPath());
+            com.threedjava.io.SceneIO.save(scene, timelinePanel.animation, chooser.getSelectedFile().toPath());
             JOptionPane.showMessageDialog(this, "Saved:\n" + chooser.getSelectedFile());
         } catch (Exception ex) {
             JOptionPane.showMessageDialog(this, "Save failed: " + ex.getMessage(), "Error", JOptionPane.ERROR_MESSAGE);
@@ -1167,7 +1169,7 @@ public final class MainFrame extends JFrame {
         javax.swing.JPanel p = new javax.swing.JPanel();
         p.setLayout(new javax.swing.BoxLayout(p, javax.swing.BoxLayout.Y_AXIS));
         p.setBorder(BorderFactory.createTitledBorder("Properties"));
-        p.add(propName); p.add(propVerts); p.add(propMat);
+        p.add(propName); p.add(propVerts); p.add(propMat); p.add(propTex); p.add(propShade);
         javax.swing.JButton colorBtn = new javax.swing.JButton("Set Material Color");
         colorBtn.addActionListener(e -> {
             SceneObject o = scene.active(); if (o == null) return;
@@ -1200,11 +1202,13 @@ public final class MainFrame extends JFrame {
 
     private void refreshProps() {
         SceneObject o = scene.active();
-        if (o == null) { propName.setText("Name: -"); propVerts.setText("Verts: -"); propMat.setText("Material: -"); return; }
+        if (o == null) { propName.setText("Name: -"); propVerts.setText("Verts: -"); propMat.setText("Material: -"); propTex.setText("Texture: -"); propShade.setText("Shading: -"); return; }
         propName.setText("Name: " + o.name);
         propVerts.setText("V:" + o.mesh.vertexCount() + " E:" + o.mesh.edgeCount() + " F:" + o.mesh.faceCount());
         com.threedjava.math.Vec3 a = o.material.albedo;
-        propMat.setText(String.format("Material RGB: %.2f %.2f %.2f", a.x, a.y, a.z));
+        propMat.setText(String.format("Material RGB: %.2f %.2f %.2f  M:%.2f R:%.2f", a.x, a.y, a.z, o.material.metallic, o.material.roughness));
+        propTex.setText("Texture: " + (o.material.texturePath == null ? "(none)" : o.material.texturePath));
+        propShade.setText("Shading: " + (o.smoothShading ? "Smooth" : "Flat") + "  Visible: " + o.visible);
     }
 
     void refreshOutliner() {

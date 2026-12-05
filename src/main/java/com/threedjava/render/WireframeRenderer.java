@@ -221,7 +221,12 @@ public final class WireframeRenderer implements Renderer {
                         Vec3 wp0 = model.transformPoint(mesh.vertex(vIds[0]).position);
                         Vec3 wp1 = model.transformPoint(mesh.vertex(vIds[i]).position);
                         Vec3 wp2 = model.transformPoint(mesh.vertex(vIds[i + 1]).position);
-                        rasterizeTri(a, b, c, n0, n1, n2, wp0, wp1, wp2, base, solid, obj.material == null ? null : obj.material.texture);
+                        com.threedjava.mesh.Vertex vv0 = mesh.vertex(vIds[0]);
+                        com.threedjava.mesh.Vertex vv1 = mesh.vertex(vIds[i]);
+                        com.threedjava.mesh.Vertex vv2 = mesh.vertex(vIds[i + 1]);
+                        boolean hasUvs = vv0.hasUv() && vv1.hasUv() && vv2.hasUv();
+                        rasterizeTri(a, b, c, n0, n1, n2, wp0, wp1, wp2, base, solid, obj.material == null ? null : obj.material.texture,
+                                vv0.u, vv0.v, vv1.u, vv1.v, vv2.u, vv2.v, hasUvs);
                     } else {
                         java.awt.Color fc = base;
                         if (solid) {
@@ -289,7 +294,8 @@ public final class WireframeRenderer implements Renderer {
     private void rasterizeTri(ScreenPoint a, ScreenPoint b, ScreenPoint c,
                                Vec3 n0, Vec3 n1, Vec3 n2,
                                Vec3 wp0, Vec3 wp1, Vec3 wp2,
-                               java.awt.Color base, boolean shaded, java.awt.image.BufferedImage texture) {
+                               java.awt.Color base, boolean shaded, java.awt.image.BufferedImage texture,
+                               double u0,double v0,double u1,double v1,double u2,double v2, boolean hasUvs) {
         int minX = Math.max(0, (int) Math.floor(Math.min(a.x, Math.min(b.x, c.x))));
         int maxX = Math.min(zW - 1, (int) Math.ceil(Math.max(a.x, Math.max(b.x, c.x))));
         int minY = Math.max(0, (int) Math.floor(Math.min(a.y, Math.min(b.y, c.y))));
@@ -320,10 +326,18 @@ public final class WireframeRenderer implements Renderer {
                                     wp0.z * w0 + wp1.z * w1 + wp2.z * w2);
                             java.awt.Color texBase = base;
                             if (texture != null) {
-                                double u = worldPos.x - Math.floor(worldPos.x);
-                                double v = worldPos.z - Math.floor(worldPos.z);
-                                int tx = Math.min(texture.getWidth()-1, Math.max(0, (int)(u * texture.getWidth())));
-                                int ty = Math.min(texture.getHeight()-1, Math.max(0, (int)((1.0 - v) * texture.getHeight())));
+                                double uu, vv;
+                                if (hasUvs) {
+                                    uu = u0 * w0 + u1 * w1 + u2 * w2;
+                                    vv = v0 * w0 + v1 * w1 + v2 * w2;
+                                    uu = uu - Math.floor(uu);
+                                    vv = vv - Math.floor(vv);
+                                } else {
+                                    uu = worldPos.x - Math.floor(worldPos.x);
+                                    vv = worldPos.z - Math.floor(worldPos.z);
+                                }
+                                int tx = Math.min(texture.getWidth()-1, Math.max(0, (int)(uu * texture.getWidth())));
+                                int ty = Math.min(texture.getHeight()-1, Math.max(0, (int)((1.0 - vv) * texture.getHeight())));
                                 texBase = new java.awt.Color(texture.getRGB(tx, ty), true);
                             }
                             zPixels[idx] = shadeColorLit(texBase, n, worldPos).getRGB();
