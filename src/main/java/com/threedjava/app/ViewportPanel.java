@@ -233,8 +233,8 @@ public final class ViewportPanel extends JPanel {
     private void installKeyBindings() {
         JComponent root = this;
         // Blender-style: G grab, R rotate, S scale, Tab edit-mode toggle placeholder
-        bind(root, "g", () -> activateTransformTool(TransformSession.Mode.GRAB));
-        bind(root, "G", () -> activateTransformTool(TransformSession.Mode.GRAB));
+        bind(root, "g", () -> { if (transforming != null && transforming.mode() == TransformSession.Mode.GRAB) { edgeSlidePrompt(); } else { activateTransformTool(TransformSession.Mode.GRAB); } });
+        bind(root, "G", () -> { if (transforming != null && transforming.mode() == TransformSession.Mode.GRAB) { edgeSlidePrompt(); } else { activateTransformTool(TransformSession.Mode.GRAB); } });
         bind(root, "r", () -> activateTransformTool(TransformSession.Mode.ROTATE));
         bind(root, "R", () -> activateTransformTool(TransformSession.Mode.ROTATE));
         bind(root, "s", () -> activateTransformTool(TransformSession.Mode.SCALE));
@@ -580,6 +580,17 @@ public final class ViewportPanel extends JPanel {
         else if (c == 1) execute(new com.threedjava.edit.MeshEditCommand(obj, "Flip Normals", m -> com.threedjava.mesh.MeshOps.flipNormals(m)));
         else if (c == 2) execute(new com.threedjava.edit.MeshEditCommand(obj, "Recalculate Normals", m -> com.threedjava.mesh.MeshOps.recalculateNormals(m)));
         else if (c == 3) execute(new com.threedjava.edit.MeshEditCommand(obj, "Make Face", m -> com.threedjava.mesh.MeshOps.makeFaceFromSelected(m)));
+    }
+
+    private void edgeSlidePrompt() {
+        // GG: cancel active grab and run edge/vertex slide
+        if (transforming != null) { transforming.cancel(); transforming = null; numericInput.setLength(0); setCursor(Cursor.getDefaultCursor()); }
+        SceneObject obj = scene.active();
+        if (obj == null || scene.editMode() != com.threedjava.scene.EditMode.EDIT) { repaint(); onChange.run(); return; }
+        String sv = javax.swing.JOptionPane.showInputDialog(this, "Edge/Vertex Slide factor (-1..1):", "0.1");
+        if (sv == null) { repaint(); onChange.run(); return; }
+        try { final double f = Double.parseDouble(sv.trim()); execute(new com.threedjava.edit.MeshEditCommand(obj, "Edge Slide", m -> com.threedjava.mesh.MeshOps.edgeSlideSelected(m, f))); }
+        catch (Exception ignored) { repaint(); onChange.run(); }
     }
 
     private void applyNumericTransform() {
