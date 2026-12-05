@@ -32,7 +32,11 @@ public final class GltfExporter {
         List<String> meshesJson = new ArrayList<>();
         List<String> nodesJson = new ArrayList<>();
         List<String> materialsJson = new ArrayList<>();
+        List<String> texturesJson = new ArrayList<>();
+        List<String> imagesJson = new ArrayList<>();
+        java.util.Map<String,Integer> imageIndex = new java.util.HashMap<>();
         List<Integer> rootNodes = new ArrayList<>();
+        String baseName = out.getFileName().toString().replaceAll("\\.gltf$", "");
         int byteOffset = 0;
         int objIndex = 0;
         for (com.threedjava.scene.SceneObject obj : scene.objects()) {
@@ -84,8 +88,24 @@ public final class GltfExporter {
             int matIndex = materialsJson.size();
             com.threedjava.math.Vec3 al = obj.material == null ? new com.threedjava.math.Vec3(0.8,0.8,0.8) : obj.material.albedo;
             double mr = al.x, mg = al.y, mb = al.z;
-            materialsJson.add(String.format(java.util.Locale.US, "{\"name\":%s,\"pbrMetallicRoughness\":{\"baseColorFactor\":[%f,%f,%f,1.0],\"metallicFactor\":%f,\"roughnessFactor\":%f}}",
-                    jsonStr(obj.name + "_mat"), mr, mg, mb, obj.material==null?0.0:obj.material.metallic, obj.material==null?0.7:obj.material.roughness));
+            String baseColorTexture = "";
+            if (obj.material != null && obj.material.texture != null) {
+                try {
+                    String imgName = sanitize(baseName) + "_" + sanitize(obj.name) + "_tex.png";
+                    Integer idx = imageIndex.get(imgName);
+                    if (idx == null) {
+                        Path imgPath = out.resolveSibling(imgName);
+                        javax.imageio.ImageIO.write(obj.material.texture, "png", imgPath.toFile());
+                        idx = imagesJson.size();
+                        imagesJson.add("{\"uri\":" + jsonStr(imgName) + ",\"mimeType\":\"image/png\"}");
+                        texturesJson.add("{\"source\":" + idx + "}");
+                        imageIndex.put(imgName, idx);
+                    }
+                    baseColorTexture = ",\"baseColorTexture\":{\"index\":" + idx + "}";
+                } catch (Exception ignored) {}
+            }
+            materialsJson.add(String.format(java.util.Locale.US, "{\"name\":%s,\"pbrMetallicRoughness\":{\"baseColorFactor\":[%f,%f,%f,1.0],\"metallicFactor\":%f,\"roughnessFactor\":%f%s}}",
+                    jsonStr(obj.name + "_mat"), mr, mg, mb, obj.material==null?0.0:obj.material.metallic, obj.material==null?0.7:obj.material.roughness, baseColorTexture));
 
             String attrs = hasUv ? "\"POSITION\":" + posAcc + ",\"TEXCOORD_0\":" + uvAcc : "\"POSITION\":" + posAcc;
             meshesJson.add("{\"name\":" + jsonStr(obj.name) + ",\"primitives\":[{\"attributes\":{" + attrs + "},\"indices\":" + idxAcc + ",\"material\":" + matIndex + ",\"mode\":4}]}");
@@ -107,7 +127,7 @@ public final class GltfExporter {
         int total = 0; for (byte[] b : chunks) total += b.length;
         byte[] bin = new byte[total]; int off = 0;
         for (byte[] b : chunks) { System.arraycopy(b, 0, bin, off, b.length); off += b.length; }
-        String base = out.getFileName().toString().replaceAll("\\.gltf$", "");
+        String base = baseName;
         Path binPath = out.resolveSibling(base + ".bin");
         Files.write(binPath, bin);
 
@@ -118,6 +138,8 @@ public final class GltfExporter {
         json.append("  \"nodes\": [").append(String.join(",\n    ", nodesJson)).append("],\n");
         json.append("  \"meshes\": [").append(String.join(",\n    ", meshesJson)).append("],\n");
         json.append("  \"materials\": [").append(String.join(",\n    ", materialsJson)).append("],\n");
+        if (!texturesJson.isEmpty()) json.append("  \"textures\": [").append(String.join(",\n    ", texturesJson)).append("],\n");
+        if (!imagesJson.isEmpty()) json.append("  \"images\": [").append(String.join(",\n    ", imagesJson)).append("],\n");
         json.append("  \"buffers\": [{\"uri\": ").append(jsonStr(base + ".bin")).append(", \"byteLength\": ").append(total).append("}],\n");
         json.append("  \"bufferViews\": [\n    ").append(String.join(",\n    ", bufferViews)).append("\n  ],\n");
         json.append("  \"accessors\": [\n    ").append(String.join(",\n    ", accessors)).append("\n  ]\n");
@@ -158,4 +180,5 @@ public final class GltfExporter {
         return "\"" + s.replace("\\", "\\\\").replace("\"", "\\\"") + "\"";
     }
     private static String safe(String s) { return s == null ? "mesh" : s.replaceAll("[\"\\\\]", ""); }
+    private static String sanitize(String s) { return s == null ? "tex" : s.replaceAll("[^a-zA-Z0-9._-]", "_"); }
 }
