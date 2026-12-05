@@ -250,6 +250,7 @@ public final class ViewportPanel extends JPanel {
         bind(root, "ctrl shift N", () -> { SceneObject obj = scene.active(); if (obj!=null){ execute(new com.threedjava.edit.MeshEditCommand(obj, "Recalculate Normals", m -> com.threedjava.mesh.MeshOps.recalculateNormals(m))); } });
         bind(root, "ctrl B", () -> bevelSelected());
         bind(root, "E", () -> extrudeSelected());
+        bind(root, "W", () -> specialsMenu());
     }
 
     private static void bind(JComponent root, String keyStroke, Runnable action) {
@@ -532,6 +533,20 @@ public final class ViewportPanel extends JPanel {
                 repaint(); onChange.run();
             }
         }
+    }
+
+    public void specialsMenu() {
+        SceneObject obj = scene.active();
+        if (obj == null) return;
+        String[] opts = {"Subdivide", "Smooth Shading", "Flat Shading", "Recalc Normals", "Flip Normals", "Triangulate", "Cancel"};
+        int c = javax.swing.JOptionPane.showOptionDialog(this, "Mesh Action:", "Specials (W)",
+                javax.swing.JOptionPane.DEFAULT_OPTION, javax.swing.JOptionPane.PLAIN_MESSAGE, null, opts, opts[0]);
+        if (c == 0) execute(new com.threedjava.edit.MeshEditCommand(obj, "Subdivide", m -> com.threedjava.mesh.MeshOps.subdivideLinear(m)));
+        else if (c == 1) { obj.smoothShading = true; repaint(); onChange.run(); }
+        else if (c == 2) { obj.smoothShading = false; repaint(); onChange.run(); }
+        else if (c == 3) execute(new com.threedjava.edit.MeshEditCommand(obj, "Recalculate Normals", m -> com.threedjava.mesh.MeshOps.recalculateNormals(m)));
+        else if (c == 4) execute(new com.threedjava.edit.MeshEditCommand(obj, "Flip Normals", m -> com.threedjava.mesh.MeshOps.flipNormals(m)));
+        else if (c == 5) execute(new com.threedjava.edit.MeshEditCommand(obj, "Triangulate", m -> com.threedjava.mesh.MeshOps.triangulate(m)));
     }
 
     public void extrudeSelected() {
