@@ -179,6 +179,12 @@ public final class GltfExporter {
         if (s == null) return "\"\"";
         return "\"" + s.replace("\\", "\\\\").replace("\"", "\\\"") + "\"";
     }
+    public static void exportGlb(Mesh mesh, Path out, String name) throws IOException {
+        com.threedjava.scene.Scene tmp = new com.threedjava.scene.Scene();
+        tmp.add(new com.threedjava.scene.SceneObject(1, name == null ? "Mesh" : name, mesh));
+        exportSceneGlb(tmp, out, name);
+    }
+
     public static void exportSceneGlb(com.threedjava.scene.Scene scene, Path out, String name) throws IOException {
         Path tmpDir = Files.createTempDirectory("tdj-glb-");
         String base = out.getFileName().toString().replaceAll("\\.glb$", "");
