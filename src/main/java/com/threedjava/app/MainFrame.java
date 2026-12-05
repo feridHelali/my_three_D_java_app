@@ -146,6 +146,7 @@ public final class MainFrame extends JFrame {
         bind(im, am, "hideUnsel", java.awt.event.KeyEvent.VK_H, java.awt.event.InputEvent.SHIFT_DOWN_MASK, () -> hideUnselected());
         bind(im, am, "toggleProps", java.awt.event.KeyEvent.VK_N, 0, () -> { propsPanel.setVisible(!propsPanel.isVisible()); revalidate(); repaint(); });
         bind(im, am, "quickAdd", java.awt.event.KeyEvent.VK_A, java.awt.event.InputEvent.SHIFT_DOWN_MASK, () -> showQuickAddMenu());
+        bind(im, am, "joinObjects", java.awt.event.KeyEvent.VK_J, java.awt.event.InputEvent.CTRL_DOWN_MASK, () -> joinSelectedObjects());
     }
 
     private void installOutlinerContextMenu() {
@@ -588,6 +589,53 @@ public final class MainFrame extends JFrame {
         SceneObject obj = scene.active();
         if (obj == null) return;
         viewportPanel.execute(new com.threedjava.edit.DuplicateObjectCommand(scene, obj));
+    }
+
+    private void joinSelectedObjects() {
+        SceneObject active = scene.active();
+        if (active == null) return;
+        java.util.List<SceneObject> sels = new java.util.ArrayList<>(scene.selectedObjects());
+        if (sels.size() < 2) { JOptionPane.showMessageDialog(this, "Select 2+ objects (active = target)."); return; }
+        if (!sels.contains(active)) sels.add(active);
+        final com.threedjava.math.Mat4 inv = active.modelMatrix().inverse();
+        commandStack.execute(new com.threedjava.edit.Command() {
+            private final java.util.List<SceneObject> removed = new java.util.ArrayList<>();
+            private com.threedjava.mesh.Mesh before;
+            public String name(){ return "Join Objects"; }
+            public void execute() {
+                before = active.mesh.copy();
+                for (SceneObject o : sels) {
+                    if (o == active) continue;
+                    com.threedjava.math.Mat4 m = o.modelMatrix();
+                    com.threedjava.mesh.Mesh src = o.mesh;
+                    int base = active.mesh.vertexCount();
+                    for (int i=0;i<src.vertexCount();i++) {
+                        com.threedjava.mesh.Vertex v = src.vertex(i);
+                        com.threedjava.math.Vec3 wp = m.transformPoint(v.position);
+                        com.threedjava.math.Vec3 lp = inv.transformPoint(wp);
+                        active.mesh.addVertex(lp.x, lp.y, lp.z);
+                        com.threedjava.mesh.Vertex nv = active.mesh.vertex(active.mesh.vertexCount()-1);
+                        nv.u = v.u; nv.v = v.v; nv.normal = v.normal;
+                    }
+                    for (com.threedjava.mesh.Face f : src.faces()) {
+                        int[] ids = new int[f.verts.length];
+                        for (int i=0;i<f.verts.length;i++) ids[i] = base + f.verts[i];
+                        active.mesh.addFace(ids);
+                    }
+                    removed.add(o);
+                    scene.remove(o);
+                }
+                active.mesh.rebuild();
+                refreshOutliner(); viewportPanel.repaint();
+            }
+            public void undo() {
+                active.mesh = before.copy();
+                for (SceneObject o : removed) scene.add(o);
+                removed.clear();
+                active.mesh.rebuild();
+                refreshOutliner(); viewportPanel.repaint();
+            }
+        });
     }
 
     private void selectAllContext() {
