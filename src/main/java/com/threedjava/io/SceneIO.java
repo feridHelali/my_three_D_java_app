@@ -42,6 +42,13 @@ public final class SceneIO {
                         + " " + o.transform.scale.x + " " + o.transform.scale.y + " " + o.transform.scale.z + "\n");
                 w.write("shading " + (o.smoothShading ? "smooth" : "flat") + "\n");
                 w.write("visible " + (o.visible ? "1" : "0") + "\n");
+                for (com.threedjava.mesh.Modifier mod : o.modifiers) {
+                    if (mod instanceof com.threedjava.mesh.MirrorModifier mm) w.write("modifier mirror " + mm.axis + " " + mm.mergeSeam + " " + mm.enabled + "\n");
+                    else if (mod instanceof com.threedjava.mesh.SubdivisionModifier sm) w.write("modifier subdiv " + sm.levels + " " + sm.enabled + "\n");
+                    else if (mod instanceof com.threedjava.mesh.ArrayModifier am) w.write("modifier array " + am.count + " " + am.offset.x + " " + am.offset.y + " " + am.offset.z + " " + am.enabled + "\n");
+                    else if (mod instanceof com.threedjava.mesh.BevelModifier bm) w.write("modifier bevel " + bm.amount + " " + bm.height + " " + bm.enabled + "\n");
+                    else if (mod instanceof com.threedjava.mesh.TriangulateModifier tm) w.write("modifier triangulate " + tm.enabled + "\n");
+                }
                 if (o.material != null && o.material.albedo != null) {
                     String tex = o.material.texturePath == null ? "-" : o.material.texturePath.replace("\\", "/").replace(" ", "%20");
                     w.write("material " + o.material.albedo.x + " " + o.material.albedo.y + " " + o.material.albedo.z + " " + tex + "\n");
@@ -106,6 +113,29 @@ public final class SceneIO {
                 }
                 case "shading" -> { if (current != null && t.length >= 2) current.smoothShading = "smooth".equalsIgnoreCase(t[1]); }
                 case "visible" -> { if (current != null && t.length >= 2) current.visible = !"0".equals(t[1]); }
+                case "modifier" -> {
+                    if (current != null && t.length >= 2) {
+                        String kind = t[1];
+                        try {
+                            if ("mirror".equals(kind) && t.length >= 5) {
+                                com.threedjava.mesh.MirrorModifier m = new com.threedjava.mesh.MirrorModifier(com.threedjava.mesh.Axis.valueOf(t[2]));
+                                m.mergeSeam = Boolean.parseBoolean(t[3]); m.enabled = Boolean.parseBoolean(t[4]); current.modifiers.add(m);
+                            } else if ("subdiv".equals(kind) && t.length >= 4) {
+                                com.threedjava.mesh.SubdivisionModifier m = new com.threedjava.mesh.SubdivisionModifier(Integer.parseInt(t[2]));
+                                m.enabled = Boolean.parseBoolean(t[3]); current.modifiers.add(m);
+                            } else if ("array".equals(kind) && t.length >= 7) {
+                                com.threedjava.mesh.ArrayModifier m = new com.threedjava.mesh.ArrayModifier(Integer.parseInt(t[2]), new com.threedjava.math.Vec3(parse(t[3]), parse(t[4]), parse(t[5])));
+                                m.enabled = Boolean.parseBoolean(t[6]); current.modifiers.add(m);
+                            } else if ("bevel".equals(kind) && t.length >= 5) {
+                                com.threedjava.mesh.BevelModifier m = new com.threedjava.mesh.BevelModifier(parse(t[2]), parse(t[3]));
+                                m.enabled = Boolean.parseBoolean(t[4]); current.modifiers.add(m);
+                            } else if ("triangulate".equals(kind) && t.length >= 3) {
+                                com.threedjava.mesh.TriangulateModifier m = new com.threedjava.mesh.TriangulateModifier();
+                                m.enabled = Boolean.parseBoolean(t[2]); current.modifiers.add(m);
+                            }
+                        } catch (Exception ignored) {}
+                    }
+                }
                 case "material" -> {
                     if (current != null && t.length >= 4) {
                         current.material.albedo = new Vec3(parse(t[1]), parse(t[2]), parse(t[3]));
