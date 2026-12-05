@@ -54,6 +54,7 @@ public final class MainFrame extends JFrame {
     private javax.swing.JLabel propMat = new javax.swing.JLabel("Material: -");
     private javax.swing.JLabel propTex = new javax.swing.JLabel("Texture: -");
     private javax.swing.JLabel propShade = new javax.swing.JLabel("Shading: -");
+    private javax.swing.JLabel propMods = new javax.swing.JLabel("Modifiers: -");
 
     public MainFrame() {
         super("three_d_java — mesh editor");
@@ -1342,7 +1343,7 @@ public final class MainFrame extends JFrame {
         javax.swing.JPanel p = new javax.swing.JPanel();
         p.setLayout(new javax.swing.BoxLayout(p, javax.swing.BoxLayout.Y_AXIS));
         p.setBorder(BorderFactory.createTitledBorder("Properties"));
-        p.add(propName); p.add(propVerts); p.add(propMat); p.add(propTex); p.add(propShade);
+        p.add(propName); p.add(propVerts); p.add(propMat); p.add(propTex); p.add(propShade); p.add(propMods);
         javax.swing.JButton colorBtn = new javax.swing.JButton("Set Material Color");
         colorBtn.addActionListener(e -> {
             SceneObject o = scene.active(); if (o == null) return;
@@ -1395,13 +1396,17 @@ public final class MainFrame extends JFrame {
 
     private void refreshProps() {
         SceneObject o = scene.active();
-        if (o == null) { propName.setText("Name: -"); propVerts.setText("Verts: -"); propMat.setText("Material: -"); propTex.setText("Texture: -"); propShade.setText("Shading: -"); return; }
+        if (o == null) { propName.setText("Name: -"); propVerts.setText("Verts: -"); propMat.setText("Material: -"); propTex.setText("Texture: -"); propShade.setText("Shading: -"); propMods.setText("Modifiers: -"); return; }
         propName.setText("Name: " + o.name);
         propVerts.setText("V:" + o.mesh.vertexCount() + " E:" + o.mesh.edgeCount() + " F:" + o.mesh.faceCount());
         com.threedjava.math.Vec3 a = o.material.albedo;
         propMat.setText(String.format("Material RGB: %.2f %.2f %.2f  M:%.2f R:%.2f", a.x, a.y, a.z, o.material.metallic, o.material.roughness));
         propTex.setText("Texture: " + (o.material.texturePath == null ? "(none)" : o.material.texturePath));
         propShade.setText("Shading: " + (o.smoothShading ? "Smooth" : "Flat") + "  Visible: " + o.visible);
+        StringBuilder mods = new StringBuilder("Modifiers: ");
+        if (o.modifiers.isEmpty()) mods.append("(none)");
+        else for (int i=0;i<o.modifiers.size();i++) { if(i>0) mods.append(", "); mods.append(o.modifiers.get(i).name()); }
+        propMods.setText(mods.toString());
     }
 
     void refreshOutliner() {
