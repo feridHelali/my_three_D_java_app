@@ -585,11 +585,22 @@ public final class MainFrame extends JFrame {
     }
 
     private void snapSelectionToGrid() {
-        double g = viewportPanel.snapGrid();
-        for (SceneObject o : scene.selectedObjects()) {
-            o.transform.position = new com.threedjava.math.Vec3(Math.round(o.transform.position.x/g)*g, Math.round(o.transform.position.y/g)*g, Math.round(o.transform.position.z/g)*g);
-        }
-        refreshOutliner(); viewportPanel.repaint();
+        final double g = viewportPanel.snapGrid();
+        final java.util.List<SceneObject> objs = new java.util.ArrayList<>(scene.selectedObjects());
+        if (objs.isEmpty()) return;
+        final java.util.List<com.threedjava.math.Vec3> before = new java.util.ArrayList<>();
+        for (SceneObject o : objs) before.add(o.transform.position);
+        commandStack.execute(new com.threedjava.edit.Command() {
+            public String name(){ return "Snap to Grid"; }
+            public void execute() {
+                for (int i=0;i<objs.size();i++) { SceneObject o = objs.get(i); com.threedjava.math.Vec3 p=o.transform.position; o.transform.position = new com.threedjava.math.Vec3(Math.round(p.x/g)*g, Math.round(p.y/g)*g, Math.round(p.z/g)*g); }
+                refreshOutliner(); viewportPanel.repaint(); refreshProps();
+            }
+            public void undo() {
+                for (int i=0;i<objs.size();i++) objs.get(i).transform.position = before.get(i);
+                refreshOutliner(); viewportPanel.repaint(); refreshProps();
+            }
+        });
     }
 
     private void setTransformDialog() {
