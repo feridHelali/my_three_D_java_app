@@ -362,6 +362,11 @@ public final class MainFrame extends JFrame {
         view.add(item("Toggle Shadows (S11)", 0, 0, e -> { viewportPanel.renderer().style.shadows = !viewportPanel.renderer().style.shadows; viewportPanel.repaint(); }));
         view.add(item("Show/Hide Orbit Lines", 0, 0, e -> { toggleOrbitLines(); viewportPanel.repaint(); }));
         view.add(item("Toggle Snap (Shift+S)", 0, 0, e -> { viewportPanel.toggleSnap(); viewportPanel.repaint(); }));
+        view.add(item("Set Snap Grid...", 0, 0, e -> {
+            String s = JOptionPane.showInputDialog(this, "Snap grid increment:", String.valueOf(viewportPanel.snapGrid()));
+            if (s == null) return;
+            try { viewportPanel.setSnapGrid(Double.parseDouble(s.trim())); } catch (Exception ignored) {}
+        }));
         JMenu presets = new JMenu("View Presets");
         presets.add(item("Front (Numpad 1)", 0, 0, e -> { scene.camera().applyViewPreset(com.threedjava.scene.ViewPreset.FRONT); viewportPanel.repaint(); }));
         presets.add(item("Right (Numpad 3)", 0, 0, e -> { scene.camera().applyViewPreset(com.threedjava.scene.ViewPreset.RIGHT); viewportPanel.repaint(); }));

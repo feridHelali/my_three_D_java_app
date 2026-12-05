@@ -66,8 +66,11 @@ public final class ViewportPanel extends JPanel {
     /** Active interactive Grab/Rotate/Scale session, or null. */
     private TransformSession transforming;
     private boolean snapBase;
+    private double snapGrid = 1.0;
     public void toggleSnap() { this.snapBase = !this.snapBase; }
     public boolean isSnapEnabled() { return snapBase; }
+    public void setSnapGrid(double g) { this.snapGrid = Math.max(1e-6, g); }
+    public double snapGrid() { return snapGrid; }
     // box select
     private boolean boxSelecting;
     private boolean pendingSelectClick;
@@ -113,7 +116,7 @@ public final class ViewportPanel extends JPanel {
                     SceneObject sel = scene.active();
                     if (h != com.threedjava.render.Gizmo.Handle.NONE && sel != null && sel.selected) {
                         gizmo.setActiveHandle(h);
-                        transforming = new TransformSession(sel, gizmoMode(), axisForHandle(h), snapBase, scene.orientation()); transforming.setPivot(scene.pivot(), scene.cursor().position);
+                        transforming = new TransformSession(sel, gizmoMode(), axisForHandle(h), snapBase, scene.orientation()); transforming.setPivot(scene.pivot(), scene.cursor().position); transforming.setSnapGrid(snapGrid);
                         transformStartX = e.getX();
                         transformStartY = e.getY();
                         setCursor(Cursor.getPredefinedCursor(Cursor.CROSSHAIR_CURSOR));
@@ -124,7 +127,7 @@ public final class ViewportPanel extends JPanel {
                         pickAt(e.getX(), e.getY(), e.isShiftDown());
                         sel = scene.active();
                         if (sel != null && sel.selected) {
-                            transforming = new TransformSession(sel, mode, null, snapBase, scene.orientation()); transforming.setPivot(scene.pivot(), scene.cursor().position);
+                            transforming = new TransformSession(sel, mode, null, snapBase, scene.orientation()); transforming.setPivot(scene.pivot(), scene.cursor().position); transforming.setSnapGrid(snapGrid); transforming.setSnapGrid(snapGrid);
                             transformStartX = e.getX();
                             transformStartY = e.getY();
                             setCursor(Cursor.getPredefinedCursor(Cursor.CROSSHAIR_CURSOR));
@@ -241,6 +244,7 @@ public final class ViewportPanel extends JPanel {
         bind(root, "A", () -> toggleSelectAll());
         bind(root, "alt A", () -> { scene.clearSelection(); repaint(); onChange.run(); });
         bind(root, "M", () -> mergeSelectedVerticesMenu());
+        bind(root, "P", () -> separateMenu());
     }
 
     private static void bind(JComponent root, String keyStroke, Runnable action) {
@@ -395,7 +399,7 @@ public final class ViewportPanel extends JPanel {
             transforming.commit(commandStack);
         }
         gizmo.setActiveHandle(com.threedjava.render.Gizmo.Handle.NONE);
-        transforming = new TransformSession(sel, mode, null, snapBase, scene.orientation()); transforming.setPivot(scene.pivot(), scene.cursor().position);
+        transforming = new TransformSession(sel, mode, null, snapBase, scene.orientation()); transforming.setPivot(scene.pivot(), scene.cursor().position); transforming.setSnapGrid(snapGrid);
         transformStartX = lastX;
         transformStartY = lastY;
         setCursor(Cursor.getPredefinedCursor(Cursor.CROSSHAIR_CURSOR));
@@ -507,6 +511,21 @@ public final class ViewportPanel extends JPanel {
             String s = javax.swing.JOptionPane.showInputDialog(this, "Merge distance:", "0.001");
             if (s == null) return;
             try { final double d = Double.parseDouble(s.trim()); execute(new com.threedjava.edit.MeshEditCommand(obj, "Merge By Distance", m -> com.threedjava.mesh.MeshOps.mergeVerticesByDistance(m, d))); } catch (Exception ignored) {}
+        }
+    }
+
+    public void separateMenu() {
+        SceneObject obj = scene.active();
+        if (obj == null || scene.editMode() != com.threedjava.scene.EditMode.EDIT) return;
+        String[] opts = {"Selection", "Cancel"};
+        int choice = javax.swing.JOptionPane.showOptionDialog(this, "Separate:", "Separate",
+                javax.swing.JOptionPane.DEFAULT_OPTION, javax.swing.JOptionPane.PLAIN_MESSAGE, null, opts, opts[0]);
+        if (choice == 0) {
+            com.threedjava.mesh.Mesh newMesh = com.threedjava.mesh.MeshOps.separateSelectedFaces(obj.mesh);
+            if (newMesh != null && newMesh.faceCount() > 0) {
+                scene.addMesh(obj.name + "_sep", newMesh);
+                repaint(); onChange.run();
+            }
         }
     }
 

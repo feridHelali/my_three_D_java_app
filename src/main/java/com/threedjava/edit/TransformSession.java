@@ -28,7 +28,7 @@ public final class TransformSession {
     private Axis axis = null;
     private boolean snap = false;
     private final double snapIncrementDeg;
-    private final double snapGrid;
+    private double snapGrid;
     private final RotationController rotation = new RotationController();
     private TransformOrientation orientation = TransformOrientation.GLOBAL;
     // view basis (updated on drag)
@@ -87,6 +87,8 @@ public final class TransformSession {
     public Transform before() { return before; }
     public Axis axis() { return axis; }
     public boolean snap() { return snap; }
+    public void setSnapGrid(double g) { this.snapGrid = Math.max(1e-6, g); }
+    public double snapGrid() { return snapGrid; }
     public boolean elementMode() { return elementMode; }
     public TransformOrientation orientation() { return orientation; }
     public void setOrientation(TransformOrientation o) { this.orientation = o == null ? TransformOrientation.GLOBAL : o; }
