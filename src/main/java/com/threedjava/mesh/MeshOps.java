@@ -630,6 +630,112 @@ public final class MeshOps {
         mesh.rebuild();
     }
 
+    public enum BooleanOp { UNION, DIFFERENCE, INTERSECT }
+
+    /** Naive boolean MVP (centroid classification, closed meshes). Not a full CSG kernel. */
+    public static Mesh booleanOp(Mesh a, Mesh b, BooleanOp op) {
+        if (a == null || b == null || op == null) throw new IllegalArgumentException("boolean args");
+        Mesh ta = a.copy(); Mesh tb = b.copy();
+        ta.rebuild(); tb.rebuild();
+        if (ta.faceCount() == 0) return op == BooleanOp.UNION ? tb : ta.copy();
+        if (tb.faceCount() == 0) return ta.copy();
+        triangulate(ta); triangulate(tb);
+        Mesh out = new Mesh();
+        java.util.function.BiConsumer<Mesh,Boolean> appendA = (src, invert) -> {
+            for (Face f : src.faces()) {
+                com.threedjava.math.Vec3 c = faceCenter(src, f);
+                boolean insideB = pointInsideMesh(c, tb);
+                boolean keep = switch (op) {
+                    case UNION -> !insideB;
+                    case DIFFERENCE -> !insideB;
+                    case INTERSECT -> insideB;
+                };
+                if (!keep) continue;
+                int base = out.vertexCount();
+                for (int vi : f.verts) {
+                    Vertex v = src.vertex(vi);
+                    out.addVertex(v.position.x, v.position.y, v.position.z);
+                    Vertex nv = out.vertex(out.vertexCount()-1); nv.u=v.u; nv.v=v.v; nv.normal = invert ? v.normal.mul(-1) : v.normal;
+                }
+                if (invert) {
+                    int[] rev = new int[f.verts.length]; for (int i=0;i<f.verts.length;i++) rev[i]=base + (f.verts.length-1-i);
+                    out.addFace(rev);
+                } else {
+                    int[] ids = new int[f.verts.length]; for (int i=0;i<f.verts.length;i++) ids[i]=base+i; out.addFace(ids);
+                }
+            }
+        };
+        java.util.function.BiConsumer<Mesh,Boolean> appendB = (src, invert) -> {
+            for (Face f : src.faces()) {
+                com.threedjava.math.Vec3 c = faceCenter(src, f);
+                boolean insideA = pointInsideMesh(c, ta);
+                boolean keep = switch (op) {
+                    case UNION -> !insideA;
+                    case DIFFERENCE -> insideA;
+                    case INTERSECT -> insideA;
+                };
+                if (!keep) continue;
+                int base = out.vertexCount();
+                for (int vi : f.verts) {
+                    Vertex v = src.vertex(vi);
+                    out.addVertex(v.position.x, v.position.y, v.position.z);
+                    Vertex nv = out.vertex(out.vertexCount()-1); nv.u=v.u; nv.v=v.v; nv.normal = invert ? v.normal.mul(-1) : v.normal;
+                }
+                if (invert) {
+                    int[] rev = new int[f.verts.length]; for (int i=0;i<f.verts.length;i++) rev[i]=base + (f.verts.length-1-i);
+                    out.addFace(rev);
+                } else {
+                    int[] ids = new int[f.verts.length]; for (int i=0;i<f.verts.length;i++) ids[i]=base+i; out.addFace(ids);
+                }
+            }
+        };
+        appendA.accept(ta, false);
+        appendB.accept(tb, op == BooleanOp.DIFFERENCE);
+        weldByDistance(out, 1e-8);
+        cleanDegenerate(out);
+        deleteLooseVertices(out);
+        out.rebuild();
+        return out;
+    }
+
+    private static com.threedjava.math.Vec3 faceCenter(Mesh m, Face f) {
+        double x=0,y=0,z=0; for (int vi : f.verts) { com.threedjava.math.Vec3 p=m.vertex(vi).position; x+=p.x; y+=p.y; z+=p.z; }
+        double n = Math.max(1, f.verts.length); return new com.threedjava.math.Vec3(x/n,y/n,z/n);
+    }
+
+    private static boolean pointInsideMesh(com.threedjava.math.Vec3 p, Mesh mesh) {
+        // odd-even ray cast along +X
+        int hits = 0;
+        for (Face f : mesh.faces()) {
+            if (f.verts.length < 3) continue;
+            for (int i=1;i<f.verts.length-1;i++) {
+                com.threedjava.math.Vec3 a=mesh.vertex(f.verts[0]).position;
+                com.threedjava.math.Vec3 b=mesh.vertex(f.verts[i]).position;
+                com.threedjava.math.Vec3 c=mesh.vertex(f.verts[i+1]).position;
+                Double t = rayTriangleX(p, a,b,c);
+                if (t != null && t > 1e-8) hits++;
+            }
+        }
+        return (hits % 2) == 1;
+    }
+
+    private static Double rayTriangleX(com.threedjava.math.Vec3 orig, com.threedjava.math.Vec3 a, com.threedjava.math.Vec3 b, com.threedjava.math.Vec3 c) {
+        com.threedjava.math.Vec3 dir = new com.threedjava.math.Vec3(1,0,0);
+        com.threedjava.math.Vec3 e1=b.sub(a), e2=c.sub(a);
+        com.threedjava.math.Vec3 h = dir.cross(e2);
+        double det = e1.dot(h);
+        if (Math.abs(det) < 1e-10) return null;
+        double inv = 1.0/det;
+        com.threedjava.math.Vec3 s = orig.sub(a);
+        double u = inv * s.dot(h);
+        if (u < -1e-8 || u > 1+1e-8) return null;
+        com.threedjava.math.Vec3 q = s.cross(e1);
+        double v = inv * dir.dot(q);
+        if (v < -1e-8 || u+v > 1+1e-8) return null;
+        double t = inv * e2.dot(q);
+        return t;
+    }
+
     /** Merge vertices closer than epsilon (remove doubles). */
     public static int weldByDistance(Mesh mesh, double epsilon) {
         if (mesh == null) return 0;

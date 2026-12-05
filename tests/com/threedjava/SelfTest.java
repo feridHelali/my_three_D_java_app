@@ -945,6 +945,16 @@ public final class SelfTest {
         com.threedjava.mesh.MeshOps.shrinkFatten(sf, 0.1);
         check(sf.vertex(0).position.distance(p0) > 1e-6, "shrink/fatten moves vertices");
         checkNoDegenerate(sf, "shrink/fatten result");
+
+        // boolean MVP (naive centroid classification)
+        Mesh ba = com.threedjava.mesh.PrimitiveFactory.cube(2.0);
+        Mesh bb = com.threedjava.mesh.PrimitiveFactory.cube(2.0);
+        Mesh bu = com.threedjava.mesh.MeshOps.booleanOp(ba, bb, com.threedjava.mesh.MeshOps.BooleanOp.UNION);
+        check(bu.faceCount() > 0, "boolean union produces faces");
+        checkNoDegenerate(bu, "boolean union result");
+        Mesh bi = com.threedjava.mesh.MeshOps.booleanOp(ba, bb, com.threedjava.mesh.MeshOps.BooleanOp.INTERSECT);
+        check(bi.faceCount() > 0, "boolean intersect produces faces");
+        checkNoDegenerate(bi, "boolean intersect result");
     }
 
     private static void checkNoDegenerate(Mesh m, String label) {

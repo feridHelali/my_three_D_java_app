@@ -300,6 +300,10 @@ public final class MainFrame extends JFrame {
         mesh.addSeparator();
         mesh.add(item("Origin to 3D Cursor", 0, 0, e -> { SceneObject o=scene.active(); if(o!=null){ final com.threedjava.math.Vec3 c = scene.cursor().position; applyMeshOp("Origin to Cursor", m -> MeshOps.originToPoint(m, o.modelMatrix().inverse().transformPoint(c))); } }));
         mesh.add(meshItem("Origin to Geometry", "Origin to Geometry", MeshOps::originToGeometry));
+        mesh.addSeparator();
+        mesh.add(item("Boolean Union (MVP)", 0, 0, e -> booleanOp(com.threedjava.mesh.MeshOps.BooleanOp.UNION)));
+        mesh.add(item("Boolean Difference (MVP)", 0, 0, e -> booleanOp(com.threedjava.mesh.MeshOps.BooleanOp.DIFFERENCE)));
+        mesh.add(item("Boolean Intersect (MVP)", 0, 0, e -> booleanOp(com.threedjava.mesh.MeshOps.BooleanOp.INTERSECT)));
         mesh.add(meshItem("Recalculate Normals", "Recalculate Normals", MeshOps::recalculateNormals));
         mesh.add(meshItem("Triangulate", "Triangulate", MeshOps::triangulate));
         mesh.add(item("Bisect (Plane at Selection)...", 0, 0, e -> {
@@ -813,6 +817,34 @@ public final class MainFrame extends JFrame {
                 o.transform.position = oldPos; o.transform.rotation = oldRot; o.transform.scale = oldScale;
                 o.mesh.rebuild(); refreshOutliner(); viewportPanel.repaint();
             }
+        });
+    }
+
+    private void booleanOp(com.threedjava.mesh.MeshOps.BooleanOp op) {
+        SceneObject a = scene.active();
+        SceneObject b = null;
+        for (SceneObject o : scene.selectedObjects()) if (o != a) { b = o; break; }
+        if (a == null || b == null) { JOptionPane.showMessageDialog(this, "Select active object (A) and one other object (B)."); return; }
+        final SceneObject aa=a, bb=b;
+        final com.threedjava.mesh.Mesh before = a.mesh.copy();
+        commandStack.execute(new com.threedjava.edit.Command() {
+            public String name(){ return "Boolean " + op; }
+            public void execute() {
+                try {
+                    com.threedjava.mesh.Mesh ma = aa.mesh.copy(); com.threedjava.mesh.MeshOps.applyTransform(ma, aa.modelMatrix());
+                    com.threedjava.mesh.Mesh mb = bb.mesh.copy(); com.threedjava.mesh.MeshOps.applyTransform(mb, bb.modelMatrix());
+                    com.threedjava.mesh.Mesh out = com.threedjava.mesh.MeshOps.booleanOp(ma, mb, op);
+                    aa.mesh = out;
+                    aa.transform.position = new com.threedjava.math.Vec3(0,0,0);
+                    aa.transform.rotation = new com.threedjava.math.Vec3(0,0,0);
+                    aa.transform.scale = new com.threedjava.math.Vec3(1,1,1);
+                    aa.mesh.rebuild();
+                    refreshOutliner(); viewportPanel.repaint();
+                } catch (Exception ex) {
+                    JOptionPane.showMessageDialog(MainFrame.this, "Boolean failed: " + ex.getMessage());
+                }
+            }
+            public void undo() { aa.mesh = before.copy(); aa.mesh.rebuild(); refreshOutliner(); viewportPanel.repaint(); }
         });
     }
 
