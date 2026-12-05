@@ -253,6 +253,7 @@ public final class ViewportPanel extends JPanel {
         bind(root, "W", () -> specialsMenu());
         bind(root, "ctrl T", () -> { SceneObject obj = scene.active(); if (obj!=null){ execute(new com.threedjava.edit.MeshEditCommand(obj, "Triangulate", m -> com.threedjava.mesh.MeshOps.triangulate(m))); } });
         bind(root, "B", () -> toolManager.setActiveTool(new com.threedjava.edit.tools.SelectTool()));
+        bind(root, "ctrl F", () -> faceMenu());
     }
 
     private static void bind(JComponent root, String keyStroke, Runnable action) {
@@ -535,6 +536,18 @@ public final class ViewportPanel extends JPanel {
                 repaint(); onChange.run();
             }
         }
+    }
+
+    public void faceMenu() {
+        SceneObject obj = scene.active();
+        if (obj == null) return;
+        String[] opts = {"Triangulate", "Flip Normals", "Recalc Normals", "Make Face (Alt+F)", "Cancel"};
+        int c = javax.swing.JOptionPane.showOptionDialog(this, "Face:", "Face Menu",
+                javax.swing.JOptionPane.DEFAULT_OPTION, javax.swing.JOptionPane.PLAIN_MESSAGE, null, opts, opts[0]);
+        if (c == 0) execute(new com.threedjava.edit.MeshEditCommand(obj, "Triangulate", m -> com.threedjava.mesh.MeshOps.triangulate(m)));
+        else if (c == 1) execute(new com.threedjava.edit.MeshEditCommand(obj, "Flip Normals", m -> com.threedjava.mesh.MeshOps.flipNormals(m)));
+        else if (c == 2) execute(new com.threedjava.edit.MeshEditCommand(obj, "Recalculate Normals", m -> com.threedjava.mesh.MeshOps.recalculateNormals(m)));
+        else if (c == 3) execute(new com.threedjava.edit.MeshEditCommand(obj, "Make Face", m -> com.threedjava.mesh.MeshOps.makeFaceFromSelected(m)));
     }
 
     public void specialsMenu() {
