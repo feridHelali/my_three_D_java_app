@@ -60,9 +60,19 @@ public final class ObjExporter {
             Vec3 p = model.transformPoint(mesh.vertex(i).position);
             w.write("v " + fmt(p.x) + " " + fmt(p.y) + " " + fmt(p.z) + "\n");
         }
+        // Always write vt per vertex to keep indices aligned across objects.
+        for (int i = 0; i < count; i++) {
+            com.threedjava.mesh.Vertex vtx = mesh.vertex(i);
+            double u = vtx.hasUv() ? vtx.u : 0.0;
+            double vv = vtx.hasUv() ? vtx.v : 0.0;
+            w.write("vt " + fmt(u) + " " + fmt(vv) + "\n");
+        }
         for (Face f : mesh.faces()) {
             StringBuilder sb = new StringBuilder("f");
-            for (int vid : f.verts) sb.append(' ').append(indexBase + vid + 1); // OBJ is 1-indexed
+            for (int vid : f.verts) {
+                int idx = indexBase + vid + 1;
+                sb.append(' ').append(idx).append('/').append(idx);
+            }
             w.write(sb + "\n");
         }
         return count;
