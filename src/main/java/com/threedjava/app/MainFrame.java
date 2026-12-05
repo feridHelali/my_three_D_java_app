@@ -275,7 +275,16 @@ public final class MainFrame extends JFrame {
         mesh.add(item("Add Bevel Modifier (0.1)", 0, 0, e -> { SceneObject o=scene.active(); if(o!=null){ o.modifiers.add(new com.threedjava.mesh.BevelModifier(0.1, 0.0)); viewportPanel.repaint(); refreshOutliner(); } }));
         mesh.add(item("Add Triangulate Modifier", 0, 0, e -> { SceneObject o=scene.active(); if(o!=null){ o.modifiers.add(new com.threedjava.mesh.TriangulateModifier()); viewportPanel.repaint(); refreshOutliner(); } }));
         mesh.add(item("Manage Modifiers...", 0, 0, e -> manageModifiers()));
-        mesh.add(item("Apply Modifiers", 0, 0, e -> { SceneObject o=scene.active(); if(o!=null && !o.modifiers.isEmpty()){ o.mesh = o.evaluatedMesh(); o.modifiers.clear(); viewportPanel.repaint(); refreshOutliner(); refreshProps(); } }));
+        mesh.add(item("Apply Modifiers", 0, 0, e -> {
+            SceneObject o=scene.active(); if(o==null || o.modifiers.isEmpty()) return;
+            final com.threedjava.mesh.Mesh before = o.mesh.copy();
+            final java.util.List<com.threedjava.mesh.Modifier> mods = new java.util.ArrayList<>(o.modifiers);
+            commandStack.execute(new com.threedjava.edit.Command() {
+                public String name(){ return "Apply Modifiers"; }
+                public void execute(){ o.mesh = o.evaluatedMesh(); o.modifiers.clear(); refreshOutliner(); viewportPanel.repaint(); refreshProps(); }
+                public void undo(){ o.mesh = before.copy(); o.modifiers.clear(); o.modifiers.addAll(mods); refreshOutliner(); viewportPanel.repaint(); refreshProps(); }
+            });
+        }));
         mesh.add(item("Clear Modifiers", 0, 0, e -> { SceneObject o=scene.active(); if(o!=null){ o.modifiers.clear(); viewportPanel.repaint(); refreshOutliner(); } }));
         mesh.add(meshItem("Array", "Array", m -> MeshOps.array(m, 3, new com.threedjava.math.Vec3(2.5, 0, 0))));
         mesh.add(meshItem("Merge by Distance", "Merge by Distance", m -> MeshOps.mergeVerticesByDistance(m, 1e-4)));
