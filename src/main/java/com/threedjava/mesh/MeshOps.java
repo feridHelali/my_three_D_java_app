@@ -590,6 +590,34 @@ public final class MeshOps {
         return true;
     }
 
+    /** Simple solidify: duplicate surface offset along normals and connect side faces. */
+    public static void solidify(Mesh mesh, double thickness) {
+        mesh.rebuild();
+        int baseCount = mesh.vertexCount();
+        java.util.List<Vertex> originals = new java.util.ArrayList<>(mesh.vertices());
+        // add inner vertices
+        for (Vertex v : originals) {
+            com.threedjava.math.Vec3 p = v.position.add(v.normal.mul(-thickness));
+            mesh.addVertex(p.x, p.y, p.z);
+            Vertex nv = mesh.vertex(mesh.vertexCount()-1);
+            nv.u = v.u; nv.v = v.v; nv.normal = v.normal.mul(-1);
+        }
+        java.util.List<Face> oldFaces = new java.util.ArrayList<>(mesh.faces());
+        // inner faces (reversed)
+        for (Face f : oldFaces) {
+            int[] inner = new int[f.verts.length];
+            for (int i=0;i<f.verts.length;i++) inner[i] = f.verts[f.verts.length-1-i] + baseCount;
+            mesh.addFace(inner);
+        }
+        // side walls for boundary edges only
+        for (Edge e : mesh.edges()) {
+            if (e.f1 >= 0) continue; // not boundary
+            int a = e.a, b = e.b, b2 = b + baseCount, a2 = a + baseCount;
+            mesh.addFace(a, b, b2, a2);
+        }
+        mesh.rebuild();
+    }
+
     /** Slide selected vertices along their dominant connected edge (MVP edge/vertex slide). factor -1..1 */
     public static void edgeSlideSelected(Mesh mesh, double factor) {
         mesh.rebuild();

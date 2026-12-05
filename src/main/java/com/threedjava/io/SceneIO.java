@@ -48,6 +48,7 @@ public final class SceneIO {
                     else if (mod instanceof com.threedjava.mesh.ArrayModifier am) w.write("modifier array " + am.count + " " + am.offset.x + " " + am.offset.y + " " + am.offset.z + " " + am.enabled + "\n");
                     else if (mod instanceof com.threedjava.mesh.BevelModifier bm) w.write("modifier bevel " + bm.amount + " " + bm.height + " " + bm.enabled + "\n");
                     else if (mod instanceof com.threedjava.mesh.TriangulateModifier tm) w.write("modifier triangulate " + tm.enabled + "\n");
+                    else if (mod instanceof com.threedjava.mesh.SolidifyModifier sm2) w.write("modifier solidify " + sm2.thickness + " " + sm2.enabled + "\n");
                 }
                 if (o.material != null && o.material.albedo != null) {
                     String tex = o.material.texturePath == null ? "-" : o.material.texturePath.replace("\\", "/").replace(" ", "%20");
@@ -134,6 +135,9 @@ public final class SceneIO {
                             } else if ("triangulate".equals(kind) && t.length >= 3) {
                                 com.threedjava.mesh.TriangulateModifier m = new com.threedjava.mesh.TriangulateModifier();
                                 m.enabled = Boolean.parseBoolean(t[2]); current.modifiers.add(m);
+                            } else if ("solidify".equals(kind) && t.length >= 4) {
+                                com.threedjava.mesh.SolidifyModifier m = new com.threedjava.mesh.SolidifyModifier(parse(t[2]));
+                                m.enabled = Boolean.parseBoolean(t[3]); current.modifiers.add(m);
                             }
                         } catch (Exception ignored) {}
                     }

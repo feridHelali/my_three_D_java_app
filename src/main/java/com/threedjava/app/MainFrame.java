@@ -274,6 +274,7 @@ public final class MainFrame extends JFrame {
         mesh.add(item("Add Array Modifier (3, +2X)", 0, 0, e -> { SceneObject o=scene.active(); if(o!=null){ o.modifiers.add(new com.threedjava.mesh.ArrayModifier(3, new com.threedjava.math.Vec3(2,0,0))); viewportPanel.repaint(); refreshOutliner(); } }));
         mesh.add(item("Add Bevel Modifier (0.1)", 0, 0, e -> { SceneObject o=scene.active(); if(o!=null){ o.modifiers.add(new com.threedjava.mesh.BevelModifier(0.1, 0.0)); viewportPanel.repaint(); refreshOutliner(); } }));
         mesh.add(item("Add Triangulate Modifier", 0, 0, e -> { SceneObject o=scene.active(); if(o!=null){ o.modifiers.add(new com.threedjava.mesh.TriangulateModifier()); viewportPanel.repaint(); refreshOutliner(); } }));
+        mesh.add(item("Add Solidify Modifier (0.1)", 0, 0, e -> { SceneObject o=scene.active(); if(o!=null){ o.modifiers.add(new com.threedjava.mesh.SolidifyModifier(0.1)); viewportPanel.repaint(); refreshOutliner(); } }));
         mesh.add(item("Manage Modifiers...", 0, 0, e -> manageModifiers()));
         mesh.add(item("Apply Modifiers", 0, 0, e -> {
             SceneObject o=scene.active(); if(o==null || o.modifiers.isEmpty()) return;
