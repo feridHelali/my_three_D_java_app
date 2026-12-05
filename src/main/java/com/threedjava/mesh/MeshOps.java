@@ -526,6 +526,22 @@ public final class MeshOps {
     }
 
     /** Delete selected faces. Returns number deleted. */
+    /** Assign simple planar UVs (XY projection). */
+    public static void uvProjectPlanarXY(Mesh mesh, double scale) {
+        double s = scale == 0 ? 1.0 : scale;
+        for (Vertex v : mesh.vertices()) { v.u = v.position.x / s; v.v = v.position.y / s; }
+    }
+    /** Assign simple box/cube UVs (dominant normal axis). */
+    public static void uvProjectBox(Mesh mesh, double scale) {
+        double s = scale == 0 ? 1.0 : scale;
+        for (Vertex v : mesh.vertices()) {
+            double ax = Math.abs(v.normal.x), ay = Math.abs(v.normal.y), az = Math.abs(v.normal.z);
+            if (ax >= ay && ax >= az) { v.u = v.position.z / s; v.v = v.position.y / s; }
+            else if (ay >= ax && ay >= az) { v.u = v.position.x / s; v.v = v.position.z / s; }
+            else { v.u = v.position.x / s; v.v = v.position.y / s; }
+        }
+    }
+
     /** Create a face from selected vertices (3+). Order = selection order by vertex index (MVP). */
     public static boolean makeFaceFromSelected(Mesh mesh) {
         java.util.List<Integer> ids = new java.util.ArrayList<>();
