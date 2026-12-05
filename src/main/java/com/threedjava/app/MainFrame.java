@@ -215,6 +215,7 @@ public final class MainFrame extends JFrame {
         file.add(item("Export STL...", 0, 0, e -> exportStl()));
         file.add(item("Export glTF (.gltf)...", 0, 0, e -> exportGltf()));
         file.add(item("Export glTF Scene...", 0, 0, e -> exportGltfScene()));
+        file.add(item("Export GLB Scene...", 0, 0, e -> exportGlbScene()));
         file.add(item("Render PNG Sequence...", 0, 0, e -> renderPngSequence()));
         file.add(item("Render MP4 (ffmpeg)...", 0, 0, e -> renderMp4()));
         file.add(item("Render Current Frame (PNG)...", 0, 0, e -> renderCurrentFramePng()));
@@ -1057,6 +1058,18 @@ public final class MainFrame extends JFrame {
         try {
             com.threedjava.io.GltfExporter.exportScene(scene, chooser.getSelectedFile().toPath(), "scene");
             JOptionPane.showMessageDialog(this, "Exported glTF scene:\n" + chooser.getSelectedFile());
+        } catch (Exception ex) {
+            JOptionPane.showMessageDialog(this, "Export failed: " + ex.getMessage(), "Error", JOptionPane.ERROR_MESSAGE);
+        }
+    }
+
+    private void exportGlbScene() {
+        JFileChooser chooser = new JFileChooser();
+        chooser.setSelectedFile(new File("scene.glb"));
+        if (chooser.showSaveDialog(this) != JFileChooser.APPROVE_OPTION) return;
+        try {
+            com.threedjava.io.GltfExporter.exportSceneGlb(scene, chooser.getSelectedFile().toPath(), "scene");
+            JOptionPane.showMessageDialog(this, "Exported GLB scene:\n" + chooser.getSelectedFile());
         } catch (Exception ex) {
             JOptionPane.showMessageDialog(this, "Export failed: " + ex.getMessage(), "Error", JOptionPane.ERROR_MESSAGE);
         }

@@ -179,6 +179,61 @@ public final class GltfExporter {
         if (s == null) return "\"\"";
         return "\"" + s.replace("\\", "\\\\").replace("\"", "\\\"") + "\"";
     }
+    public static void exportSceneGlb(com.threedjava.scene.Scene scene, Path out, String name) throws IOException {
+        Path tmpDir = Files.createTempDirectory("tdj-glb-");
+        String base = out.getFileName().toString().replaceAll("\\.glb$", "");
+        Path tmpGltf = tmpDir.resolve(base + ".gltf");
+        try {
+            exportScene(scene, tmpGltf, name);
+            String json = Files.readString(tmpGltf, StandardCharsets.UTF_8);
+            // If textures were exported as external PNGs, embed as data URIs in JSON for GLB portability.
+            json = embedExternalImagesAsDataUris(json, tmpDir);
+            Path binPath = tmpDir.resolve(base + ".bin");
+            byte[] bin = Files.exists(binPath) ? Files.readAllBytes(binPath) : new byte[0];
+            byte[] jsonBytes = json.getBytes(StandardCharsets.UTF_8);
+            int jsonPad = (4 - (jsonBytes.length % 4)) % 4;
+            int binPad = (4 - (bin.length % 4)) % 4;
+            int total = 12 + 8 + jsonBytes.length + jsonPad + 8 + bin.length + binPad;
+            java.nio.ByteBuffer bb = java.nio.ByteBuffer.allocate(total).order(java.nio.ByteOrder.LITTLE_ENDIAN);
+            bb.putInt(0x46546C67);
+            bb.putInt(2);
+            bb.putInt(total);
+            bb.putInt(jsonBytes.length + jsonPad);
+            bb.putInt(0x4E4F534A);
+            bb.put(jsonBytes);
+            for (int i = 0; i < jsonPad; i++) bb.put((byte) 0x20);
+            bb.putInt(bin.length + binPad);
+            bb.putInt(0x004E4942);
+            bb.put(bin);
+            for (int i = 0; i < binPad; i++) bb.put((byte) 0);
+            Files.write(out, bb.array());
+        } finally {
+            try (var s = Files.list(tmpDir)) { for (Path p : s.toList()) Files.deleteIfExists(p); } catch (Exception ignored) {}
+            try { Files.deleteIfExists(tmpDir); } catch (Exception ignored) {}
+        }
+    }
+
+    private static String embedExternalImagesAsDataUris(String json, Path dir) {
+        // minimal replacement for "uri":"file.png" when file exists
+        java.util.regex.Matcher m = java.util.regex.Pattern.compile("\"uri\":\"([^\"]+\\.png)\"").matcher(json);
+        StringBuffer sb = new StringBuffer();
+        while (m.find()) {
+            String fn = m.group(1);
+            Path p = dir.resolve(fn);
+            String rep = m.group(0);
+            if (Files.exists(p)) {
+                try {
+                    byte[] bytes = Files.readAllBytes(p);
+                    String b64 = java.util.Base64.getEncoder().encodeToString(bytes);
+                    rep = "\"uri\":\"data:image/png;base64," + b64 + "\"";
+                } catch (Exception ignored) {}
+            }
+            m.appendReplacement(sb, java.util.regex.Matcher.quoteReplacement(rep));
+        }
+        m.appendTail(sb);
+        return sb.toString();
+    }
+
     private static String safe(String s) { return s == null ? "mesh" : s.replaceAll("[\"\\\\]", ""); }
     private static String sanitize(String s) { return s == null ? "tex" : s.replaceAll("[^a-zA-Z0-9._-]", "_"); }
 }

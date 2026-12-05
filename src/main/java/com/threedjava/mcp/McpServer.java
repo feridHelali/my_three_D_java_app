@@ -225,6 +225,7 @@ public final class McpServer {
                 case "export_stl" -> { SceneObject o = find(a.getString("object", "")); if (o == null) o = scene.active(); if (o != null) { com.threedjava.io.StlExporter.export(o.mesh, java.nio.file.Path.of(a.getString("path", "mesh.stl")), o.name); } yield textContent("ok"); }
                 case "export_gltf" -> { SceneObject o = find(a.getString("object", "")); if (o == null) o = scene.active(); if (o != null) { com.threedjava.io.GltfExporter.export(o.mesh, java.nio.file.Path.of(a.getString("path", "mesh.gltf")), o.name); } yield textContent("ok"); }
                 case "export_gltf_scene" -> { com.threedjava.io.GltfExporter.exportScene(scene, java.nio.file.Path.of(a.getString("path", "scene.gltf")), a.getString("name", "scene")); yield textContent("ok"); }
+                case "export_glb_scene" -> { com.threedjava.io.GltfExporter.exportSceneGlb(scene, java.nio.file.Path.of(a.getString("path", "scene.glb")), a.getString("name", "scene")); yield textContent("ok"); }
                 case "import_stl" -> { com.threedjava.mesh.Mesh m = com.threedjava.io.StlImporter.importAscii(java.nio.file.Path.of(a.getString("path", ""))); SceneObject o = scene.addMesh(a.getString("name", "ImportedSTL"), m); yield textContent("imported " + o.name); }
                 case "import_gltf" -> { com.threedjava.scene.Scene s2 = com.threedjava.io.GltfImporter.importScene(java.nio.file.Path.of(a.getString("path", "")), a.getString("name", "ImportedGLTF")); SceneObject last=null; for (SceneObject o: s2.objects()) { scene.add(o); last=o; } yield textContent("imported " + (last==null?"(none)":last.name)); }
                 case "scene_save" -> { com.threedjava.io.SceneIO.save(scene, animation, java.nio.file.Path.of(a.getString("path", "scene.tdj"))); yield textContent("ok"); }
@@ -304,7 +305,7 @@ public final class McpServer {
                         "- mesh: mesh_info, extrude_face, subdivide, catmull_clark, triangulate, flip_normals, recalculate_normals, merge_by_distance, merge_selected_vertices, delete_selected_elements, loop_cut, knife_plane, bridge_selected_faces",
                         "- edit/selection: set_edit_mode, set_element_mode, select_element",
                         "- render/anim: set_render_mode, set_frame, add_keyframe, bake_solar_system, animation_save, animation_load, set_animation, render_png, render_png_sequence, render_mp4",
-                        "- io: import_obj, import_stl, import_gltf(.gltf/.glb), export_obj, export_stl, export_gltf, export_gltf_scene, scene_save, scene_load, animation_save, animation_load",
+                        "- io: import_obj, import_stl, import_gltf(.gltf/.glb), export_obj, export_stl, export_gltf, export_gltf_scene, export_glb_scene, scene_save, scene_load, animation_save, animation_load",
                         "- control: run app with --mcp-tcp <port> to control live UI session; stdio mode also supported",
                         "- notes: solar system demo creates sun/planets/moon + orbit lines + textures + animation; bake_solar_system converts to keyframes"));
                 case "set_camera" -> {
