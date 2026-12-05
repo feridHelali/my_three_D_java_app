@@ -526,6 +526,24 @@ public final class MeshOps {
     }
 
     /** Delete selected faces. Returns number deleted. */
+    public static int deleteSelectedEdges(Mesh mesh) {
+        java.util.List<Face> keep = new java.util.ArrayList<>();
+        for (Face f : mesh.faces()) {
+            boolean drop = false;
+            int n = f.verts.length;
+            for (int i = 0; i < n && !drop; i++) {
+                int a = f.verts[i], b = f.verts[(i+1)%n];
+                for (Edge e : mesh.edges()) if (e.selected && ((e.a==a&&e.b==b)||(e.a==b&&e.b==a))) { drop = true; break; }
+            }
+            if (!drop) keep.add(f);
+        }
+        int removed = mesh.faces().size() - keep.size();
+        mesh.faces().clear();
+        mesh.faces().addAll(keep);
+        mesh.rebuild();
+        return removed;
+    }
+
     public static int deleteSelectedFaces(Mesh mesh) {
         mesh.rebuild();
         int before = mesh.faceCount();

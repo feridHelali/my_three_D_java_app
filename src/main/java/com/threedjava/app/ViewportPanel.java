@@ -236,6 +236,8 @@ public final class ViewportPanel extends JPanel {
         bind(root, "DELETE", () -> deleteSelected());
         bind(root, "BACK_SPACE", () -> deleteSelected());
         bind(root, "K", () -> { knifeMode = !knifeMode; knifeDragging = false; knifeAxis = null; repaint(); });
+        bind(root, "I", () -> insetSelectedFaces());
+        bind(root, "ctrl R", () -> loopCutSelectedEdge());
     }
 
     private static void bind(JComponent root, String keyStroke, Runnable action) {
@@ -452,20 +454,41 @@ public final class ViewportPanel extends JPanel {
         SceneObject obj = scene.active();
         if (obj == null) return;
         if (scene.editMode() == com.threedjava.scene.EditMode.EDIT) {
-            boolean hasSel = false;
-            for (com.threedjava.mesh.Vertex v : obj.mesh.vertices()) if (v.selected) { hasSel = true; break; }
-            if (!hasSel) for (com.threedjava.mesh.Face f : obj.mesh.faces()) if (f.selected) { hasSel = true; break; }
-            if (!hasSel) for (com.threedjava.mesh.Edge e : obj.mesh.edges()) if (e.selected) { hasSel = true; break; }
-            if (hasSel) {
-                final boolean delFaces = scene.elementMode() != com.threedjava.scene.ElementMode.VERTEX;
-                execute(new com.threedjava.edit.MeshEditCommand(obj, "Delete Elements", m -> {
-                    if (delFaces) { com.threedjava.mesh.MeshOps.deleteSelectedFaces(m); com.threedjava.mesh.MeshOps.deleteSelectedVertices(m); }
-                    else com.threedjava.mesh.MeshOps.deleteSelectedVertices(m);
-                }));
-                return;
-            }
+            String[] opts = {"Vertices", "Faces", "Edges (dissolve)", "Cancel"};
+            int choice = javax.swing.JOptionPane.showOptionDialog(this, "Delete selected:", "Delete",
+                    javax.swing.JOptionPane.DEFAULT_OPTION, javax.swing.JOptionPane.PLAIN_MESSAGE, null, opts, opts[0]);
+            if (choice == 0) execute(new com.threedjava.edit.MeshEditCommand(obj, "Delete Vertices", m -> com.threedjava.mesh.MeshOps.deleteSelectedVertices(m)));
+            else if (choice == 1) execute(new com.threedjava.edit.MeshEditCommand(obj, "Delete Faces", m -> com.threedjava.mesh.MeshOps.deleteSelectedFaces(m)));
+            else if (choice == 2) execute(new com.threedjava.edit.MeshEditCommand(obj, "Delete Edges", m -> com.threedjava.mesh.MeshOps.deleteSelectedEdges(m)));
+            return;
         }
         execute(new com.threedjava.edit.RemoveObjectCommand(scene, obj));
+    }
+
+    public void insetSelectedFaces() {
+        SceneObject obj = scene.active();
+        if (obj == null) return;
+        String s = javax.swing.JOptionPane.showInputDialog(this, "Inset amount (0..1):", "0.15");
+        if (s == null) return;
+        final double amt;
+        try { amt = Double.parseDouble(s.trim()); } catch (Exception ex) { return; }
+        execute(new com.threedjava.edit.MeshEditCommand(obj, "Inset Faces", m -> com.threedjava.mesh.MeshOps.insetSelectedFaces(m, amt)));
+    }
+
+    public void loopCutSelectedEdge() {
+        SceneObject obj = scene.active();
+        if (obj == null) return;
+        int edgeId = -1;
+        for (com.threedjava.mesh.Edge e : obj.mesh.edges()) if (e.selected) { edgeId = e.id; break; }
+        if (edgeId < 0 && !obj.mesh.edges().isEmpty()) edgeId = obj.mesh.edges().get(0).id;
+        String s = javax.swing.JOptionPane.showInputDialog(this, "Loop cut edge id / slide t (0..1):", edgeId + ",0.5");
+        if (s == null) return;
+        try {
+            String[] parts = s.split(",");
+            final int eid = Integer.parseInt(parts[0].trim());
+            final double t = parts.length > 1 ? Double.parseDouble(parts[1].trim()) : 0.5;
+            execute(new com.threedjava.edit.MeshEditCommand(obj, "Loop Cut", m -> com.threedjava.mesh.MeshOps.loopCut(m, eid, t)));
+        } catch (Exception ignored) { }
     }
 
     private boolean isRightDrag(MouseEvent e) {
