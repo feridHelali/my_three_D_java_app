@@ -251,6 +251,7 @@ public final class ViewportPanel extends JPanel {
         bind(root, "ctrl B", () -> bevelSelected());
         bind(root, "E", () -> extrudeSelected());
         bind(root, "W", () -> specialsMenu());
+        bind(root, "ctrl T", () -> { SceneObject obj = scene.active(); if (obj!=null){ execute(new com.threedjava.edit.MeshEditCommand(obj, "Triangulate", m -> com.threedjava.mesh.MeshOps.triangulate(m))); } });
     }
 
     private static void bind(JComponent root, String keyStroke, Runnable action) {
