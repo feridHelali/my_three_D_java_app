@@ -537,6 +537,19 @@ public final class MeshOps {
         double s = scale == 0 ? 1.0 : scale;
         for (Vertex v : mesh.vertices()) { v.u = v.position.x / s; v.v = v.position.y / s; }
     }
+    /** Offset vertices along normals (shrink/fatten). */
+    public static void shrinkFatten(Mesh mesh, double amount) {
+        if (mesh == null) return;
+        mesh.rebuild();
+        boolean anySelected = false;
+        for (Vertex v : mesh.vertices()) if (v.selected) { anySelected = true; break; }
+        for (Vertex v : mesh.vertices()) {
+            if (anySelected && !v.selected) continue;
+            v.position = v.position.add(v.normal.mul(amount));
+        }
+        mesh.rebuild();
+    }
+
     /** Laplacian smooth (selected vertices, or all if none selected). */
     public static void smoothVertices(Mesh mesh, int iterations, double factor) {
         if (mesh == null) return;
