@@ -223,7 +223,7 @@ public final class McpServer {
                 }
                 case "export_stl" -> { SceneObject o = find(a.getString("object", "")); if (o == null) o = scene.active(); if (o != null) { com.threedjava.io.StlExporter.export(o.mesh, java.nio.file.Path.of(a.getString("path", "mesh.stl")), o.name); } yield textContent("ok"); }
                 case "import_stl" -> { com.threedjava.mesh.Mesh m = com.threedjava.io.StlImporter.importAscii(java.nio.file.Path.of(a.getString("path", ""))); SceneObject o = scene.addMesh(a.getString("name", "ImportedSTL"), m); yield textContent("imported " + o.name); }
-                case "import_gltf" -> { com.threedjava.mesh.Mesh m = com.threedjava.io.GltfImporter.importMesh(java.nio.file.Path.of(a.getString("path", ""))); SceneObject o = scene.addMesh(a.getString("name", "ImportedGLTF"), m); yield textContent("imported " + o.name); }
+                case "import_gltf" -> { com.threedjava.scene.Scene s2 = com.threedjava.io.GltfImporter.importScene(java.nio.file.Path.of(a.getString("path", "")), a.getString("name", "ImportedGLTF")); SceneObject last=null; for (SceneObject o: s2.objects()) { scene.add(o); last=o; } yield textContent("imported " + (last==null?"(none)":last.name)); }
                 case "scene_save" -> { com.threedjava.io.SceneIO.save(scene, animation, java.nio.file.Path.of(a.getString("path", "scene.tdj"))); yield textContent("ok"); }
                 case "scene_load" -> { Scene loaded = com.threedjava.io.SceneIO.load(java.nio.file.Path.of(a.getString("path", "scene.tdj")), animation); scene.clear(); for (SceneObject o : loaded.objects()) scene.add(o); solarBodies.clear(); onSolarBodies.accept(solarBodies); yield textContent("ok"); }
                 case "animation_save" -> {

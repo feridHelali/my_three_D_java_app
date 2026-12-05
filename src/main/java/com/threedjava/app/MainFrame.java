@@ -803,9 +803,9 @@ public final class MainFrame extends JFrame {
         JFileChooser chooser = new JFileChooser();
         if (chooser.showOpenDialog(this) != JFileChooser.APPROVE_OPTION) return;
         try {
-            com.threedjava.mesh.Mesh mesh = com.threedjava.io.GltfImporter.importMesh(chooser.getSelectedFile().toPath());
             String name = chooser.getSelectedFile().getName().replaceFirst("\\.[^.]+$", "");
-            scene.addMesh(name.isEmpty() ? "ImportedGLTF" : name, mesh);
+            com.threedjava.scene.Scene imported = com.threedjava.io.GltfImporter.importScene(chooser.getSelectedFile().toPath(), name.isEmpty() ? "ImportedGLTF" : name);
+            for (SceneObject o : imported.objects()) scene.add(o);
             refreshOutliner(); viewportPanel.repaint();
         } catch (Exception ex) {
             JOptionPane.showMessageDialog(this, "Import failed: " + ex.getMessage(), "Error", JOptionPane.ERROR_MESSAGE);

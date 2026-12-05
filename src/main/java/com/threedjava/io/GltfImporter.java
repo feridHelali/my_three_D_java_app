@@ -21,6 +21,31 @@ public final class GltfImporter {
 
     private GltfImporter() { }
 
+    public static com.threedjava.scene.Scene importScene(Path path, String baseName) throws IOException {
+        com.threedjava.scene.Scene scene = new com.threedjava.scene.Scene();
+        Mesh all = importMesh(path);
+        com.threedjava.scene.SceneObject o = scene.addMesh(baseName == null ? "ImportedGLTF" : baseName, all);
+        try {
+            if (!path.toString().toLowerCase().endsWith(".glb")) {
+                String text = Files.readString(path, StandardCharsets.UTF_8);
+                Json root = Json.parse(text);
+            Json.Obj obj = asObj(root);
+            if (obj != null) {
+                Json.Arr materials = arr(obj.get("materials"));
+                if (materials.items().size() > 0) {
+                    Json.Obj mat = asObj(materials.items().get(0));
+                    Json.Obj pbr = mat == null ? null : asObj(mat.get("pbrMetallicRoughness"));
+                    Json.Arr bc = pbr == null ? null : arr(pbr.get("baseColorFactor"));
+                    if (bc != null && bc.items().size() >= 3) {
+                        o.material.albedo = new com.threedjava.math.Vec3(((Json.Num)bc.items().get(0)).value(), ((Json.Num)bc.items().get(1)).value(), ((Json.Num)bc.items().get(2)).value());
+                    }
+                }
+            }
+            }
+        } catch (Exception ignored) {}
+        return scene;
+    }
+
     public static Mesh importMesh(Path path) throws IOException {
         String name = path.getFileName().toString().toLowerCase();
         if (name.endsWith(".glb")) return importGlb(path);
