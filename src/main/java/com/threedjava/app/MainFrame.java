@@ -259,10 +259,13 @@ public final class MainFrame extends JFrame {
         mesh.add(meshItem("Mirror Z", "Mirror Z", m -> MeshOps.mirror(m, Axis.Z, true)));
         mesh.addSeparator();
         mesh.add(item("Add Mirror Modifier (X)", 0, 0, e -> { SceneObject o=scene.active(); if(o!=null){ o.modifiers.add(new com.threedjava.mesh.MirrorModifier(com.threedjava.mesh.Axis.X)); viewportPanel.repaint(); refreshOutliner(); } }));
+        mesh.add(item("Add Mirror Modifier (Y)", 0, 0, e -> { SceneObject o=scene.active(); if(o!=null){ o.modifiers.add(new com.threedjava.mesh.MirrorModifier(com.threedjava.mesh.Axis.Y)); viewportPanel.repaint(); refreshOutliner(); } }));
+        mesh.add(item("Add Mirror Modifier (Z)", 0, 0, e -> { SceneObject o=scene.active(); if(o!=null){ o.modifiers.add(new com.threedjava.mesh.MirrorModifier(com.threedjava.mesh.Axis.Z)); viewportPanel.repaint(); refreshOutliner(); } }));
         mesh.add(item("Add Subdivision Modifier (1)", 0, 0, e -> { SceneObject o=scene.active(); if(o!=null){ o.modifiers.add(new com.threedjava.mesh.SubdivisionModifier(1)); viewportPanel.repaint(); refreshOutliner(); } }));
         mesh.add(item("Add Array Modifier (3, +2X)", 0, 0, e -> { SceneObject o=scene.active(); if(o!=null){ o.modifiers.add(new com.threedjava.mesh.ArrayModifier(3, new com.threedjava.math.Vec3(2,0,0))); viewportPanel.repaint(); refreshOutliner(); } }));
         mesh.add(item("Add Bevel Modifier (0.1)", 0, 0, e -> { SceneObject o=scene.active(); if(o!=null){ o.modifiers.add(new com.threedjava.mesh.BevelModifier(0.1, 0.0)); viewportPanel.repaint(); refreshOutliner(); } }));
         mesh.add(item("Add Triangulate Modifier", 0, 0, e -> { SceneObject o=scene.active(); if(o!=null){ o.modifiers.add(new com.threedjava.mesh.TriangulateModifier()); viewportPanel.repaint(); refreshOutliner(); } }));
+        mesh.add(item("Manage Modifiers...", 0, 0, e -> manageModifiers()));
         mesh.add(item("Apply Modifiers", 0, 0, e -> { SceneObject o=scene.active(); if(o!=null && !o.modifiers.isEmpty()){ o.mesh = o.evaluatedMesh(); o.modifiers.clear(); viewportPanel.repaint(); refreshOutliner(); refreshProps(); } }));
         mesh.add(item("Clear Modifiers", 0, 0, e -> { SceneObject o=scene.active(); if(o!=null){ o.modifiers.clear(); viewportPanel.repaint(); refreshOutliner(); } }));
         mesh.add(meshItem("Array", "Array", m -> MeshOps.array(m, 3, new com.threedjava.math.Vec3(2.5, 0, 0))));
@@ -638,6 +641,27 @@ public final class MainFrame extends JFrame {
         SceneObject obj = scene.active();
         if (obj == null) return;
         viewportPanel.execute(new com.threedjava.edit.DuplicateObjectCommand(scene, obj));
+    }
+
+    private void manageModifiers() {
+        SceneObject o = scene.active();
+        if (o == null) return;
+        if (o.modifiers.isEmpty()) { JOptionPane.showMessageDialog(this, "No modifiers on " + o.name); return; }
+        String[] names = new String[o.modifiers.size()];
+        for (int i=0;i<o.modifiers.size();i++) names[i] = (i+1) + ". " + o.modifiers.get(i).name() + (o.modifiers.get(i).enabled()?"":" (off)");
+        String sel = (String) JOptionPane.showInputDialog(this, "Select modifier to toggle/remove:", "Modifiers",
+                JOptionPane.PLAIN_MESSAGE, null, names, names[0]);
+        if (sel == null) return;
+        int idx = 0; try { idx = Integer.parseInt(sel.substring(0, sel.indexOf('.'))) - 1; } catch (Exception ignored) {}
+        if (idx < 0 || idx >= o.modifiers.size()) return;
+        String[] actions = {"Toggle Enable", "Remove", "Move Up", "Move Down", "Cancel"};
+        int a = JOptionPane.showOptionDialog(this, "Action for " + o.modifiers.get(idx).name(), "Modifier",
+                JOptionPane.DEFAULT_OPTION, JOptionPane.PLAIN_MESSAGE, null, actions, actions[0]);
+        if (a == 0) { /* toggle */ try { java.lang.reflect.Field f = o.modifiers.get(idx).getClass().getField("enabled"); f.setBoolean(o.modifiers.get(idx), !f.getBoolean(o.modifiers.get(idx))); } catch (Exception ignored) {} }
+        else if (a == 1) { o.modifiers.remove(idx); }
+        else if (a == 2 && idx > 0) { o.modifiers.add(idx-1, o.modifiers.remove(idx)); }
+        else if (a == 3 && idx < o.modifiers.size()-1) { o.modifiers.add(idx+1, o.modifiers.remove(idx)); }
+        viewportPanel.repaint(); refreshOutliner(); refreshProps();
     }
 
     private void applyTransformActive(boolean loc, boolean rot, boolean scl) {
