@@ -147,6 +147,7 @@ public final class MainFrame extends JFrame {
         bind(im, am, "toggleProps", java.awt.event.KeyEvent.VK_N, 0, () -> { propsPanel.setVisible(!propsPanel.isVisible()); revalidate(); repaint(); });
         bind(im, am, "quickAdd", java.awt.event.KeyEvent.VK_A, java.awt.event.InputEvent.SHIFT_DOWN_MASK, () -> showQuickAddMenu());
         bind(im, am, "joinObjects", java.awt.event.KeyEvent.VK_J, java.awt.event.InputEvent.CTRL_DOWN_MASK, () -> joinSelectedObjects());
+        bind(im, am, "helpHotkeys", java.awt.event.KeyEvent.VK_F1, 0, () -> showHotkeys());
     }
 
     private void installOutlinerContextMenu() {
@@ -388,7 +389,29 @@ public final class MainFrame extends JFrame {
         }));
         bar.add(view);
 
+        JMenu help = new JMenu("Help");
+        help.add(item("Hotkeys...", 0, 0, e -> showHotkeys()));
+        bar.add(help);
+
         return bar;
+    }
+
+    private void showHotkeys() {
+        String msg = String.join("\n",
+            "Navigation: MMB orbit, Shift+MMB pan, Wheel zoom, F frame, Home frame all, Numpad ./0 frame selected",
+            "Views: Numpad 1/3/7 Front/Right/Top, Ctrl+Numpad opposite, Numpad 5 persp/ortho",
+            "Transform: G move, R rotate, S scale, X/Y/Z axis, Shift+S snap toggle",
+            "Edit: Tab edit mode, 1/2/3 Vertex/Edge/Face, A select toggle, Alt+A deselect, Ctrl+L select linked",
+            "Mesh: E extrude, I inset, Ctrl+B bevel, Ctrl+R loop cut, K knife, M merge, P separate, Alt+F make face, Ctrl+Shift+N normals",
+            "Objects: Shift+A add, Shift+D duplicate, X/Delete delete, H hide, Alt+H unhide, Shift+H hide unselected, Ctrl+J join, F2 rename",
+            "UI: N properties panel",
+            "MCP: run with --mcp-tcp <port> --log <file>"
+        );
+        javax.swing.JTextArea ta = new javax.swing.JTextArea(msg, 12, 70);
+        ta.setEditable(false);
+        ta.setLineWrap(true);
+        ta.setWrapStyleWord(true);
+        JOptionPane.showMessageDialog(this, new javax.swing.JScrollPane(ta), "Hotkeys", JOptionPane.INFORMATION_MESSAGE);
     }
 
     private JMenuItem item(String label, int key, int modifiers, java.awt.event.ActionListener l) {
