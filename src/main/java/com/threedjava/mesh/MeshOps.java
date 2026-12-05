@@ -526,6 +526,34 @@ public final class MeshOps {
     }
 
     /** Delete selected faces. Returns number deleted. */
+    /** Select all vertices/faces connected to currently selected vertices (flood fill). */
+    public static void selectLinked(Mesh mesh) {
+        java.util.Set<Integer> selected = new java.util.HashSet<>();
+        for (Vertex v : mesh.vertices()) if (v.selected) selected.add(v.id);
+        if (selected.isEmpty()) {
+            // seed from selected face
+            for (Face f : mesh.faces()) if (f.selected) { for (int vid : f.verts) selected.add(vid); break; }
+        }
+        if (selected.isEmpty()) return;
+        boolean changed = true;
+        while (changed) {
+            changed = false;
+            for (Face f : mesh.faces()) {
+                boolean touches = false;
+                for (int vid : f.verts) if (selected.contains(vid)) { touches = true; break; }
+                if (touches) {
+                    for (int vid : f.verts) if (selected.add(vid)) changed = true;
+                }
+            }
+        }
+        for (Vertex v : mesh.vertices()) if (selected.contains(v.id)) v.selected = true;
+        for (Face f : mesh.faces()) {
+            boolean all = true; for (int vid : f.verts) if (!selected.contains(vid)) { all = false; break; }
+            if (all) f.selected = true;
+        }
+        for (Edge e : mesh.edges()) if (selected.contains(e.a) && selected.contains(e.b)) e.selected = true;
+    }
+
     public static int deleteSelectedEdges(Mesh mesh) {
         java.util.List<Face> keep = new java.util.ArrayList<>();
         for (Face f : mesh.faces()) {
