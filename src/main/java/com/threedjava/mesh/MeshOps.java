@@ -590,6 +590,21 @@ public final class MeshOps {
         return true;
     }
 
+    /** Select edges with face angle above threshold (degrees). */
+    public static int selectSharpEdges(Mesh mesh, double angleDeg) {
+        mesh.rebuild();
+        double cos = Math.cos(Math.toRadians(angleDeg));
+        int count = 0;
+        for (Edge e : mesh.edges()) {
+            if (e.f0 >= 0 && e.f1 >= 0) {
+                com.threedjava.math.Vec3 n1 = mesh.face(e.f0).normal;
+                com.threedjava.math.Vec3 n2 = mesh.face(e.f1).normal;
+                if (n1.dot(n2) < cos) { e.selected = true; count++; }
+            } else if (e.f0 >= 0) { e.selected = true; count++; }
+        }
+        return count;
+    }
+
     /** Select all vertices/faces connected to currently selected vertices (flood fill). */
     public static void selectLinked(Mesh mesh) {
         java.util.Set<Integer> selected = new java.util.HashSet<>();
