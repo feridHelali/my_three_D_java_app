@@ -263,7 +263,10 @@ public final class MainFrame extends JFrame {
         mesh.add(item("Clear Modifiers", 0, 0, e -> { SceneObject o=scene.active(); if(o!=null){ o.modifiers.clear(); viewportPanel.repaint(); refreshOutliner(); } }));
         mesh.add(meshItem("Array", "Array", m -> MeshOps.array(m, 3, new com.threedjava.math.Vec3(2.5, 0, 0))));
         mesh.add(meshItem("Merge by Distance", "Merge by Distance", m -> MeshOps.mergeVerticesByDistance(m, 1e-4)));
-        mesh.add(item("Apply Transform", 0, 0, e -> { SceneObject o = scene.active(); if (o!=null) { applyMeshOp("Apply Transform", m -> MeshOps.applyTransform(m, o.modelMatrix())); o.transform.position = new com.threedjava.math.Vec3(0,0,0); o.transform.rotation = new com.threedjava.math.Vec3(0,0,0); o.transform.scale = new com.threedjava.math.Vec3(1,1,1); viewportPanel.repaint(); } }));
+        mesh.add(item("Apply Transform (All)", 0, 0, e -> applyTransformActive(true,true,true)));
+        mesh.add(item("Apply Location", 0, 0, e -> applyTransformActive(true,false,false)));
+        mesh.add(item("Apply Rotation", 0, 0, e -> applyTransformActive(false,true,false)));
+        mesh.add(item("Apply Scale", 0, 0, e -> applyTransformActive(false,false,true)));
         mesh.add(meshItem("Origin to Geometry", "Origin to Geometry", MeshOps::originToGeometry));
         mesh.add(meshItem("Recalculate Normals", "Recalculate Normals", MeshOps::recalculateNormals));
         mesh.add(meshItem("Triangulate", "Triangulate", MeshOps::triangulate));
@@ -631,6 +634,39 @@ public final class MainFrame extends JFrame {
         SceneObject obj = scene.active();
         if (obj == null) return;
         viewportPanel.execute(new com.threedjava.edit.DuplicateObjectCommand(scene, obj));
+    }
+
+    private void applyTransformActive(boolean loc, boolean rot, boolean scl) {
+        SceneObject o = scene.active();
+        if (o == null) return;
+        final com.threedjava.math.Vec3 oldPos = o.transform.position;
+        final com.threedjava.math.Vec3 oldRot = o.transform.rotation;
+        final com.threedjava.math.Vec3 oldScale = o.transform.scale;
+        final com.threedjava.mesh.Mesh before = o.mesh.copy();
+        commandStack.execute(new com.threedjava.edit.Command() {
+            public String name(){ return "Apply Transform"; }
+            public void execute() {
+                com.threedjava.math.Mat4 m = new com.threedjava.scene.Transform(
+                        loc ? oldPos : com.threedjava.math.Vec3.ZERO,
+                        rot ? oldRot : com.threedjava.math.Vec3.ZERO,
+                        scl ? oldScale : new com.threedjava.math.Vec3(1,1,1)).toMatrix();
+                // apply only selected components to mesh
+                for (int i=0;i<o.mesh.vertexCount();i++) {
+                    com.threedjava.math.Vec3 p = m.transformPoint(o.mesh.vertex(i).position);
+                    o.mesh.vertex(i).position = p;
+                }
+                o.mesh.rebuild();
+                if (loc) o.transform.position = com.threedjava.math.Vec3.ZERO;
+                if (rot) o.transform.rotation = com.threedjava.math.Vec3.ZERO;
+                if (scl) o.transform.scale = new com.threedjava.math.Vec3(1,1,1);
+                refreshOutliner(); viewportPanel.repaint();
+            }
+            public void undo() {
+                o.mesh = before.copy();
+                o.transform.position = oldPos; o.transform.rotation = oldRot; o.transform.scale = oldScale;
+                o.mesh.rebuild(); refreshOutliner(); viewportPanel.repaint();
+            }
+        });
     }
 
     private void joinSelectedObjects() {
