@@ -495,7 +495,7 @@ public final class ViewportPanel extends JPanel {
         final Vec3 n = nFinal;
         final Vec3 p = pFinal;
         final boolean selectedOnly = scene.editMode() == com.threedjava.scene.EditMode.EDIT;
-        execute(new com.threedjava.edit.MeshEditCommand(obj, "Knife Cut", m -> com.threedjava.mesh.MeshOps.knifePlane(m, p, n, selectedOnly)));
+        execute(new com.threedjava.edit.MeshEditCommand(obj, "Knife Cut", m -> { com.threedjava.mesh.MeshOps.knifePlane(m, p, n, selectedOnly); com.threedjava.mesh.MeshOps.weldByDistance(m, 1e-8); }));
     }
 
     public void deleteSelected() {
