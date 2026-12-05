@@ -223,6 +223,7 @@ public final class MainFrame extends JFrame {
         edit.addSeparator();
         edit.add(item("Rename...", KeyEvent.VK_F2, 0, e -> renameSelected()));
         edit.add(item("Duplicate", KeyEvent.VK_D, InputEvent.SHIFT_DOWN_MASK, e -> duplicateSelected()));
+        edit.add(item("Set Transform...", 0, 0, e -> setTransformDialog()));
         edit.add(item("Delete", KeyEvent.VK_X, 0, e -> deleteSelected()));
         edit.add(item("Select All", KeyEvent.VK_A, InputEvent.CTRL_DOWN_MASK, e -> { selectAllContext(); viewportPanel.repaint(); }));
         edit.add(item("Clear Selection", KeyEvent.VK_A, InputEvent.CTRL_DOWN_MASK | InputEvent.SHIFT_DOWN_MASK, e -> { clearSelectionContext(); viewportPanel.repaint(); }));
@@ -559,6 +560,32 @@ public final class MainFrame extends JFrame {
     }
 
     // ---------------------------------------------------------------- actions
+
+    private void setTransformDialog() {
+        SceneObject o = scene.active(); if (o == null) return;
+        javax.swing.JTextField px = new javax.swing.JTextField(String.valueOf(o.transform.position.x));
+        javax.swing.JTextField py = new javax.swing.JTextField(String.valueOf(o.transform.position.y));
+        javax.swing.JTextField pz = new javax.swing.JTextField(String.valueOf(o.transform.position.z));
+        javax.swing.JTextField rx = new javax.swing.JTextField(String.valueOf(o.transform.rotation.x));
+        javax.swing.JTextField ry = new javax.swing.JTextField(String.valueOf(o.transform.rotation.y));
+        javax.swing.JTextField rz = new javax.swing.JTextField(String.valueOf(o.transform.rotation.z));
+        javax.swing.JTextField sx = new javax.swing.JTextField(String.valueOf(o.transform.scale.x));
+        javax.swing.JTextField sy = new javax.swing.JTextField(String.valueOf(o.transform.scale.y));
+        javax.swing.JTextField sz = new javax.swing.JTextField(String.valueOf(o.transform.scale.z));
+        Object[] msg = {"Pos X",px,"Pos Y",py,"Pos Z",pz,"Rot X",rx,"Rot Y",ry,"Rot Z",rz,"Scale X",sx,"Scale Y",sy,"Scale Z",sz};
+        if (JOptionPane.showConfirmDialog(this, msg, "Set Transform", JOptionPane.OK_CANCEL_OPTION) != JOptionPane.OK_OPTION) return;
+        try {
+            final com.threedjava.math.Vec3 np = new com.threedjava.math.Vec3(Double.parseDouble(px.getText()),Double.parseDouble(py.getText()),Double.parseDouble(pz.getText()));
+            final com.threedjava.math.Vec3 nr = new com.threedjava.math.Vec3(Double.parseDouble(rx.getText()),Double.parseDouble(ry.getText()),Double.parseDouble(rz.getText()));
+            final com.threedjava.math.Vec3 ns = new com.threedjava.math.Vec3(Double.parseDouble(sx.getText()),Double.parseDouble(sy.getText()),Double.parseDouble(sz.getText()));
+            final com.threedjava.math.Vec3 op=o.transform.position, or=o.transform.rotation, os=o.transform.scale;
+            commandStack.execute(new com.threedjava.edit.Command() {
+                public String name(){ return "Set Transform"; }
+                public void execute(){ o.transform.position=np; o.transform.rotation=nr; o.transform.scale=ns; viewportPanel.repaint(); refreshProps(); }
+                public void undo(){ o.transform.position=op; o.transform.rotation=or; o.transform.scale=os; viewportPanel.repaint(); refreshProps(); }
+            });
+        } catch (Exception ignored) {}
+    }
 
     private void showQuickAddMenu() {
         javax.swing.JPopupMenu m = new javax.swing.JPopupMenu("Add");
