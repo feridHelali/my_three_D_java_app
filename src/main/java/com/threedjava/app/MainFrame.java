@@ -158,6 +158,10 @@ public final class MainFrame extends JFrame {
             }
             viewportPanel.repaint();
         });
+        bind(im, am, "resetCursorFrame", java.awt.event.KeyEvent.VK_C, java.awt.event.InputEvent.SHIFT_DOWN_MASK, () -> {
+            scene.cursor().cursorToOrigin();
+            viewportPanel.frameAll();
+        });
     }
 
     private void installOutlinerContextMenu() {
