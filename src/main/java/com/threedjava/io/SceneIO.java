@@ -44,7 +44,7 @@ public final class SceneIO {
                 w.write("visible " + (o.visible ? "1" : "0") + "\n");
                 for (com.threedjava.mesh.Modifier mod : o.modifiers) {
                     if (mod instanceof com.threedjava.mesh.MirrorModifier mm) w.write("modifier mirror " + mm.axis + " " + mm.mergeSeam + " " + mm.enabled + "\n");
-                    else if (mod instanceof com.threedjava.mesh.SubdivisionModifier sm) w.write("modifier subdiv " + sm.levels + " " + sm.enabled + "\n");
+                    else if (mod instanceof com.threedjava.mesh.SubdivisionModifier sm) w.write("modifier subdiv " + sm.levels + " " + sm.enabled + " " + sm.catmullClark + "\n");
                     else if (mod instanceof com.threedjava.mesh.ArrayModifier am) w.write("modifier array " + am.count + " " + am.offset.x + " " + am.offset.y + " " + am.offset.z + " " + am.enabled + "\n");
                     else if (mod instanceof com.threedjava.mesh.BevelModifier bm) w.write("modifier bevel " + bm.amount + " " + bm.height + " " + bm.enabled + "\n");
                     else if (mod instanceof com.threedjava.mesh.TriangulateModifier tm) w.write("modifier triangulate " + tm.enabled + "\n");
@@ -122,7 +122,9 @@ public final class SceneIO {
                                 m.mergeSeam = Boolean.parseBoolean(t[3]); m.enabled = Boolean.parseBoolean(t[4]); current.modifiers.add(m);
                             } else if ("subdiv".equals(kind) && t.length >= 4) {
                                 com.threedjava.mesh.SubdivisionModifier m = new com.threedjava.mesh.SubdivisionModifier(Integer.parseInt(t[2]));
-                                m.enabled = Boolean.parseBoolean(t[3]); current.modifiers.add(m);
+                                m.enabled = Boolean.parseBoolean(t[3]);
+                                if (t.length >= 5) m.catmullClark = Boolean.parseBoolean(t[4]);
+                                current.modifiers.add(m);
                             } else if ("array".equals(kind) && t.length >= 7) {
                                 com.threedjava.mesh.ArrayModifier m = new com.threedjava.mesh.ArrayModifier(Integer.parseInt(t[2]), new com.threedjava.math.Vec3(parse(t[3]), parse(t[4]), parse(t[5])));
                                 m.enabled = Boolean.parseBoolean(t[6]); current.modifiers.add(m);
