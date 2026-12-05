@@ -77,6 +77,7 @@ public final class ViewportPanel extends JPanel {
     private int boxX1, boxY1, boxX2, boxY2;
     // knife (interactive)
     private boolean knifeMode;
+    private final StringBuilder numericInput = new StringBuilder();
     private boolean knifeDragging;
     private int knifeX0, knifeY0, knifeX1, knifeY1;
     private Axis knifeAxis;
@@ -104,6 +105,7 @@ public final class ViewportPanel extends JPanel {
                     if (e.getButton() == MouseEvent.BUTTON3) {
                         transforming.cancel();
                         transforming = null;
+                        numericInput.setLength(0);
                         gizmo.setActiveHandle(com.threedjava.render.Gizmo.Handle.NONE);
                         setCursor(Cursor.getDefaultCursor());
                         repaint(); onChange.run();
@@ -117,6 +119,7 @@ public final class ViewportPanel extends JPanel {
                     if (h != com.threedjava.render.Gizmo.Handle.NONE && sel != null && sel.selected) {
                         gizmo.setActiveHandle(h);
                         transforming = new TransformSession(sel, gizmoMode(), axisForHandle(h), snapBase, scene.orientation()); transforming.setPivot(scene.pivot(), scene.cursor().position); transforming.setSnapGrid(snapGrid);
+                        numericInput.setLength(0);
                         transformStartX = e.getX();
                         transformStartY = e.getY();
                         setCursor(Cursor.getPredefinedCursor(Cursor.CROSSHAIR_CURSOR));
@@ -127,7 +130,8 @@ public final class ViewportPanel extends JPanel {
                         pickAt(e.getX(), e.getY(), e.isShiftDown(), e.isAltDown());
                         sel = scene.active();
                         if (sel != null && sel.selected) {
-                            transforming = new TransformSession(sel, mode, null, snapBase, scene.orientation()); transforming.setPivot(scene.pivot(), scene.cursor().position); transforming.setSnapGrid(snapGrid); transforming.setSnapGrid(snapGrid);
+                            transforming = new TransformSession(sel, mode, null, snapBase, scene.orientation()); transforming.setPivot(scene.pivot(), scene.cursor().position); transforming.setSnapGrid(snapGrid);
+                            numericInput.setLength(0);
                             transformStartX = e.getX();
                             transformStartY = e.getY();
                             setCursor(Cursor.getPredefinedCursor(Cursor.CROSSHAIR_CURSOR));
@@ -152,6 +156,7 @@ public final class ViewportPanel extends JPanel {
                 if (transforming != null) {
                     transforming.commit(commandStack);
                     transforming = null;
+                    numericInput.setLength(0);
                     gizmo.setActiveHandle(com.threedjava.render.Gizmo.Handle.NONE);
                     repaint(); onChange.run();
                 } else if (boxSelecting && e.getButton() == MouseEvent.BUTTON1) {
@@ -208,6 +213,21 @@ public final class ViewportPanel extends JPanel {
         });
 
         installKeyBindings();
+        addKeyListener(new java.awt.event.KeyAdapter() {
+            @Override public void keyTyped(java.awt.event.KeyEvent e) {
+                if (transforming == null) return;
+                char c = e.getKeyChar();
+                if ((c >= '0' && c <= '9') || c == '.' || c == '-') {
+                    numericInput.append(c);
+                    repaint();
+                } else if (c == '\b') {
+                    if (numericInput.length() > 0) numericInput.setLength(numericInput.length()-1);
+                    repaint();
+                } else if (c == '\n' || c == '\r') {
+                    applyNumericTransform();
+                }
+            }
+        });
     }
 
     private void installKeyBindings() {
@@ -562,6 +582,46 @@ public final class ViewportPanel extends JPanel {
         else if (c == 3) execute(new com.threedjava.edit.MeshEditCommand(obj, "Make Face", m -> com.threedjava.mesh.MeshOps.makeFaceFromSelected(m)));
     }
 
+    private void applyNumericTransform() {
+        if (transforming == null) return;
+        if (numericInput.length() == 0) return;
+        try {
+            double v = Double.parseDouble(numericInput.toString());
+            com.threedjava.edit.TransformSession.Mode mode = transforming.mode();
+            com.threedjava.mesh.Axis axis = transforming.axis();
+            // numeric input only supported for object-mode transforms (MVP)
+            if (transforming.elementMode()) { numericInput.setLength(0); return; }
+            if (mode == com.threedjava.edit.TransformSession.Mode.GRAB) {
+                com.threedjava.math.Vec3 d = com.threedjava.math.Vec3.ZERO;
+                if (axis == com.threedjava.mesh.Axis.X) d = new com.threedjava.math.Vec3(v,0,0);
+                else if (axis == com.threedjava.mesh.Axis.Y) d = new com.threedjava.math.Vec3(0,v,0);
+                else if (axis == com.threedjava.mesh.Axis.Z) d = new com.threedjava.math.Vec3(0,0,v);
+                else { numericInput.setLength(0); return; }
+                transforming.object().transform.position = transforming.before().position.add(d);
+            } else if (mode == com.threedjava.edit.TransformSession.Mode.ROTATE) {
+                com.threedjava.math.Vec3 d = new com.threedjava.math.Vec3(0,0,v);
+                if (axis == com.threedjava.mesh.Axis.X) d = new com.threedjava.math.Vec3(v,0,0);
+                else if (axis == com.threedjava.mesh.Axis.Y) d = new com.threedjava.math.Vec3(0,v,0);
+                else if (axis == com.threedjava.mesh.Axis.Z) d = new com.threedjava.math.Vec3(0,0,v);
+                transforming.object().transform.rotation = transforming.before().rotation.add(d);
+            } else if (mode == com.threedjava.edit.TransformSession.Mode.SCALE) {
+                com.threedjava.math.Vec3 s = new com.threedjava.math.Vec3(v,v,v);
+                if (axis == com.threedjava.mesh.Axis.X) s = new com.threedjava.math.Vec3(v,1,1);
+                else if (axis == com.threedjava.mesh.Axis.Y) s = new com.threedjava.math.Vec3(1,v,1);
+                else if (axis == com.threedjava.mesh.Axis.Z) s = new com.threedjava.math.Vec3(1,1,v);
+                transforming.object().transform.scale = new com.threedjava.math.Vec3(
+                        transforming.before().scale.x * s.x,
+                        transforming.before().scale.y * s.y,
+                        transforming.before().scale.z * s.z);
+            }
+            transforming.commit(commandStack);
+            transforming = null;
+            numericInput.setLength(0);
+            setCursor(Cursor.getDefaultCursor());
+            repaint(); onChange.run();
+        } catch (Exception ignored) { numericInput.setLength(0); }
+    }
+
     public void specialsMenu() {
         SceneObject obj = scene.active();
         if (obj == null) return;
@@ -707,6 +767,10 @@ public final class ViewportPanel extends JPanel {
                 g2.drawLine(knifeX0, knifeY0, knifeX1, knifeY1);
                 g2.fillOval(knifeX0-3, knifeY0-3, 6, 6);
                 g2.fillOval(knifeX1-3, knifeY1-3, 6, 6);
+            }
+            if (transforming != null && numericInput.length() > 0) {
+                g2.setColor(new java.awt.Color(255, 255, 120));
+                g2.drawString("Value: " + numericInput, 10, getHeight() - 10);
             }
         }
     }
