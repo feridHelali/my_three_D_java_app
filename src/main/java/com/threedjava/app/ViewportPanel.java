@@ -238,6 +238,9 @@ public final class ViewportPanel extends JPanel {
         bind(root, "K", () -> { knifeMode = !knifeMode; knifeDragging = false; knifeAxis = null; repaint(); });
         bind(root, "I", () -> insetSelectedFaces());
         bind(root, "ctrl R", () -> loopCutSelectedEdge());
+        bind(root, "A", () -> toggleSelectAll());
+        bind(root, "alt A", () -> { scene.clearSelection(); repaint(); onChange.run(); });
+        bind(root, "M", () -> mergeSelectedVerticesMenu());
     }
 
     private static void bind(JComponent root, String keyStroke, Runnable action) {
@@ -473,6 +476,38 @@ public final class ViewportPanel extends JPanel {
         final double amt;
         try { amt = Double.parseDouble(s.trim()); } catch (Exception ex) { return; }
         execute(new com.threedjava.edit.MeshEditCommand(obj, "Inset Faces", m -> com.threedjava.mesh.MeshOps.insetSelectedFaces(m, amt)));
+    }
+
+    public void toggleSelectAll() {
+        if (scene.editMode() == com.threedjava.scene.EditMode.EDIT) {
+            SceneObject obj = scene.active();
+            if (obj == null) return;
+            boolean any = false;
+            for (com.threedjava.mesh.Vertex v : obj.mesh.vertices()) if (v.selected) { any = true; break; }
+            if (!any) for (com.threedjava.mesh.Edge e : obj.mesh.edges()) if (e.selected) { any = true; break; }
+            if (!any) for (com.threedjava.mesh.Face f : obj.mesh.faces()) if (f.selected) { any = true; break; }
+            boolean sel = !any;
+            for (com.threedjava.mesh.Vertex v : obj.mesh.vertices()) v.selected = sel;
+            for (com.threedjava.mesh.Edge e : obj.mesh.edges()) e.selected = sel;
+            for (com.threedjava.mesh.Face f : obj.mesh.faces()) f.selected = sel;
+        } else {
+            if (scene.selectedObjects().isEmpty()) scene.selectAll(); else scene.clearSelection();
+        }
+        repaint(); onChange.run();
+    }
+
+    public void mergeSelectedVerticesMenu() {
+        SceneObject obj = scene.active();
+        if (obj == null || scene.editMode() != com.threedjava.scene.EditMode.EDIT) return;
+        String[] opts = {"At Center", "By Distance...", "Cancel"};
+        int choice = javax.swing.JOptionPane.showOptionDialog(this, "Merge vertices:", "Merge",
+                javax.swing.JOptionPane.DEFAULT_OPTION, javax.swing.JOptionPane.PLAIN_MESSAGE, null, opts, opts[0]);
+        if (choice == 0) execute(new com.threedjava.edit.MeshEditCommand(obj, "Merge Vertices", m -> com.threedjava.mesh.MeshOps.mergeSelectedVertices(m)));
+        else if (choice == 1) {
+            String s = javax.swing.JOptionPane.showInputDialog(this, "Merge distance:", "0.001");
+            if (s == null) return;
+            try { final double d = Double.parseDouble(s.trim()); execute(new com.threedjava.edit.MeshEditCommand(obj, "Merge By Distance", m -> com.threedjava.mesh.MeshOps.mergeVerticesByDistance(m, d))); } catch (Exception ignored) {}
+        }
     }
 
     public void loopCutSelectedEdge() {
