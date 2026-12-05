@@ -174,6 +174,11 @@ public final class GltfImporter {
             if (attrs == null || attrs.get("POSITION") == null) continue;
             int posAcc = (int) ((Json.Num) attrs.get("POSITION")).value();
             float[] positions = readFloatAccessor(accessors, bufferViews, bufferData, posAcc);
+            float[] uvs = null;
+            if (attrs.get("TEXCOORD_0") != null) {
+                int uvAcc = (int) ((Json.Num) attrs.get("TEXCOORD_0")).value();
+                uvs = readFloatAccessor(accessors, bufferViews, bufferData, uvAcc);
+            }
             int[] indices = null;
             if (prim.get("indices") != null) {
                 int indAcc = (int) ((Json.Num) prim.get("indices")).value();
@@ -183,6 +188,11 @@ public final class GltfImporter {
             for (int i = 0; i + 2 < positions.length; i += 3) {
                 double[] v = transformPoint(matrix, positions[i], positions[i + 1], positions[i + 2]);
                 out.addVertex(v[0], v[1], v[2]);
+                int vi = i / 3;
+                if (uvs != null && vi * 2 + 1 < uvs.length) {
+                    com.threedjava.mesh.Vertex vx = out.vertex(out.vertexCount()-1);
+                    vx.u = uvs[vi * 2]; vx.v = uvs[vi * 2 + 1];
+                }
             }
             if (indices != null) {
                 for (int i = 0; i + 2 < indices.length; i += 3) {
