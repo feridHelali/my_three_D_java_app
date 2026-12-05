@@ -164,6 +164,9 @@ public final class MainFrame extends JFrame {
             viewportPanel.frameAll();
         });
         bind(im, am, "snapSelection", java.awt.event.KeyEvent.VK_S, java.awt.event.InputEvent.CTRL_DOWN_MASK | java.awt.event.InputEvent.SHIFT_DOWN_MASK, () -> snapSelectionToGrid());
+        bind(im, am, "clearLocation", java.awt.event.KeyEvent.VK_G, java.awt.event.InputEvent.ALT_DOWN_MASK, () -> clearTransform(true,false,false));
+        bind(im, am, "clearRotation", java.awt.event.KeyEvent.VK_R, java.awt.event.InputEvent.ALT_DOWN_MASK, () -> clearTransform(false,true,false));
+        bind(im, am, "clearScale", java.awt.event.KeyEvent.VK_S, java.awt.event.InputEvent.ALT_DOWN_MASK, () -> clearTransform(false,false,true));
     }
 
     private void installOutlinerContextMenu() {
@@ -564,6 +567,19 @@ public final class MainFrame extends JFrame {
     }
 
     // ---------------------------------------------------------------- actions
+
+    private void clearTransform(boolean loc, boolean rot, boolean scl) {
+        SceneObject o = scene.active(); if (o == null) return;
+        final com.threedjava.math.Vec3 op=o.transform.position, or=o.transform.rotation, os=o.transform.scale;
+        final com.threedjava.math.Vec3 np = loc ? com.threedjava.math.Vec3.ZERO : op;
+        final com.threedjava.math.Vec3 nr = rot ? com.threedjava.math.Vec3.ZERO : or;
+        final com.threedjava.math.Vec3 ns = scl ? new com.threedjava.math.Vec3(1,1,1) : os;
+        commandStack.execute(new com.threedjava.edit.Command() {
+            public String name(){ return "Clear Transform"; }
+            public void execute(){ o.transform.position=np; o.transform.rotation=nr; o.transform.scale=ns; viewportPanel.repaint(); refreshProps(); }
+            public void undo(){ o.transform.position=op; o.transform.rotation=or; o.transform.scale=os; viewportPanel.repaint(); refreshProps(); }
+        });
+    }
 
     private void snapSelectionToGrid() {
         double g = viewportPanel.snapGrid();
