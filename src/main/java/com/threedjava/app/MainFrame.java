@@ -519,16 +519,33 @@ public final class MainFrame extends JFrame {
     }
 
     private void hideSelected() {
-        for (SceneObject o : scene.selectedObjects()) o.visible = false;
-        refreshOutliner(); viewportPanel.repaint();
+        java.util.List<SceneObject> targets = new java.util.ArrayList<>(scene.selectedObjects());
+        if (targets.isEmpty()) return;
+        commandStack.execute(new com.threedjava.edit.Command() {
+            public String name(){ return "Hide"; }
+            public void execute(){ for (SceneObject o: targets) o.visible=false; refreshOutliner(); viewportPanel.repaint(); }
+            public void undo(){ for (SceneObject o: targets) o.visible=true; refreshOutliner(); viewportPanel.repaint(); }
+        });
     }
     private void hideUnselected() {
-        for (SceneObject o : scene.objects()) if (!o.selected) o.visible = false;
-        refreshOutliner(); viewportPanel.repaint();
+        java.util.List<SceneObject> targets = new java.util.ArrayList<>();
+        for (SceneObject o : scene.objects()) if (!o.selected) targets.add(o);
+        if (targets.isEmpty()) return;
+        commandStack.execute(new com.threedjava.edit.Command() {
+            public String name(){ return "Hide Unselected"; }
+            public void execute(){ for (SceneObject o: targets) o.visible=false; refreshOutliner(); viewportPanel.repaint(); }
+            public void undo(){ for (SceneObject o: targets) o.visible=true; refreshOutliner(); viewportPanel.repaint(); }
+        });
     }
     private void unhideAll() {
-        for (SceneObject o : scene.objects()) o.visible = true;
-        refreshOutliner(); viewportPanel.repaint();
+        java.util.List<SceneObject> targets = new java.util.ArrayList<>();
+        for (SceneObject o : scene.objects()) if (!o.visible) targets.add(o);
+        if (targets.isEmpty()) return;
+        commandStack.execute(new com.threedjava.edit.Command() {
+            public String name(){ return "Unhide All"; }
+            public void execute(){ for (SceneObject o: targets) o.visible=true; refreshOutliner(); viewportPanel.repaint(); }
+            public void undo(){ for (SceneObject o: targets) o.visible=false; refreshOutliner(); viewportPanel.repaint(); }
+        });
     }
 
     private void renameSelected() {
@@ -536,16 +553,23 @@ public final class MainFrame extends JFrame {
         if (o == null) return;
         String name = JOptionPane.showInputDialog(this, "Rename object:", o.name);
         if (name == null) return;
-        name = name.trim();
-        if (name.isEmpty() || name.equals(o.name)) return;
-        // keep animation tracks in sync
-        if (timelinePanel.animation.tracks().containsKey(o.name)) {
-            java.util.List<com.threedjava.animation.Keyframe> ks = timelinePanel.animation.tracks().remove(o.name);
-            timelinePanel.animation.tracks().put(name, ks);
+        final String newName = name.trim();
+        if (newName.isEmpty() || newName.equals(o.name)) return;
+        final String oldName = o.name;
+        commandStack.execute(new com.threedjava.edit.Command() {
+            public String name(){ return "Rename"; }
+            public void execute(){ renameObject(o, oldName, newName); }
+            public void undo(){ renameObject(o, newName, oldName); }
+        });
+    }
+
+    private void renameObject(SceneObject o, String from, String to) {
+        if (timelinePanel.animation.tracks().containsKey(from)) {
+            java.util.List<com.threedjava.animation.Keyframe> ks = timelinePanel.animation.tracks().remove(from);
+            timelinePanel.animation.tracks().put(to, ks);
         }
-        o.name = name;
-        refreshOutliner();
-        viewportPanel.repaint();
+        o.name = to;
+        refreshOutliner(); viewportPanel.repaint();
     }
 
     private void duplicateSelected() {
