@@ -592,6 +592,7 @@ public final class MeshOps {
 
     /** Simple solidify: duplicate surface offset along normals and connect side faces. */
     public static void solidify(Mesh mesh, double thickness) {
+        if (mesh == null || Double.isNaN(thickness) || Math.abs(thickness) < 1e-9) return;
         mesh.rebuild();
         int baseCount = mesh.vertexCount();
         java.util.List<Vertex> originals = new java.util.ArrayList<>(mesh.vertices());
@@ -1011,6 +1012,8 @@ public final class MeshOps {
 
     /** Basic bevel for selected faces: inset + offset along normal (chamfer). */
     public static void bevelSelectedFaces(Mesh mesh, double amount, double height) {
+        if (mesh == null || Double.isNaN(amount) || Double.isNaN(height)) return;
+        amount = Math.max(0.0, Math.min(0.49, amount));
         mesh.rebuild();
         java.util.List<Integer> ids = new java.util.ArrayList<>();
         for (Face f : mesh.faces()) if (f.selected) ids.add(f.id);
@@ -1030,6 +1033,7 @@ public final class MeshOps {
         Face f = mesh.face(faceIndex);
         int[] orig = f.verts.clone();
         int n = orig.length;
+        if (n < 3) return;
         Vec3 center = f.center;
         Vec3 offset = f.normal.mul(height);
         int[] inner = new int[n];
