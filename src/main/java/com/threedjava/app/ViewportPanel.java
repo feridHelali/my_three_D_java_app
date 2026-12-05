@@ -551,6 +551,7 @@ public final class ViewportPanel extends JPanel {
         else if (c == 5) execute(new com.threedjava.edit.MeshEditCommand(obj, "Triangulate", m -> com.threedjava.mesh.MeshOps.triangulate(m)));
         else if (c == 6) execute(new com.threedjava.edit.MeshEditCommand(obj, "UV Planar XY", m -> com.threedjava.mesh.MeshOps.uvProjectPlanarXY(m, 1.0)));
         else if (c == 7) execute(new com.threedjava.edit.MeshEditCommand(obj, "UV Box", m -> com.threedjava.mesh.MeshOps.uvProjectBox(m, 1.0)));
+        else if (c == 8) execute(new com.threedjava.edit.MeshEditCommand(obj, "Delete Loose", m -> com.threedjava.mesh.MeshOps.deleteLooseVertices(m)));
     }
 
     public void extrudeSelected() {

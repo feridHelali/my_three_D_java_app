@@ -531,6 +531,36 @@ public final class MeshOps {
         double s = scale == 0 ? 1.0 : scale;
         for (Vertex v : mesh.vertices()) { v.u = v.position.x / s; v.v = v.position.y / s; }
     }
+    /** Remove vertices not referenced by any face. */
+    public static int deleteLooseVertices(Mesh mesh) {
+        boolean[] used = new boolean[mesh.vertexCount()];
+        for (Face f : mesh.faces()) for (int vid : f.verts) if (vid >= 0 && vid < used.length) used[vid] = true;
+        java.util.Map<Integer,Integer> remap = new java.util.HashMap<>();
+        java.util.List<Vertex> kept = new java.util.ArrayList<>();
+        for (int i=0;i<mesh.vertexCount();i++) {
+            if (used[i]) { remap.put(i, kept.size()); kept.add(mesh.vertex(i).copy()); }
+        }
+        int removed = mesh.vertexCount() - kept.size();
+        if (removed == 0) return 0;
+        mesh.vertices().clear();
+        // re-add with new ids
+        for (int i=0;i<kept.size();i++) {
+            Vertex src = kept.get(i);
+            mesh.addVertex(src.position.x, src.position.y, src.position.z);
+            Vertex nv = mesh.vertex(mesh.vertexCount()-1);
+            nv.normal = src.normal; nv.selected = src.selected; nv.u = src.u; nv.v = src.v;
+        }
+        java.util.List<Face> newFaces = new java.util.ArrayList<>();
+        for (Face f : mesh.faces()) {
+            int[] n = new int[f.verts.length]; boolean ok = true;
+            for (int i=0;i<f.verts.length;i++) { Integer m = remap.get(f.verts[i]); if (m==null) { ok=false; break; } n[i]=m; }
+            if (ok) newFaces.add(new Face(f.id, n));
+        }
+        mesh.faces().clear(); mesh.faces().addAll(newFaces);
+        mesh.rebuild();
+        return removed;
+    }
+
     /** Assign simple box/cube UVs (dominant normal axis). */
     public static void uvProjectBox(Mesh mesh, double scale) {
         double s = scale == 0 ? 1.0 : scale;
