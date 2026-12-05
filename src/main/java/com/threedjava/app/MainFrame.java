@@ -256,6 +256,11 @@ public final class MainFrame extends JFrame {
         mesh.add(meshItem("Mirror X", "Mirror X", m -> MeshOps.mirror(m, Axis.X, true)));
         mesh.add(meshItem("Mirror Y", "Mirror Y", m -> MeshOps.mirror(m, Axis.Y, true)));
         mesh.add(meshItem("Mirror Z", "Mirror Z", m -> MeshOps.mirror(m, Axis.Z, true)));
+        mesh.addSeparator();
+        mesh.add(item("Add Mirror Modifier (X)", 0, 0, e -> { SceneObject o=scene.active(); if(o!=null){ o.modifiers.add(new com.threedjava.mesh.MirrorModifier(com.threedjava.mesh.Axis.X)); viewportPanel.repaint(); refreshOutliner(); } }));
+        mesh.add(item("Add Subdivision Modifier (1)", 0, 0, e -> { SceneObject o=scene.active(); if(o!=null){ o.modifiers.add(new com.threedjava.mesh.SubdivisionModifier(1)); viewportPanel.repaint(); refreshOutliner(); } }));
+        mesh.add(item("Apply Modifiers", 0, 0, e -> { SceneObject o=scene.active(); if(o!=null && !o.modifiers.isEmpty()){ o.mesh = o.evaluatedMesh(); o.modifiers.clear(); viewportPanel.repaint(); refreshOutliner(); refreshProps(); } }));
+        mesh.add(item("Clear Modifiers", 0, 0, e -> { SceneObject o=scene.active(); if(o!=null){ o.modifiers.clear(); viewportPanel.repaint(); refreshOutliner(); } }));
         mesh.add(meshItem("Array", "Array", m -> MeshOps.array(m, 3, new com.threedjava.math.Vec3(2.5, 0, 0))));
         mesh.add(meshItem("Merge by Distance", "Merge by Distance", m -> MeshOps.mergeVerticesByDistance(m, 1e-4)));
         mesh.add(item("Apply Transform", 0, 0, e -> { SceneObject o = scene.active(); if (o!=null) { applyMeshOp("Apply Transform", m -> MeshOps.applyTransform(m, o.modelMatrix())); o.transform.position = new com.threedjava.math.Vec3(0,0,0); o.transform.rotation = new com.threedjava.math.Vec3(0,0,0); o.transform.scale = new com.threedjava.math.Vec3(1,1,1); viewportPanel.repaint(); } }));

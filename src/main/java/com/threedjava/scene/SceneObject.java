@@ -3,6 +3,10 @@ package com.threedjava.scene;
 import com.threedjava.math.Bounds;
 import com.threedjava.math.Mat4;
 import com.threedjava.mesh.Mesh;
+import com.threedjava.mesh.Modifier;
+
+import java.util.ArrayList;
+import java.util.List;
 
 /** A scene object: name + mesh + transform + flags. */
 public final class SceneObject {
@@ -15,6 +19,7 @@ public final class SceneObject {
     public boolean selected;
     public com.threedjava.rendering.Material material = new com.threedjava.rendering.Material();
     public boolean smoothShading = true;
+    public final List<Modifier> modifiers = new ArrayList<>();
 
     public SceneObject(int id, String name, Mesh mesh) {
         this.id = id;
@@ -25,9 +30,18 @@ public final class SceneObject {
     /** Local->world matrix. */
     public Mat4 modelMatrix() { return transform.toMatrix(); }
 
+    /** Mesh after non-destructive modifiers (for rendering). */
+    public Mesh evaluatedMesh() {
+        if (modifiers.isEmpty()) return mesh;
+        Mesh m = mesh.copy();
+        for (Modifier mod : modifiers) if (mod != null && mod.enabled()) mod.apply(m);
+        m.recomputeNormals();
+        return m;
+    }
+
     /** World-space bounds (approximate: transforms the 8 AABB corners). */
     public Bounds worldBounds() {
-        Bounds local = mesh.bounds();
+        Bounds local = evaluatedMesh().bounds();
         if (local.isEmpty()) return Bounds.empty();
         Mat4 m = modelMatrix();
         Bounds world = Bounds.empty();

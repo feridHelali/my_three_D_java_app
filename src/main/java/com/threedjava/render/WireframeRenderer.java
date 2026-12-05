@@ -89,7 +89,8 @@ public final class WireframeRenderer implements Renderer {
         // rasterize scene into shadow depth
         for (SceneObject obj : scene.objects()) {
             if (!obj.visible) continue;
-            Mesh mesh = obj.mesh; mesh.rebuild();
+            Mesh mesh = (renderMode == com.threedjava.render.RenderMode.EDIT ? obj.mesh : obj.evaluatedMesh());
+            mesh.rebuild();
             Mat4 model = obj.modelMatrix();
             int n = mesh.vertexCount();
             ScreenPoint[] pts = new ScreenPoint[n];
@@ -173,7 +174,7 @@ public final class WireframeRenderer implements Renderer {
     // pass: 0=all, 1=solid fill only (z-buffer), 2=lines/verts only
 
     private void renderObject(Scene scene, SceneObject obj, Viewport vp, Mat4 viewProj, Graphics2D g, boolean useZ, int pass) {
-        Mesh mesh = obj.mesh;
+        Mesh mesh = (renderMode == com.threedjava.render.RenderMode.EDIT ? obj.mesh : obj.evaluatedMesh());
         mesh.rebuild();
         int n = mesh.vertexCount();
         if (n == 0) return;
