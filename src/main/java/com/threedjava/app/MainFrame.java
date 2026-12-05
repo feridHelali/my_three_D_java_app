@@ -1585,6 +1585,20 @@ public final class MainFrame extends JFrame {
             });
         });
         p.add(texBtn); p.add(clearTex);
+        javax.swing.JButton modBtn = new javax.swing.JButton("Manage Modifiers...");
+        modBtn.addActionListener(e -> manageModifiers());
+        javax.swing.JButton applyMods = new javax.swing.JButton("Apply Modifiers");
+        applyMods.addActionListener(e -> {
+            SceneObject o=scene.active(); if(o==null || o.modifiers.isEmpty()) return;
+            final com.threedjava.mesh.Mesh before = o.mesh.copy();
+            final java.util.List<com.threedjava.mesh.Modifier> mods = new java.util.ArrayList<>(o.modifiers);
+            commandStack.execute(new com.threedjava.edit.Command() {
+                public String name(){ return "Apply Modifiers"; }
+                public void execute(){ o.mesh = o.evaluatedMesh(); o.modifiers.clear(); refreshOutliner(); viewportPanel.repaint(); refreshProps(); }
+                public void undo(){ o.mesh = before.copy(); o.modifiers.clear(); o.modifiers.addAll(mods); refreshOutliner(); viewportPanel.repaint(); refreshProps(); }
+            });
+        });
+        p.add(modBtn); p.add(applyMods);
         return p;
     }
 
