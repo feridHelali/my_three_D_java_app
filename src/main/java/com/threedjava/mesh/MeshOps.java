@@ -767,6 +767,9 @@ public final class MeshOps {
         mesh.rebuild();
         int baseCount = mesh.vertexCount();
         java.util.List<Vertex> originals = new java.util.ArrayList<>(mesh.vertices());
+        java.util.List<Face> oldFaces = new java.util.ArrayList<>(mesh.faces());
+        java.util.List<int[]> boundaryEdges = new java.util.ArrayList<>();
+        for (Edge e : mesh.edges()) if (e.f1 < 0) boundaryEdges.add(new int[]{e.a, e.b});
         // add inner vertices
         for (Vertex v : originals) {
             com.threedjava.math.Vec3 p = v.position.add(v.normal.mul(-thickness));
@@ -774,17 +777,15 @@ public final class MeshOps {
             Vertex nv = mesh.vertex(mesh.vertexCount()-1);
             nv.u = v.u; nv.v = v.v; nv.normal = v.normal.mul(-1);
         }
-        java.util.List<Face> oldFaces = new java.util.ArrayList<>(mesh.faces());
         // inner faces (reversed)
         for (Face f : oldFaces) {
             int[] inner = new int[f.verts.length];
             for (int i=0;i<f.verts.length;i++) inner[i] = f.verts[f.verts.length-1-i] + baseCount;
             mesh.addFace(inner);
         }
-        // side walls for boundary edges only
-        for (Edge e : mesh.edges()) {
-            if (e.f1 >= 0) continue; // not boundary
-            int a = e.a, b = e.b, b2 = b + baseCount, a2 = a + baseCount;
+        // side walls for boundary edges only (snapshot from before mutation)
+        for (int[] e : boundaryEdges) {
+            int a = e[0], b = e[1], b2 = b + baseCount, a2 = a + baseCount;
             mesh.addFace(a, b, b2, a2);
         }
         mesh.rebuild();

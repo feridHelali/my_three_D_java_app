@@ -58,6 +58,7 @@ public final class SelfTest {
         testRotationController();
         testTransformSession();
         testGizmoAndElements();
+        testMeshOpsRobustness();
         testSprint5Enhancements();
         testSprint28ControlRenderingEditSelection();
         testHalfEdge();
@@ -902,6 +903,48 @@ public final class SelfTest {
         check(cs2.canUndo(), "element grab commits undo");
         cs2.undo();
         check(obj2.mesh.vertex(0).position.distance(v0before) < 1e-6, "element grab undo restores");
+    }
+
+    private static void testMeshOpsRobustness() {
+        // weld by distance
+        Mesh w = new Mesh();
+        w.addVertex(0,0,0); w.addVertex(0,0,0); w.addVertex(1,0,0); w.addVertex(0,1,0);
+        w.addFace(0,2,3); w.addFace(1,2,3);
+        int removed = com.threedjava.mesh.MeshOps.weldByDistance(w, 0.001);
+        check(removed > 0, "weld removes duplicate vertices");
+        check(w.vertexCount() == 3, "weld collapses to 3 verts");
+        checkNoDegenerate(w, "weld result");
+
+        // decimate
+        Mesh d = com.threedjava.mesh.PrimitiveFactory.uvSphere(1.0, 12, 8);
+        int before = d.faceCount();
+        com.threedjava.mesh.MeshOps.decimate(d, 0.5);
+        check(d.faceCount() < before, "decimate reduces face count");
+        check(d.faceCount() > 0, "decimate keeps faces");
+        checkNoDegenerate(d, "decimate result");
+
+        // clean degenerate
+        Mesh c = new Mesh();
+        c.addVertex(0,0,0); c.addVertex(1,0,0); c.addVertex(0,1,0); c.addVertex(0,0,0);
+        c.addFace(0,1,2); c.addFace(0,1,3); // degenerate second face (duplicate index)
+        int cleaned = com.threedjava.mesh.MeshOps.cleanDegenerate(c);
+        check(cleaned >= 1, "cleanDegenerate removes bad face");
+        check(c.faceCount() == 1, "cleanDegenerate keeps valid face");
+
+        // solidify
+        Mesh s = com.threedjava.mesh.PrimitiveFactory.plane(2.0, 1, 1);
+        int facesBefore = s.faceCount();
+        com.threedjava.mesh.MeshOps.solidify(s, 0.2);
+        check(s.faceCount() > facesBefore, "solidify adds faces");
+        check(s.vertexCount() == 8, "solidify doubles plane verts");
+        checkNoDegenerate(s, "solidify result");
+
+        // shrink/fatten
+        Mesh sf = com.threedjava.mesh.PrimitiveFactory.cube(1.0);
+        com.threedjava.math.Vec3 p0 = sf.vertex(0).position;
+        com.threedjava.mesh.MeshOps.shrinkFatten(sf, 0.1);
+        check(sf.vertex(0).position.distance(p0) > 1e-6, "shrink/fatten moves vertices");
+        checkNoDegenerate(sf, "shrink/fatten result");
     }
 
     private static void checkNoDegenerate(Mesh m, String label) {
