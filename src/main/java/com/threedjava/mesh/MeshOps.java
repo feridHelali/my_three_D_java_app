@@ -590,6 +590,32 @@ public final class MeshOps {
         return true;
     }
 
+    /** Select edge loop from a selected edge (quad loop). */
+    public static int selectEdgeLoop(Mesh mesh) {
+        mesh.rebuild();
+        Edge seed = null;
+        for (Edge e : mesh.edges()) if (e.selected) { seed = e; break; }
+        if (seed == null) return 0;
+        java.util.List<Edge> ring = new java.util.ArrayList<>();
+        java.util.Set<Integer> seen = new java.util.HashSet<>();
+        walkRing(mesh, seed, true, ring, seen);
+        boolean closed = ring.size() > 1 && sharesFace(mesh, ring.get(0), ring.get(ring.size()-1));
+        if (!closed) {
+            java.util.List<Edge> back = new java.util.ArrayList<>();
+            java.util.Set<Integer> seen2 = new java.util.HashSet<>(seen);
+            walkRing(mesh, seed, false, back, seen2);
+            java.util.LinkedHashSet<Integer> ids = new java.util.LinkedHashSet<>();
+            java.util.List<Edge> merged = new java.util.ArrayList<>();
+            for (int i = back.size()-1; i >= 0; i--) { if (ids.add(back.get(i).id)) merged.add(back.get(i)); }
+            for (Edge e : ring) { if (ids.add(e.id)) merged.add(e); }
+            ring = merged;
+        }
+        for (Edge e : ring) e.selected = true;
+        // also select vertices
+        for (Edge e : ring) { mesh.vertex(e.a).selected = true; mesh.vertex(e.b).selected = true; }
+        return ring.size();
+    }
+
     /** Select edges with face angle above threshold (degrees). */
     public static int selectSharpEdges(Mesh mesh, double angleDeg) {
         mesh.rebuild();
