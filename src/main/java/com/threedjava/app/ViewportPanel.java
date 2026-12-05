@@ -249,6 +249,7 @@ public final class ViewportPanel extends JPanel {
         bind(root, "alt F", () -> { SceneObject obj = scene.active(); if (obj!=null && scene.editMode()==com.threedjava.scene.EditMode.EDIT){ execute(new com.threedjava.edit.MeshEditCommand(obj, "Make Face", m -> com.threedjava.mesh.MeshOps.makeFaceFromSelected(m))); } });
         bind(root, "ctrl shift N", () -> { SceneObject obj = scene.active(); if (obj!=null){ execute(new com.threedjava.edit.MeshEditCommand(obj, "Recalculate Normals", m -> com.threedjava.mesh.MeshOps.recalculateNormals(m))); } });
         bind(root, "ctrl B", () -> bevelSelected());
+        bind(root, "E", () -> extrudeSelected());
     }
 
     private static void bind(JComponent root, String keyStroke, Runnable action) {
@@ -531,6 +532,17 @@ public final class ViewportPanel extends JPanel {
                 repaint(); onChange.run();
             }
         }
+    }
+
+    public void extrudeSelected() {
+        SceneObject obj = scene.active();
+        if (obj == null || scene.editMode() != com.threedjava.scene.EditMode.EDIT) return;
+        String s = javax.swing.JOptionPane.showInputDialog(this, "Extrude distance:", "0.25");
+        if (s == null) return;
+        try {
+            final double d = Double.parseDouble(s.trim());
+            execute(new com.threedjava.edit.MeshEditCommand(obj, "Extrude", m -> com.threedjava.mesh.MeshOps.extrudeSelectedFaces(m, d)));
+        } catch (Exception ignored) {}
     }
 
     public void bevelSelected() {
