@@ -577,6 +577,59 @@ public final class MeshOps {
         mesh.rebuild();
     }
 
+    /** Simple decimate: collapse shortest edges until target ratio of faces remains (0.1..1). */
+    public static void decimate(Mesh mesh, double ratio) {
+        if (mesh == null) return;
+        mesh.rebuild();
+        ratio = Math.max(0.05, Math.min(1.0, ratio));
+        int targetFaces = Math.max(4, (int)(mesh.faceCount() * ratio));
+        int guard = mesh.faceCount() * 10 + 1000;
+        while (mesh.faceCount() > targetFaces && guard-- > 0) {
+            mesh.rebuild();
+            if (mesh.edges().isEmpty()) break;
+            Edge best = null; double bestLen = Double.MAX_VALUE;
+            for (Edge e : mesh.edges()) {
+                com.threedjava.math.Vec3 a = mesh.vertex(e.a).position;
+                com.threedjava.math.Vec3 b = mesh.vertex(e.b).position;
+                double d = a.sub(b).length();
+                if (d < bestLen) { bestLen = d; best = e; }
+            }
+            if (best == null) break;
+            collapseEdge(mesh, best.a, best.b);
+            deleteLooseVertices(mesh);
+        }
+        mesh.rebuild();
+    }
+
+    private static void collapseEdge(Mesh mesh, int vKeep, int vRemove) {
+        if (vKeep < 0 || vRemove < 0 || vKeep >= mesh.vertexCount() || vRemove >= mesh.vertexCount() || vKeep == vRemove) return;
+        com.threedjava.math.Vec3 mid = mesh.vertex(vKeep).position.add(mesh.vertex(vRemove).position).mul(0.5);
+        mesh.vertex(vKeep).position = mid;
+        java.util.List<Face> newFaces = new java.util.ArrayList<>();
+        for (Face f : mesh.faces()) {
+            int[] nv = new int[f.verts.length];
+            for (int i=0;i<f.verts.length;i++) nv[i] = (f.verts[i] == vRemove) ? vKeep : f.verts[i];
+            // remove degenerate
+            java.util.List<Integer> clean = new java.util.ArrayList<>();
+            for (int i=0;i<nv.length;i++) {
+                int cur = nv[i], next = nv[(i+1)%nv.length];
+                if (cur != next) clean.add(cur);
+            }
+            // remove consecutive duplicates and overall duplicates causing <3
+            java.util.LinkedHashSet<Integer> uniq = new java.util.LinkedHashSet<>();
+            for (int id : clean) uniq.add(id);
+            if (uniq.size() >= 3) {
+                int[] arr = new int[clean.size()]; for (int i=0;i<clean.size();i++) arr[i]=clean.get(i);
+                // ensure not all same / valid
+                boolean ok = true;
+                for (int i=0;i<arr.length;i++) for (int j=i+1;j<arr.length;j++) if (arr[i]==arr[j]) { ok=false; break; }
+                if (ok) newFaces.add(new Face(f.id, arr));
+            }
+        }
+        mesh.faces().clear(); mesh.faces().addAll(newFaces);
+        mesh.rebuild();
+    }
+
     /** Merge vertices closer than epsilon (remove doubles). */
     public static int weldByDistance(Mesh mesh, double epsilon) {
         if (mesh == null) return 0;

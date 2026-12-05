@@ -278,6 +278,7 @@ public final class MainFrame extends JFrame {
         mesh.add(item("Add Smooth Modifier (1,0.5)", 0, 0, e -> { SceneObject o=scene.active(); if(o!=null){ o.modifiers.add(new com.threedjava.mesh.SmoothModifier(1,0.5)); viewportPanel.repaint(); refreshOutliner(); } }));
         mesh.add(item("Add Weld Modifier (0.0001)", 0, 0, e -> { SceneObject o=scene.active(); if(o!=null){ o.modifiers.add(new com.threedjava.mesh.WeldModifier(0.0001)); viewportPanel.repaint(); refreshOutliner(); } }));
         mesh.add(item("Add Displace Modifier (0.2)", 0, 0, e -> { SceneObject o=scene.active(); if(o!=null){ o.modifiers.add(new com.threedjava.mesh.DisplaceModifier(0.2, 2.0)); viewportPanel.repaint(); refreshOutliner(); } }));
+        mesh.add(item("Add Decimate Modifier (0.5)", 0, 0, e -> { SceneObject o=scene.active(); if(o!=null){ o.modifiers.add(new com.threedjava.mesh.DecimateModifier(0.5)); viewportPanel.repaint(); refreshOutliner(); } }));
         mesh.add(item("Manage Modifiers...", 0, 0, e -> manageModifiers()));
         mesh.add(item("Apply Modifiers", 0, 0, e -> {
             SceneObject o=scene.active(); if(o==null || o.modifiers.isEmpty()) return;
@@ -770,6 +771,9 @@ public final class MainFrame extends JFrame {
             } else if (m instanceof com.threedjava.mesh.DisplaceModifier dm) {
                 String s = JOptionPane.showInputDialog(this, "strength,frequency:", dm.strength + "," + dm.frequency);
                 if (s==null) return; String[] p=s.split(","); dm.strength=Double.parseDouble(p[0].trim()); dm.frequency=Double.parseDouble(p[1].trim());
+            } else if (m instanceof com.threedjava.mesh.DecimateModifier dec) {
+                String s = JOptionPane.showInputDialog(this, "ratio (0.05..1):", String.valueOf(dec.ratio));
+                if (s==null) return; dec.ratio=Double.parseDouble(s.trim());
             } else if (m instanceof com.threedjava.mesh.MirrorModifier mm) {
                 String s = JOptionPane.showInputDialog(this, "axis(X/Y/Z),mergeSeam(true/false):", mm.axis + "," + mm.mergeSeam);
                 if (s==null) return; String[] p=s.split(","); mm.axis=com.threedjava.mesh.Axis.valueOf(p[0].trim().toUpperCase()); mm.mergeSeam = p.length>1 && Boolean.parseBoolean(p[1].trim());
