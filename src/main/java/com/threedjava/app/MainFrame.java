@@ -277,6 +277,8 @@ public final class MainFrame extends JFrame {
         mesh.add(item("Apply Location", 0, 0, e -> applyTransformActive(true,false,false)));
         mesh.add(item("Apply Rotation", 0, 0, e -> applyTransformActive(false,true,false)));
         mesh.add(item("Apply Scale", 0, 0, e -> applyTransformActive(false,false,true)));
+        mesh.addSeparator();
+        mesh.add(item("Origin to 3D Cursor", 0, 0, e -> { SceneObject o=scene.active(); if(o!=null){ final com.threedjava.math.Vec3 c = scene.cursor().position; applyMeshOp("Origin to Cursor", m -> MeshOps.originToPoint(m, o.modelMatrix().inverse().transformPoint(c))); } }));
         mesh.add(meshItem("Origin to Geometry", "Origin to Geometry", MeshOps::originToGeometry));
         mesh.add(meshItem("Recalculate Normals", "Recalculate Normals", MeshOps::recalculateNormals));
         mesh.add(meshItem("Triangulate", "Triangulate", MeshOps::triangulate));

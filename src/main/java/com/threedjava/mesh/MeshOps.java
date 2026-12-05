@@ -526,6 +526,12 @@ public final class MeshOps {
     }
 
     /** Delete selected faces. Returns number deleted. */
+    /** Move mesh so given world/local point becomes origin. */
+    public static void originToPoint(Mesh mesh, com.threedjava.math.Vec3 point) {
+        for (Vertex v : mesh.vertices()) v.position = v.position.sub(point);
+        mesh.rebuild();
+    }
+
     /** Assign simple planar UVs (XY projection). */
     public static void uvProjectPlanarXY(Mesh mesh, double scale) {
         double s = scale == 0 ? 1.0 : scale;
