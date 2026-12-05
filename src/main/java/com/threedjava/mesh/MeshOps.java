@@ -1309,9 +1309,18 @@ public final class MeshOps {
         }
         if (cuts > 0) {
             mesh.clearFaces();
-            for (int[] f : newFaces) mesh.addFace(f);
+            for (int[] f : newFaces) {
+                if (f == null || f.length < 3) continue;
+                boolean bad = false;
+                for (int i=0;i<f.length;i++) for (int j=i+1;j<f.length;j++) if (f[i]==f[j]) { bad=true; break; }
+                if (!bad) {
+                    try { mesh.addFace(f); } catch (Exception ignored) {}
+                }
+            }
             mesh.rebuild();
             mergeVerticesByDistance(mesh, 1e-6);
+            cleanDegenerate(mesh);
+            deleteLooseVertices(mesh);
         }
         return cuts;
     }
