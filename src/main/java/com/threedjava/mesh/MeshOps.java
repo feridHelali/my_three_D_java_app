@@ -1196,6 +1196,8 @@ public final class MeshOps {
             bevelFace(mesh, id, amount, height);
             mesh.rebuild();
         }
+        cleanDegenerate(mesh);
+        deleteLooseVertices(mesh);
     }
 
     /** Basic bevel of one face: creates an inset cap offset by height along normal. */
