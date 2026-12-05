@@ -1203,13 +1203,29 @@ public final class MainFrame extends JFrame {
         colorBtn.addActionListener(e -> {
             SceneObject o = scene.active(); if (o == null) return;
             java.awt.Color c = javax.swing.JColorChooser.showDialog(this, "Material Color", java.awt.Color.GRAY);
-            if (c != null) { o.material.albedo = new com.threedjava.math.Vec3(c.getRed()/255.0, c.getGreen()/255.0, c.getBlue()/255.0); viewportPanel.repaint(); refreshProps(); }
+            if (c != null) {
+                final com.threedjava.math.Vec3 old = o.material.albedo;
+                final com.threedjava.math.Vec3 neu = new com.threedjava.math.Vec3(c.getRed()/255.0, c.getGreen()/255.0, c.getBlue()/255.0);
+                commandStack.execute(new com.threedjava.edit.Command() {
+                    public String name(){ return "Set Material Color"; }
+                    public void execute(){ o.material.albedo = neu; viewportPanel.repaint(); refreshProps(); }
+                    public void undo(){ o.material.albedo = old; viewportPanel.repaint(); refreshProps(); }
+                });
+            }
         });
         p.add(colorBtn);
         javax.swing.JButton texBtn = new javax.swing.JButton("Load Texture...");
         texBtn.addActionListener(e -> loadTextureForActive());
         javax.swing.JButton clearTex = new javax.swing.JButton("Clear Texture");
-        clearTex.addActionListener(e -> { SceneObject o = scene.active(); if (o!=null){ o.material.texture=null; o.material.texturePath=null; viewportPanel.repaint(); refreshProps(); }});
+        clearTex.addActionListener(e -> {
+            SceneObject o = scene.active(); if (o==null) return;
+            final java.awt.image.BufferedImage oldTex = o.material.texture; final String oldPath = o.material.texturePath;
+            commandStack.execute(new com.threedjava.edit.Command() {
+                public String name(){ return "Clear Texture"; }
+                public void execute(){ o.material.texture=null; o.material.texturePath=null; viewportPanel.repaint(); refreshProps(); }
+                public void undo(){ o.material.texture=oldTex; o.material.texturePath=oldPath; viewportPanel.repaint(); refreshProps(); }
+            });
+        });
         p.add(texBtn); p.add(clearTex);
         return p;
     }
@@ -1221,9 +1237,13 @@ public final class MainFrame extends JFrame {
         try {
             java.awt.image.BufferedImage img = javax.imageio.ImageIO.read(chooser.getSelectedFile());
             if (img == null) throw new IllegalArgumentException("Unsupported image");
-            o.material.texture = img;
-            o.material.texturePath = chooser.getSelectedFile().getPath();
-            viewportPanel.repaint(); refreshProps();
+            final java.awt.image.BufferedImage oldTex = o.material.texture; final String oldPath = o.material.texturePath;
+            final java.awt.image.BufferedImage newTex = img; final String newPath = chooser.getSelectedFile().getPath();
+            commandStack.execute(new com.threedjava.edit.Command() {
+                public String name(){ return "Set Texture"; }
+                public void execute(){ o.material.texture=newTex; o.material.texturePath=newPath; viewportPanel.repaint(); refreshProps(); }
+                public void undo(){ o.material.texture=oldTex; o.material.texturePath=oldPath; viewportPanel.repaint(); refreshProps(); }
+            });
         } catch (Exception ex) {
             JOptionPane.showMessageDialog(this, "Texture load failed: " + ex.getMessage(), "Error", JOptionPane.ERROR_MESSAGE);
         }
