@@ -438,8 +438,8 @@ public final class MainFrame extends JFrame {
             "Navigation: MMB orbit, Shift+MMB pan, Wheel zoom, F frame, Home frame all, Numpad ./0 frame selected",
             "Views: Numpad 1/3/7 Front/Right/Top, Ctrl+Numpad opposite, Numpad 5 persp/ortho",
             "Transform: G move, R rotate, S scale, X/Y/Z axis, Shift+S snap toggle",
-            "Edit: Tab edit mode, 1/2/3 Vertex/Edge/Face, A select toggle, Alt+A deselect, Ctrl+L select linked",
-            "Mesh: E extrude, I inset, Ctrl+B bevel, Ctrl+R loop cut, K knife, M merge, P separate, Alt+F make face, Ctrl+Shift+N normals",
+            "Edit: Tab edit mode, 1/2/3 Vertex/Edge/Face, A select toggle, Alt+A deselect, Ctrl+L select linked, Alt+L edge loop",
+            "Mesh: E extrude, I inset, Ctrl+B bevel, Ctrl+R loop cut, K knife, M merge, P separate, Alt+F make face, Ctrl+Shift+N normals, Ctrl+F face menu, W specials",
             "Objects: Shift+A add, Shift+D duplicate, X/Delete delete, H hide, Alt+H unhide, Shift+H hide unselected, Ctrl+J join, F2 rename",
             "UI: N properties panel, Shift+Z wireframe/solid toggle, F1 hotkeys",
             "MCP: run with --mcp-tcp <port> --log <file>"
