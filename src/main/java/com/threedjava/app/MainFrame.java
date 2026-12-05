@@ -144,6 +144,8 @@ public final class MainFrame extends JFrame {
         bind(im, am, "hideSel", java.awt.event.KeyEvent.VK_H, 0, () -> hideSelected());
         bind(im, am, "unhideAll", java.awt.event.KeyEvent.VK_H, java.awt.event.InputEvent.ALT_DOWN_MASK, () -> unhideAll());
         bind(im, am, "hideUnsel", java.awt.event.KeyEvent.VK_H, java.awt.event.InputEvent.SHIFT_DOWN_MASK, () -> hideUnselected());
+        bind(im, am, "toggleProps", java.awt.event.KeyEvent.VK_N, 0, () -> { propsPanel.setVisible(!propsPanel.isVisible()); revalidate(); repaint(); });
+        bind(im, am, "quickAdd", java.awt.event.KeyEvent.VK_A, java.awt.event.InputEvent.SHIFT_DOWN_MASK, () -> showQuickAddMenu());
     }
 
     private void installOutlinerContextMenu() {
@@ -504,6 +506,16 @@ public final class MainFrame extends JFrame {
     }
 
     // ---------------------------------------------------------------- actions
+
+    private void showQuickAddMenu() {
+        javax.swing.JPopupMenu m = new javax.swing.JPopupMenu("Add");
+        for (PrimitiveType t : PrimitiveType.values()) {
+            javax.swing.JMenuItem mi = new javax.swing.JMenuItem(t.label());
+            mi.addActionListener(e -> addPrimitive(t));
+            m.add(mi);
+        }
+        m.show(viewportPanel, viewportPanel.getWidth()/2, viewportPanel.getHeight()/2);
+    }
 
     private void addPrimitive(PrimitiveType type) {
         String name = type.label() + "_" + (scene.objects().size() + 1);
