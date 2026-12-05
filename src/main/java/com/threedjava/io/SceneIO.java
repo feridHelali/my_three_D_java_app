@@ -51,6 +51,7 @@ public final class SceneIO {
                     else if (mod instanceof com.threedjava.mesh.SolidifyModifier sm2) w.write("modifier solidify " + sm2.thickness + " " + sm2.enabled + "\n");
                     else if (mod instanceof com.threedjava.mesh.SmoothModifier smo) w.write("modifier smooth " + smo.iterations + " " + smo.factor + " " + smo.enabled + "\n");
                     else if (mod instanceof com.threedjava.mesh.WeldModifier wm) w.write("modifier weld " + wm.epsilon + " " + wm.enabled + "\n");
+                    else if (mod instanceof com.threedjava.mesh.DisplaceModifier dm) w.write("modifier displace " + dm.strength + " " + dm.frequency + " " + dm.enabled + "\n");
                 }
                 if (o.material != null && o.material.albedo != null) {
                     String tex = o.material.texturePath == null ? "-" : o.material.texturePath.replace("\\", "/").replace(" ", "%20");
@@ -146,6 +147,9 @@ public final class SceneIO {
                             } else if ("weld".equals(kind) && t.length >= 4) {
                                 com.threedjava.mesh.WeldModifier m = new com.threedjava.mesh.WeldModifier(parse(t[2]));
                                 m.enabled = Boolean.parseBoolean(t[3]); current.modifiers.add(m);
+                            } else if ("displace".equals(kind) && t.length >= 5) {
+                                com.threedjava.mesh.DisplaceModifier m = new com.threedjava.mesh.DisplaceModifier(parse(t[2]), parse(t[3]));
+                                m.enabled = Boolean.parseBoolean(t[4]); current.modifiers.add(m);
                             }
                         } catch (Exception ignored) {}
                     }
