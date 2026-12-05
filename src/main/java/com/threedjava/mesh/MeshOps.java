@@ -537,6 +537,33 @@ public final class MeshOps {
         double s = scale == 0 ? 1.0 : scale;
         for (Vertex v : mesh.vertices()) { v.u = v.position.x / s; v.v = v.position.y / s; }
     }
+    /** Laplacian smooth (selected vertices, or all if none selected). */
+    public static void smoothVertices(Mesh mesh, int iterations, double factor) {
+        if (mesh == null) return;
+        mesh.rebuild();
+        int iters = Math.max(1, iterations);
+        factor = Math.max(0, Math.min(1, factor));
+        for (int it = 0; it < iters; it++) {
+            java.util.Map<Integer, java.util.List<com.threedjava.math.Vec3>> neigh = new java.util.HashMap<>();
+            for (Edge e : mesh.edges()) {
+                neigh.computeIfAbsent(e.a, k -> new java.util.ArrayList<>()).add(mesh.vertex(e.b).position);
+                neigh.computeIfAbsent(e.b, k -> new java.util.ArrayList<>()).add(mesh.vertex(e.a).position);
+            }
+            boolean anySelected = false;
+            for (Vertex v : mesh.vertices()) if (v.selected) { anySelected = true; break; }
+            java.util.List<com.threedjava.math.Vec3> newPos = new java.util.ArrayList<>(mesh.vertexCount());
+            for (Vertex v : mesh.vertices()) {
+                java.util.List<com.threedjava.math.Vec3> ns = neigh.get(v.id);
+                if ((anySelected && !v.selected) || ns == null || ns.isEmpty()) { newPos.add(v.position); continue; }
+                double x=0,y=0,z=0; for (com.threedjava.math.Vec3 p : ns) { x+=p.x; y+=p.y; z+=p.z; }
+                com.threedjava.math.Vec3 avg = new com.threedjava.math.Vec3(x/ns.size(), y/ns.size(), z/ns.size());
+                newPos.add(v.position.mul(1-factor).add(avg.mul(factor)));
+            }
+            for (int i=0;i<mesh.vertexCount();i++) mesh.vertex(i).position = newPos.get(i);
+        }
+        mesh.rebuild();
+    }
+
     /** Merge vertices closer than epsilon (remove doubles). */
     public static int weldByDistance(Mesh mesh, double epsilon) {
         if (mesh == null) return 0;
