@@ -93,6 +93,7 @@ public final class MainFrame extends JFrame {
         split.setDividerLocation(220);
         split.setResizeWeight(0.0);
         outliner.setBorder(BorderFactory.createTitledBorder("Outliner"));
+        installOutlinerContextMenu();
 
         setJMenuBar(buildMenuBar());
         add(buildToolBar(), BorderLayout.NORTH);
@@ -120,6 +121,55 @@ public final class MainFrame extends JFrame {
 
         applyTheme(Theme.best());
         refreshOutliner();
+        installViewportKeyBindings();
+    }
+
+    private void installViewportKeyBindings() {
+        javax.swing.JComponent c = viewportPanel;
+        javax.swing.InputMap im = c.getInputMap(javax.swing.JComponent.WHEN_IN_FOCUSED_WINDOW);
+        javax.swing.ActionMap am = c.getActionMap();
+        bind(im, am, "viewFront", java.awt.event.KeyEvent.VK_NUMPAD1, 0, () -> { scene.camera().applyViewPreset(com.threedjava.scene.ViewPreset.FRONT); scene.camera().orthographic=true; viewportPanel.repaint(); });
+        bind(im, am, "viewBack", java.awt.event.KeyEvent.VK_NUMPAD1, java.awt.event.InputEvent.CTRL_DOWN_MASK, () -> { scene.camera().applyViewPreset(com.threedjava.scene.ViewPreset.BACK); scene.camera().orthographic=true; viewportPanel.repaint(); });
+        bind(im, am, "viewRight", java.awt.event.KeyEvent.VK_NUMPAD3, 0, () -> { scene.camera().applyViewPreset(com.threedjava.scene.ViewPreset.RIGHT); scene.camera().orthographic=true; viewportPanel.repaint(); });
+        bind(im, am, "viewLeft", java.awt.event.KeyEvent.VK_NUMPAD3, java.awt.event.InputEvent.CTRL_DOWN_MASK, () -> { scene.camera().applyViewPreset(com.threedjava.scene.ViewPreset.LEFT); scene.camera().orthographic=true; viewportPanel.repaint(); });
+        bind(im, am, "viewTop", java.awt.event.KeyEvent.VK_NUMPAD7, 0, () -> { scene.camera().applyViewPreset(com.threedjava.scene.ViewPreset.TOP); scene.camera().orthographic=true; viewportPanel.repaint(); });
+        bind(im, am, "viewBottom", java.awt.event.KeyEvent.VK_NUMPAD7, java.awt.event.InputEvent.CTRL_DOWN_MASK, () -> { scene.camera().applyViewPreset(com.threedjava.scene.ViewPreset.BOTTOM); scene.camera().orthographic=true; viewportPanel.repaint(); });
+        bind(im, am, "togglePersp", java.awt.event.KeyEvent.VK_NUMPAD5, 0, () -> { scene.camera().orthographic=!scene.camera().orthographic; viewportPanel.repaint(); });
+        bind(im, am, "frameSelected", java.awt.event.KeyEvent.VK_NUMPAD0, 0, () -> viewportPanel.frameSelected());
+        bind(im, am, "frameAll", java.awt.event.KeyEvent.VK_HOME, 0, () -> viewportPanel.frameAll());
+        bind(im, am, "focusDot", java.awt.event.KeyEvent.VK_PERIOD, 0, () -> viewportPanel.frameSelected());
+        bind(im, am, "renameObj", java.awt.event.KeyEvent.VK_F2, 0, () -> renameSelected());
+        bind(im, am, "hideSel", java.awt.event.KeyEvent.VK_H, 0, () -> hideSelected());
+        bind(im, am, "unhideAll", java.awt.event.KeyEvent.VK_H, java.awt.event.InputEvent.ALT_DOWN_MASK, () -> unhideAll());
+        bind(im, am, "hideUnsel", java.awt.event.KeyEvent.VK_H, java.awt.event.InputEvent.SHIFT_DOWN_MASK, () -> hideUnselected());
+    }
+
+    private void installOutlinerContextMenu() {
+        javax.swing.JPopupMenu menu = new javax.swing.JPopupMenu();
+        menu.add(new javax.swing.JMenuItem(new javax.swing.AbstractAction("Rename") { public void actionPerformed(java.awt.event.ActionEvent e){ renameSelected(); }}));
+        menu.add(new javax.swing.JMenuItem(new javax.swing.AbstractAction("Duplicate") { public void actionPerformed(java.awt.event.ActionEvent e){ duplicateSelected(); refreshOutliner(); viewportPanel.repaint(); }}));
+        menu.add(new javax.swing.JMenuItem(new javax.swing.AbstractAction("Delete") { public void actionPerformed(java.awt.event.ActionEvent e){ deleteSelected(); }}));
+        menu.addSeparator();
+        menu.add(new javax.swing.JMenuItem(new javax.swing.AbstractAction("Hide") { public void actionPerformed(java.awt.event.ActionEvent e){ hideSelected(); }}));
+        menu.add(new javax.swing.JMenuItem(new javax.swing.AbstractAction("Unhide All") { public void actionPerformed(java.awt.event.ActionEvent e){ unhideAll(); }}));
+        menu.addSeparator();
+        menu.add(new javax.swing.JMenuItem(new javax.swing.AbstractAction("Set Active / Select") { public void actionPerformed(java.awt.event.ActionEvent e){ viewportPanel.repaint(); }}));
+        outliner.addMouseListener(new java.awt.event.MouseAdapter() {
+            @Override public void mousePressed(java.awt.event.MouseEvent e) { maybe(e); }
+            @Override public void mouseReleased(java.awt.event.MouseEvent e) { maybe(e); }
+            private void maybe(java.awt.event.MouseEvent e) {
+                if (!e.isPopupTrigger()) return;
+                javax.swing.tree.TreePath p = outliner.getPathForLocation(e.getX(), e.getY());
+                if (p != null) outliner.setSelectionPath(p);
+                menu.show(outliner, e.getX(), e.getY());
+            }
+        });
+    }
+
+    private void bind(javax.swing.InputMap im, javax.swing.ActionMap am, String name, int key, int mod, Runnable r) {
+        javax.swing.KeyStroke ks = javax.swing.KeyStroke.getKeyStroke(key, mod);
+        im.put(ks, name);
+        am.put(name, new javax.swing.AbstractAction() { @Override public void actionPerformed(java.awt.event.ActionEvent e) { r.run(); } });
     }
 
     // ---------------------------------------------------------------- menus
@@ -150,6 +200,7 @@ public final class MainFrame extends JFrame {
         edit.add(item("Redo", KeyEvent.VK_Y, InputEvent.CTRL_DOWN_MASK, e -> { viewportPanel.redo(); }));
         edit.add(item("Redo (Ctrl+Shift+Z)", KeyEvent.VK_Z, InputEvent.CTRL_DOWN_MASK | InputEvent.SHIFT_DOWN_MASK, e -> { viewportPanel.redo(); }));
         edit.addSeparator();
+        edit.add(item("Rename...", KeyEvent.VK_F2, 0, e -> renameSelected()));
         edit.add(item("Duplicate", KeyEvent.VK_D, InputEvent.SHIFT_DOWN_MASK, e -> duplicateSelected()));
         edit.add(item("Delete", KeyEvent.VK_X, 0, e -> deleteSelected()));
         edit.add(item("Select All", KeyEvent.VK_A, InputEvent.CTRL_DOWN_MASK, e -> { selectAllContext(); viewportPanel.repaint(); }));
@@ -309,6 +360,17 @@ public final class MainFrame extends JFrame {
         view.add(item("Toggle Shadows (S11)", 0, 0, e -> { viewportPanel.renderer().style.shadows = !viewportPanel.renderer().style.shadows; viewportPanel.repaint(); }));
         view.add(item("Show/Hide Orbit Lines", 0, 0, e -> { toggleOrbitLines(); viewportPanel.repaint(); }));
         view.add(item("Toggle Snap (Shift+S)", 0, 0, e -> { viewportPanel.toggleSnap(); viewportPanel.repaint(); }));
+        JMenu presets = new JMenu("View Presets");
+        presets.add(item("Front (Numpad 1)", 0, 0, e -> { scene.camera().applyViewPreset(com.threedjava.scene.ViewPreset.FRONT); viewportPanel.repaint(); }));
+        presets.add(item("Right (Numpad 3)", 0, 0, e -> { scene.camera().applyViewPreset(com.threedjava.scene.ViewPreset.RIGHT); viewportPanel.repaint(); }));
+        presets.add(item("Top (Numpad 7)", 0, 0, e -> { scene.camera().applyViewPreset(com.threedjava.scene.ViewPreset.TOP); viewportPanel.repaint(); }));
+        presets.add(item("Back (Ctrl+Numpad 1)", 0, 0, e -> { scene.camera().applyViewPreset(com.threedjava.scene.ViewPreset.BACK); viewportPanel.repaint(); }));
+        presets.add(item("Left (Ctrl+Numpad 3)", 0, 0, e -> { scene.camera().applyViewPreset(com.threedjava.scene.ViewPreset.LEFT); viewportPanel.repaint(); }));
+        presets.add(item("Bottom (Ctrl+Numpad 7)", 0, 0, e -> { scene.camera().applyViewPreset(com.threedjava.scene.ViewPreset.BOTTOM); viewportPanel.repaint(); }));
+        presets.add(item("User Perspective", 0, 0, e -> { scene.camera().applyViewPreset(com.threedjava.scene.ViewPreset.FRONT_RIGHT_TOP_USER); scene.camera().orthographic=false; viewportPanel.repaint(); }));
+        presets.add(item("Toggle Perspective/Ortho (Numpad 5)", 0, 0, e -> { scene.camera().orthographic=!scene.camera().orthographic; viewportPanel.repaint(); }));
+        presets.add(item("Frame Selected (Numpad .)", 0, 0, e -> viewportPanel.frameSelected()));
+        view.add(presets);
         view.add(item("Set Material Color...", 0, 0, e -> {
             SceneObject o = scene.active(); if (o == null) return;
             java.awt.Color c = javax.swing.JColorChooser.showDialog(this, "Material Color", java.awt.Color.GRAY);
@@ -447,6 +509,36 @@ public final class MainFrame extends JFrame {
         SceneObject obj = scene.active();
         if (obj == null) return;
         viewportPanel.execute(new MeshEditCommand(obj, name, op));
+    }
+
+    private void hideSelected() {
+        for (SceneObject o : scene.selectedObjects()) o.visible = false;
+        refreshOutliner(); viewportPanel.repaint();
+    }
+    private void hideUnselected() {
+        for (SceneObject o : scene.objects()) if (!o.selected) o.visible = false;
+        refreshOutliner(); viewportPanel.repaint();
+    }
+    private void unhideAll() {
+        for (SceneObject o : scene.objects()) o.visible = true;
+        refreshOutliner(); viewportPanel.repaint();
+    }
+
+    private void renameSelected() {
+        SceneObject o = scene.active();
+        if (o == null) return;
+        String name = JOptionPane.showInputDialog(this, "Rename object:", o.name);
+        if (name == null) return;
+        name = name.trim();
+        if (name.isEmpty() || name.equals(o.name)) return;
+        // keep animation tracks in sync
+        if (timelinePanel.animation.tracks().containsKey(o.name)) {
+            java.util.List<com.threedjava.animation.Keyframe> ks = timelinePanel.animation.tracks().remove(o.name);
+            timelinePanel.animation.tracks().put(name, ks);
+        }
+        o.name = name;
+        refreshOutliner();
+        viewportPanel.repaint();
     }
 
     private void duplicateSelected() {

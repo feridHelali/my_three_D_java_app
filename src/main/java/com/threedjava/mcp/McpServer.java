@@ -159,6 +159,7 @@ public final class McpServer {
         tools.add(tool("scene_load", "Load native scene", schema(Map.of("path", prop("string", "")))));
         tools.add(tool("animation_save", "Save animation tracks/keyframes to JSON file", schema(Map.of("path", prop("string","")))));
         tools.add(tool("animation_load", "Load animation tracks/keyframes from JSON file", schema(Map.of("path", prop("string","")))));
+        tools.add(tool("set_animation", "Set animation properties (frameCount/fps/currentFrame)", schema(Map.of("frameCount", prop("integer",""), "fps", prop("integer",""), "currentFrame", prop("integer","")))));
         tools.add(tool("add_two_atoms", "Two atoms, 12 electrons each", schema(Map.of())));
         tools.add(tool("new_scene", "Clear the scene and animation (new project)", schema(Map.of())));
         tools.add(tool("set_material", "Set object material (base color/metallic/roughness)", schema(Map.of("object", prop("string",""), "r", prop("number",""), "g", prop("number",""), "b", prop("number",""), "metallic", prop("number",""), "roughness", prop("number","")))));
@@ -252,6 +253,12 @@ public final class McpServer {
                     java.nio.file.Files.writeString(animPath, Json.write(new Json.Obj(root)));
                     yield textContent("saved animation " + animPath.toAbsolutePath());
                 }
+                case "set_animation" -> {
+                    if (a.get("frameCount") instanceof Json.Num n) animation.frameCount = Math.max(1, (int)n.value());
+                    if (a.get("fps") instanceof Json.Num n) animation.fps = Math.max(1, (int)n.value());
+                    if (a.get("currentFrame") instanceof Json.Num n) animation.setCurrentFrame((int)n.value());
+                    yield textContent("ok frameCount="+animation.frameCount+" fps="+animation.fps+" frame="+animation.currentFrame);
+                }
                 case "animation_load" -> {
                     java.nio.file.Path animPath2 = java.nio.file.Path.of(a.getString("path", "anim.json"));
                     Json root = Json.parse(java.nio.file.Files.readString(animPath2));
@@ -292,7 +299,7 @@ public final class McpServer {
                         "- scene: new_scene, list_objects, scene_info, select, duplicate_object, delete_object, transform_object, set_material, set_texture, set_object_visible, set_camera",
                         "- mesh: mesh_info, extrude_face, subdivide, catmull_clark, triangulate, flip_normals, recalculate_normals, merge_by_distance, merge_selected_vertices, delete_selected_elements, loop_cut, knife_plane, bridge_selected_faces",
                         "- edit/selection: set_edit_mode, set_element_mode, select_element",
-                        "- render/anim: set_render_mode, set_frame, add_keyframe, bake_solar_system, animation_save, animation_load, render_png, render_png_sequence, render_mp4",
+                        "- render/anim: set_render_mode, set_frame, add_keyframe, bake_solar_system, animation_save, animation_load, set_animation, render_png, render_png_sequence, render_mp4",
                         "- io: import_obj, import_stl, import_gltf(.gltf/.glb), export_obj, export_stl, scene_save, scene_load, animation_save, animation_load",
                         "- control: run app with --mcp-tcp <port> to control live UI session; stdio mode also supported",
                         "- notes: solar system demo creates sun/planets/moon + orbit lines + textures + animation; bake_solar_system converts to keyframes"));

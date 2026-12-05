@@ -510,6 +510,15 @@ public final class ViewportPanel extends JPanel {
     public void setOnChange(Runnable r) { this.onChange = r == null ? () -> { } : r; }
 
     public void frameAll() { scene.frameAll(); repaint(); onChange.run(); }
+    public void frameSelected() {
+        com.threedjava.math.Bounds b = new com.threedjava.math.Bounds();
+        for (com.threedjava.scene.SceneObject o : scene.selectedObjects()) {
+            b.include(o.worldBounds());
+        }
+        if (b.isEmpty()) { frameAll(); return; }
+        scene.camera().frame(b);
+        repaint(); onChange.run();
+    }
 
     @Override protected void paintComponent(Graphics g0) {
         super.paintComponent(g0);

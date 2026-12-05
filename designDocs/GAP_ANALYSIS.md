@@ -1,33 +1,34 @@
 # Gap Analysis (planned / implemented / Blender not yet implemented)
 
-Date: 2026-03 (Sprint 33 MVP)
+Date: 2026-12-05 (post MCP control + scene generation pass)
 
 ## Implemented (current)
-- **Core:** pure JDK 17, Swing UI, build.sh/run.sh, headless SelfTest (290+).
-- **Scene:** objects, outliner tree, selection, duplicate/delete/join/separate, camera orbit/pan/zoom/frame.
-- **Mesh/edit:** primitives, extrude/inset/subdivide/loop cut/merge/delete, bevel basic, triangulate/flip/recalc normals, element selection (V/E/F), box select, transform G/R/S with axis/orientation/pivot.
-- **Render:** wireframe/solid/edit modes, z-buffer, basic Lambert multi-light, shadows (basic PCF), smooth/flat, backface culling, material base color + texture (planar MVP), PNG frame/sequence export, MP4 via ffmpeg.
-- **Animation:** timeline 1200 frames, play/scrub/keyframe (single-track), atom demo, solar system demo (frame callback).
-- **IO:** native scene save/load, OBJ/STL/glTF(.gltf/.glb) import, OBJ+MTL/STL export.
-- **MCP:** stdio JSON-RPC server with scene/mesh/io/render/animation tools; solar system + capabilities tools.
+- **Core:** pure JDK 17, Swing UI, build.sh/run.sh, headless SelfTest.
+- **Scene:** objects, outliner tree (hierarchy), selection, rename (F2), duplicate/delete/hide (H/Alt+H/Shift+H), join/separate, camera orbit/pan/zoom/frame, view presets (numpad 1/3/7/5, Ctrl variants) + ortho/perspective toggle.
+- **Mesh/edit:** primitives, extrude/inset/subdivide/loop cut (slide)/merge/delete, bevel (prompt), bridge edge loops, knife plane + interactive knife (K, axis constraint), triangulate/flip/recalc normals, element selection (V/E/F), box select, Shift additive selection, transform G/R/S with axis/orientation/pivot, snap toggle.
+- **Render:** wireframe/solid/edit modes, z-buffer, basic Lambert multi-light, shadows (basic PCF), smooth/flat, backface culling, material base color + texture (planar MVP), PNG frame/sequence export, MP4 via ffmpeg (bundled `tools/ffmpeg` lookup), render dialog.
+- **Animation:** timeline 1200 frames, play/scrub/keyframe, per-object keyframe tracks, dope sheet (drag keys, multi-select/delete, double-click insert), graph editor lite (X/Y/Z curves), atom demo, solar system demo (procedural/real textures, orbits, bake to keyframes).
+- **IO:** native scene save/load, OBJ/STL/glTF(.gltf/.glb) import (MVP), OBJ+MTL/STL export.
+- **MCP:** stdio JSON-RPC + TCP mode (`--tcp`), app control mode (`./run.sh --mcp-tcp <port>`), tools for scene/mesh/material/texture/camera/animation/render/import-export, `new_scene`, `set_material`, `set_texture`, `animation_save/load`, `bake_solar_system`, `list_capabilities`.
 
 ## Planned but not fully implemented
 - **S11:** full shadows/lighting controls, per-object materials/textures/shaders, UVs.
 - **S30:** real UV editor/mapping, texture import in all paths, material inspector (PBR-ish).
 - **S31:** full glTF (materials/textures/nodes/animations), .blend direct import, DAE/FBX/USD.
-- **S32:** in-app MP4 encoder (pure Java) optional, render progress per frame in UI done, audio/compositor not planned.
+- **S32:** in-app MP4 encoder (pure Java) optional; audio/compositor not planned.
 - **S29 gaps:** robust bevel/knife/boolean, CSG manifold robustness, constraints/snapping completeness.
 
 ## Blender features not yet implemented (major)
-- **Modeling:** modifier stack (array/mirror/subsurf/bevel/boolean as modifiers), knife tool, sculpt mode, retopo, geometry nodes.
+- **Modeling:** modifier stack (array/mirror/subsurf/bevel/boolean as modifiers), sculpt mode, retopo, geometry nodes.
 - **UV/Materials:** UV unwrap/editor, node-based materials, PBR texture sets, baking.
-- **Animation/Rigging:** armatures, skinning, NLA, graph editor/dope sheet full, constraints, drivers.
+- **Animation/Rigging:** armatures, skinning, NLA, full graph editor/dope sheet, constraints, drivers.
 - **Rendering:** Cycles/EEVEE-class renderer, GPU, PBR, environment maps, denoise, compositing.
 - **Simulation/VFX:** particles, physics, cloth, fluids, grease pencil.
 - **Workflow:** multi-window/layouts, Python API/add-ons, full keymap parity, undo for every action.
 
 ## Priority next
-1. S33 solar system: real textures, per-object animation tracks, orbits/labels/camera.
-2. S30 UVs + proper texture mapping.
-3. S31 glTF materials/nodes/multi-object.
-4. S29 knife/bevel/boolean robustness.
+1. Persist animation inside scene format (or unified project save/load in UI).
+2. UVs + proper texture mapping/material inspector.
+3. glTF materials/nodes/multi-object + texture export/import completeness.
+4. Knife/bevel/boolean robustness + modifier-style non-destructive workflow.
+5. More Blender keymap parity (GG slide, I inset, Ctrl+R loop cut interactive, etc.).
