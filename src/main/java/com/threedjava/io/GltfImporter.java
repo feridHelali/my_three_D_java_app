@@ -167,6 +167,8 @@ public final class GltfImporter {
         Json.Arr nodes = arr(obj.get("nodes"));
         Json.Arr scenesArr = arr(obj.get("scenes"));
         Json.Arr materials = arr(obj.get("materials"));
+        Json.Arr textures = arr(obj.get("textures"));
+        Json.Arr images = arr(obj.get("images"));
         if (meshes.items().isEmpty()) throw new IOException("No meshes in glTF");
 
         List<byte[]> bufferData = new ArrayList<>();
@@ -185,9 +187,9 @@ public final class GltfImporter {
             Json.Obj sceneObj = sceneIndex >= 0 && sceneIndex < scenesArr.items().size() ? asObj(scenesArr.items().get(sceneIndex)) : null;
             Json.Arr roots = sceneObj == null ? null : arr(sceneObj.get("nodes"));
             if (roots != null && !roots.items().isEmpty()) {
-                for (Json rn : roots.items()) if (rn instanceof Json.Num nn) walkNodeScene((int) nn.value(), nodes, meshes, materials, accessors, bufferViews, bufferData, identity4(), scene, baseName, nextId);
+                for (Json rn : roots.items()) if (rn instanceof Json.Num nn) walkNodeScene((int) nn.value(), nodes, meshes, materials, textures, images, accessors, bufferViews, bufferData, identity4(), scene, baseName, nextId, base);
             } else {
-                for (int ni = 0; ni < nodes.items().size(); ni++) walkNodeScene(ni, nodes, meshes, materials, accessors, bufferViews, bufferData, identity4(), scene, baseName, nextId);
+                for (int ni = 0; ni < nodes.items().size(); ni++) walkNodeScene(ni, nodes, meshes, materials, textures, images, accessors, bufferViews, bufferData, identity4(), scene, baseName, nextId, base);
             }
         }
         if (scene.objects().isEmpty()) { // fallback
@@ -197,7 +199,7 @@ public final class GltfImporter {
                 if (out.vertexCount() > 0) {
                     out.rebuild();
                     com.threedjava.scene.SceneObject so = new com.threedjava.scene.SceneObject(nextId.getAndIncrement(), baseName == null ? "ImportedGLTF" : baseName + "_" + mi, out);
-                    applyFirstMaterial(so, asObj(meshes.items().get(mi)), materials);
+                    applyFirstMaterial(so, asObj(meshes.items().get(mi)), materials, textures, images, base, bufferData, bufferViews);
                     scene.add(so);
                 }
             }
@@ -219,7 +221,7 @@ public final class GltfImporter {
         for (Json c : children.items()) if (c instanceof Json.Num cn) walkNode((int) cn.value(), nodes, meshes, accessors, bufferViews, bufferData, world, out);
     }
 
-    private static void walkNodeScene(int nodeIndex, Json.Arr nodes, Json.Arr meshes, Json.Arr materials, Json.Arr accessors, Json.Arr bufferViews, List<byte[]> bufferData, double[] parent, com.threedjava.scene.Scene scene, String baseName, java.util.concurrent.atomic.AtomicInteger nextId) throws IOException {
+    private static void walkNodeScene(int nodeIndex, Json.Arr nodes, Json.Arr meshes, Json.Arr materials, Json.Arr textures, Json.Arr images, Json.Arr accessors, Json.Arr bufferViews, List<byte[]> bufferData, double[] parent, com.threedjava.scene.Scene scene, String baseName, java.util.concurrent.atomic.AtomicInteger nextId, Path base) throws IOException {
         if (nodeIndex < 0 || nodeIndex >= nodes.items().size()) return;
         Json.Obj node = asObj(nodes.items().get(nodeIndex));
         if (node == null) return;
@@ -237,16 +239,16 @@ public final class GltfImporter {
                     String mname = meshObj == null ? null : meshObj.getString("name", null);
                     String name = nname != null ? nname : (mname != null ? mname : (baseName == null ? "ImportedGLTF" : baseName));
                     com.threedjava.scene.SceneObject so = new com.threedjava.scene.SceneObject(nextId.getAndIncrement(), name, out);
-                    applyFirstMaterial(so, meshObj, materials);
+                    applyFirstMaterial(so, meshObj, materials, textures, images, base, bufferData, bufferViews);
                     scene.add(so);
                 }
             }
         }
         Json.Arr children = arr(node.get("children"));
-        for (Json c : children.items()) if (c instanceof Json.Num cn) walkNodeScene((int) cn.value(), nodes, meshes, materials, accessors, bufferViews, bufferData, world, scene, baseName, nextId);
+        for (Json c : children.items()) if (c instanceof Json.Num cn) walkNodeScene((int) cn.value(), nodes, meshes, materials, textures, images, accessors, bufferViews, bufferData, world, scene, baseName, nextId, base);
     }
 
-    private static void applyFirstMaterial(com.threedjava.scene.SceneObject so, Json.Obj meshObj, Json.Arr materials) {
+    private static void applyFirstMaterial(com.threedjava.scene.SceneObject so, Json.Obj meshObj, Json.Arr materials, Json.Arr textures, Json.Arr images, Path base, List<byte[]> bufferData, Json.Arr bufferViews) {
         if (meshObj == null || materials == null || materials.items().isEmpty()) return;
         Json.Arr prims = arr(meshObj.get("primitives"));
         if (prims.items().isEmpty()) return;
@@ -262,6 +264,58 @@ public final class GltfImporter {
         }
         if (pbr != null && pbr.get("metallicFactor") instanceof Json.Num mf) so.material.metallic = mf.value();
         if (pbr != null && pbr.get("roughnessFactor") instanceof Json.Num rf) so.material.roughness = rf.value();
+        // baseColorTexture
+        try {
+            Json.Obj bct = pbr == null ? null : asObj(pbr.get("baseColorTexture"));
+            if (bct != null && bct.get("index") instanceof Json.Num ti) {
+                int texIndex = (int) ti.value();
+                if (texIndex >= 0 && texIndex < textures.items().size()) {
+                    Json.Obj tex = asObj(textures.items().get(texIndex));
+                    if (tex != null && tex.get("source") instanceof Json.Num si) {
+                        int imgIndex = (int) si.value();
+                        if (imgIndex >= 0 && imgIndex < images.items().size()) {
+                            loadImageIntoMaterial(so, asObj(images.items().get(imgIndex)), base, bufferData, bufferViews);
+                        }
+                    }
+                }
+            }
+        } catch (Exception ignored) {}
+    }
+
+    private static void loadImageIntoMaterial(com.threedjava.scene.SceneObject so, Json.Obj img, Path base, List<byte[]> bufferData, Json.Arr bufferViews) {
+        if (img == null) return;
+        try {
+            byte[] bytes = null;
+            String uri = img.getString("uri", null);
+            if (uri != null) {
+                if (uri.startsWith("data:")) {
+                    int comma = uri.indexOf(',');
+                    String b64 = comma >= 0 ? uri.substring(comma + 1) : "";
+                    bytes = Base64.getDecoder().decode(b64);
+                } else {
+                    Path p = base == null ? Path.of(uri) : base.resolve(uri);
+                    bytes = Files.readAllBytes(p);
+                    so.material.texturePath = p.toString();
+                }
+            } else if (img.get("bufferView") instanceof Json.Num bvNum) {
+                int bvIndex = (int) bvNum.value();
+                if (bvIndex >= 0 && bvIndex < bufferViews.items().size()) {
+                    Json.Obj bv = asObj(bufferViews.items().get(bvIndex));
+                    int bufIndex = bv.get("buffer") instanceof Json.Num n ? (int) n.value() : 0;
+                    int bvOffset = bv.get("byteOffset") instanceof Json.Num n ? (int) n.value() : 0;
+                    int bvLen = bv.get("byteLength") instanceof Json.Num n ? (int) n.value() : 0;
+                    if (bufIndex >= 0 && bufIndex < bufferData.size()) {
+                        byte[] src = bufferData.get(bufIndex);
+                        bytes = new byte[Math.max(0, Math.min(bvLen, src.length - bvOffset))];
+                        System.arraycopy(src, bvOffset, bytes, 0, bytes.length);
+                    }
+                }
+            }
+            if (bytes != null && bytes.length > 0) {
+                java.awt.image.BufferedImage bi = javax.imageio.ImageIO.read(new java.io.ByteArrayInputStream(bytes));
+                if (bi != null) { so.material.texture = bi; if (so.material.texturePath == null) so.material.texturePath = "(embedded glTF)"; }
+            }
+        } catch (Exception ignored) {}
     }
 
     private static void appendMesh(Json.Obj meshObj, Json.Arr accessors, Json.Arr bufferViews, List<byte[]> bufferData, double[] matrix, Mesh out) throws IOException {
