@@ -74,16 +74,23 @@ public final class MainFrame extends JFrame {
 
         outliner.setRootVisible(true);
         outliner.setShowsRootHandles(true);
+        outliner.getSelectionModel().setSelectionMode(javax.swing.tree.TreeSelectionModel.DISCONTIGUOUS_TREE_SELECTION);
         outliner.addTreeSelectionListener(e -> {
-            javax.swing.tree.DefaultMutableTreeNode node = (javax.swing.tree.DefaultMutableTreeNode) outliner.getLastSelectedPathComponent();
-            if (node == null) return;
-            Object u = node.getUserObject();
-            if (u instanceof SceneObject sel) {
-                scene.clearSelection();
-                sel.selected = true; scene.setActive(sel);
-                if (timelinePanel != null) { timelinePanel.activeObjectName = sel.name; timelinePanel.dopeSheet.repaint(); if (timelinePanel.graphEditor!=null) timelinePanel.graphEditor.repaint(); }
-                viewportPanel.repaint();
+            javax.swing.tree.TreePath[] paths = outliner.getSelectionPaths();
+            if (paths == null || paths.length == 0) return;
+            scene.clearSelection();
+            SceneObject last = null;
+            for (javax.swing.tree.TreePath p : paths) {
+                Object comp = p.getLastPathComponent();
+                if (!(comp instanceof javax.swing.tree.DefaultMutableTreeNode node)) continue;
+                Object u = node.getUserObject();
+                if (u instanceof SceneObject sel) { sel.selected = true; last = sel; }
             }
+            if (last != null) {
+                scene.setActive(last);
+                if (timelinePanel != null) { timelinePanel.activeObjectName = last.name; timelinePanel.dopeSheet.repaint(); if (timelinePanel.graphEditor!=null) timelinePanel.graphEditor.repaint(); }
+            }
+            viewportPanel.repaint();
         });
 
         // outliner on the LEFT (Blender-like), properties on RIGHT
