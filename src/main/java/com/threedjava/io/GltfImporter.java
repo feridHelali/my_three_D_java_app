@@ -22,37 +22,33 @@ public final class GltfImporter {
     private GltfImporter() { }
 
     public static com.threedjava.scene.Scene importScene(Path path, String baseName) throws IOException {
-        com.threedjava.scene.Scene scene = new com.threedjava.scene.Scene();
-        Mesh all = importMesh(path);
-        com.threedjava.scene.SceneObject o = scene.addMesh(baseName == null ? "ImportedGLTF" : baseName, all);
-        try {
-            if (!path.toString().toLowerCase().endsWith(".glb")) {
-                String text = Files.readString(path, StandardCharsets.UTF_8);
-                Json root = Json.parse(text);
-            Json.Obj obj = asObj(root);
-            if (obj != null) {
-                Json.Arr materials = arr(obj.get("materials"));
-                if (materials.items().size() > 0) {
-                    Json.Obj mat = asObj(materials.items().get(0));
-                    Json.Obj pbr = mat == null ? null : asObj(mat.get("pbrMetallicRoughness"));
-                    Json.Arr bc = pbr == null ? null : arr(pbr.get("baseColorFactor"));
-                    if (bc != null && bc.items().size() >= 3) {
-                        o.material.albedo = new com.threedjava.math.Vec3(((Json.Num)bc.items().get(0)).value(), ((Json.Num)bc.items().get(1)).value(), ((Json.Num)bc.items().get(2)).value());
-                    }
-                }
-            }
-            }
-        } catch (Exception ignored) {}
-        return scene;
+        if (path.toString().toLowerCase().endsWith(".glb")) {
+            return importGlbScene(path, baseName);
+        }
+        String text = Files.readString(path, StandardCharsets.UTF_8);
+        Json.Obj obj = (Json.Obj) Json.parse(text);
+        return importFromObjToScene(obj, path.getParent(), new byte[0], baseName);
     }
 
     public static Mesh importMesh(Path path) throws IOException {
-        String name = path.getFileName().toString().toLowerCase();
-        if (name.endsWith(".glb")) return importGlb(path);
-        String text = Files.readString(path, StandardCharsets.UTF_8);
-        Json root = Json.parse(text);
-        if (!(root instanceof Json.Obj obj)) throw new IOException("Invalid glTF JSON");
-        return importFromObj(obj, path.getParent(), new byte[0]);
+        com.threedjava.scene.Scene s = importScene(path, "ImportedGLTF");
+        Mesh out = new Mesh();
+        for (com.threedjava.scene.SceneObject o : s.objects()) {
+            int base = out.vertexCount();
+            for (int i = 0; i < o.mesh.vertexCount(); i++) {
+                com.threedjava.mesh.Vertex v = o.mesh.vertex(i);
+                out.addVertex(v.position.x, v.position.y, v.position.z);
+                com.threedjava.mesh.Vertex nv = out.vertex(out.vertexCount() - 1);
+                nv.u = v.u; nv.v = v.v; nv.normal = v.normal;
+            }
+            for (com.threedjava.mesh.Face f : o.mesh.faces()) {
+                int[] n = new int[f.verts.length];
+                for (int i = 0; i < n.length; i++) n[i] = base + f.verts[i];
+                out.addFace(n);
+            }
+        }
+        out.rebuild();
+        return out;
     }
 
     private static byte[] readBuffer(Path base, String uri) throws IOException {
@@ -114,6 +110,10 @@ public final class GltfImporter {
     }
 
     public static Mesh importGlb(Path path) throws IOException {
+        return importMesh(path);
+    }
+
+    private static com.threedjava.scene.Scene importGlbScene(Path path, String baseName) throws IOException {
         byte[] bytes = Files.readAllBytes(path);
         ByteBuffer bb = ByteBuffer.wrap(bytes).order(ByteOrder.LITTLE_ENDIAN);
         int magic = bb.getInt();
@@ -135,16 +135,38 @@ public final class GltfImporter {
             }
         }
         if (obj == null) throw new IOException("GLB missing JSON chunk");
-        return importFromObj(obj, path.getParent(), bin);
+        return importFromObjToScene(obj, path.getParent(), bin, baseName);
     }
 
     private static Mesh importFromObj(Json.Obj obj, Path base, byte[] embeddedBin) throws IOException {
+        com.threedjava.scene.Scene s = importFromObjToScene(obj, base, embeddedBin, "ImportedGLTF");
+        Mesh out = new Mesh();
+        for (com.threedjava.scene.SceneObject o : s.objects()) {
+            int b = out.vertexCount();
+            for (int i = 0; i < o.mesh.vertexCount(); i++) {
+                com.threedjava.mesh.Vertex v = o.mesh.vertex(i);
+                out.addVertex(v.position.x, v.position.y, v.position.z);
+                com.threedjava.mesh.Vertex nv = out.vertex(out.vertexCount() - 1);
+                nv.u = v.u; nv.v = v.v; nv.normal = v.normal;
+            }
+            for (com.threedjava.mesh.Face f : o.mesh.faces()) {
+                int[] n = new int[f.verts.length];
+                for (int i = 0; i < n.length; i++) n[i] = b + f.verts[i];
+                out.addFace(n);
+            }
+        }
+        out.rebuild();
+        return out;
+    }
+
+    private static com.threedjava.scene.Scene importFromObjToScene(Json.Obj obj, Path base, byte[] embeddedBin, String baseName) throws IOException {
         Json.Arr buffers = arr(obj.get("buffers"));
         Json.Arr bufferViews = arr(obj.get("bufferViews"));
         Json.Arr accessors = arr(obj.get("accessors"));
         Json.Arr meshes = arr(obj.get("meshes"));
         Json.Arr nodes = arr(obj.get("nodes"));
         Json.Arr scenesArr = arr(obj.get("scenes"));
+        Json.Arr materials = arr(obj.get("materials"));
         if (meshes.items().isEmpty()) throw new IOException("No meshes in glTF");
 
         List<byte[]> bufferData = new ArrayList<>();
@@ -156,23 +178,31 @@ public final class GltfImporter {
         }
         if (bufferData.isEmpty() && embeddedBin.length > 0) bufferData.add(embeddedBin);
 
-        Mesh out = new Mesh();
-        // if nodes exist, walk scene nodes with transforms; else import all meshes directly
+        com.threedjava.scene.Scene scene = new com.threedjava.scene.Scene();
+        java.util.concurrent.atomic.AtomicInteger nextId = new java.util.concurrent.atomic.AtomicInteger(1);
         if (!nodes.items().isEmpty()) {
             int sceneIndex = obj.get("scene") instanceof Json.Num n ? (int) n.value() : 0;
-            Json.Obj scene = sceneIndex >= 0 && sceneIndex < scenesArr.items().size() ? asObj(scenesArr.items().get(sceneIndex)) : null;
-            Json.Arr roots = scene == null ? null : arr(scene.get("nodes"));
+            Json.Obj sceneObj = sceneIndex >= 0 && sceneIndex < scenesArr.items().size() ? asObj(scenesArr.items().get(sceneIndex)) : null;
+            Json.Arr roots = sceneObj == null ? null : arr(sceneObj.get("nodes"));
             if (roots != null && !roots.items().isEmpty()) {
-                for (Json rn : roots.items()) if (rn instanceof Json.Num nn) walkNode((int) nn.value(), nodes, meshes, accessors, bufferViews, bufferData, identity4(), out);
+                for (Json rn : roots.items()) if (rn instanceof Json.Num nn) walkNodeScene((int) nn.value(), nodes, meshes, materials, accessors, bufferViews, bufferData, identity4(), scene, baseName, nextId);
             } else {
-                for (int ni = 0; ni < nodes.items().size(); ni++) walkNode(ni, nodes, meshes, accessors, bufferViews, bufferData, identity4(), out);
+                for (int ni = 0; ni < nodes.items().size(); ni++) walkNodeScene(ni, nodes, meshes, materials, accessors, bufferViews, bufferData, identity4(), scene, baseName, nextId);
             }
         }
-        if (out.vertexCount() == 0) { // fallback: all meshes, no transforms
-            for (Json m : meshes.items()) appendMesh(asObj(m), accessors, bufferViews, bufferData, identity4(), out);
+        if (scene.objects().isEmpty()) { // fallback
+            for (int mi = 0; mi < meshes.items().size(); mi++) {
+                Mesh out = new Mesh();
+                appendMesh(asObj(meshes.items().get(mi)), accessors, bufferViews, bufferData, identity4(), out);
+                if (out.vertexCount() > 0) {
+                    out.rebuild();
+                    com.threedjava.scene.SceneObject so = new com.threedjava.scene.SceneObject(nextId.getAndIncrement(), baseName == null ? "ImportedGLTF" : baseName + "_" + mi, out);
+                    applyFirstMaterial(so, asObj(meshes.items().get(mi)), materials);
+                    scene.add(so);
+                }
+            }
         }
-        out.rebuild();
-        return out;
+        return scene;
     }
 
     private static void walkNode(int nodeIndex, Json.Arr nodes, Json.Arr meshes, Json.Arr accessors, Json.Arr bufferViews, List<byte[]> bufferData, double[] parent, Mesh out) throws IOException {
@@ -187,6 +217,51 @@ public final class GltfImporter {
         }
         Json.Arr children = arr(node.get("children"));
         for (Json c : children.items()) if (c instanceof Json.Num cn) walkNode((int) cn.value(), nodes, meshes, accessors, bufferViews, bufferData, world, out);
+    }
+
+    private static void walkNodeScene(int nodeIndex, Json.Arr nodes, Json.Arr meshes, Json.Arr materials, Json.Arr accessors, Json.Arr bufferViews, List<byte[]> bufferData, double[] parent, com.threedjava.scene.Scene scene, String baseName, java.util.concurrent.atomic.AtomicInteger nextId) throws IOException {
+        if (nodeIndex < 0 || nodeIndex >= nodes.items().size()) return;
+        Json.Obj node = asObj(nodes.items().get(nodeIndex));
+        if (node == null) return;
+        double[] local = nodeMatrix(node);
+        double[] world = mul4(parent, local);
+        if (node.get("mesh") instanceof Json.Num mn) {
+            int mi = (int) mn.value();
+            if (mi >= 0 && mi < meshes.items().size()) {
+                Mesh out = new Mesh();
+                Json.Obj meshObj = asObj(meshes.items().get(mi));
+                appendMesh(meshObj, accessors, bufferViews, bufferData, world, out);
+                if (out.vertexCount() > 0) {
+                    out.rebuild();
+                    String nname = node.getString("name", null);
+                    String mname = meshObj == null ? null : meshObj.getString("name", null);
+                    String name = nname != null ? nname : (mname != null ? mname : (baseName == null ? "ImportedGLTF" : baseName));
+                    com.threedjava.scene.SceneObject so = new com.threedjava.scene.SceneObject(nextId.getAndIncrement(), name, out);
+                    applyFirstMaterial(so, meshObj, materials);
+                    scene.add(so);
+                }
+            }
+        }
+        Json.Arr children = arr(node.get("children"));
+        for (Json c : children.items()) if (c instanceof Json.Num cn) walkNodeScene((int) cn.value(), nodes, meshes, materials, accessors, bufferViews, bufferData, world, scene, baseName, nextId);
+    }
+
+    private static void applyFirstMaterial(com.threedjava.scene.SceneObject so, Json.Obj meshObj, Json.Arr materials) {
+        if (meshObj == null || materials == null || materials.items().isEmpty()) return;
+        Json.Arr prims = arr(meshObj.get("primitives"));
+        if (prims.items().isEmpty()) return;
+        Json.Obj prim = asObj(prims.items().get(0));
+        if (prim == null || !(prim.get("material") instanceof Json.Num mn)) return;
+        int mi = (int) mn.value();
+        if (mi < 0 || mi >= materials.items().size()) return;
+        Json.Obj mat = asObj(materials.items().get(mi));
+        Json.Obj pbr = mat == null ? null : asObj(mat.get("pbrMetallicRoughness"));
+        Json.Arr bc = pbr == null ? null : arr(pbr.get("baseColorFactor"));
+        if (bc != null && bc.items().size() >= 3) {
+            so.material.albedo = new com.threedjava.math.Vec3(((Json.Num)bc.items().get(0)).value(), ((Json.Num)bc.items().get(1)).value(), ((Json.Num)bc.items().get(2)).value());
+        }
+        if (pbr != null && pbr.get("metallicFactor") instanceof Json.Num mf) so.material.metallic = mf.value();
+        if (pbr != null && pbr.get("roughnessFactor") instanceof Json.Num rf) so.material.roughness = rf.value();
     }
 
     private static void appendMesh(Json.Obj meshObj, Json.Arr accessors, Json.Arr bufferViews, List<byte[]> bufferData, double[] matrix, Mesh out) throws IOException {
