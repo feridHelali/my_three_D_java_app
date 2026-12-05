@@ -124,7 +124,7 @@ public final class ViewportPanel extends JPanel {
                     }
                     TransformSession.Mode mode = transformMode();
                     if (mode != null) {
-                        pickAt(e.getX(), e.getY(), e.isShiftDown());
+                        pickAt(e.getX(), e.getY(), e.isShiftDown(), e.isAltDown());
                         sel = scene.active();
                         if (sel != null && sel.selected) {
                             transforming = new TransformSession(sel, mode, null, snapBase, scene.orientation()); transforming.setPivot(scene.pivot(), scene.cursor().position); transforming.setSnapGrid(snapGrid); transforming.setSnapGrid(snapGrid);
@@ -159,7 +159,7 @@ public final class ViewportPanel extends JPanel {
                     boxSelecting = false; pendingSelectClick = false;
                     repaint(); onChange.run();
                 } else if (pendingSelectClick && e.getButton() == MouseEvent.BUTTON1) {
-                    pickAt(e.getX(), e.getY(), e.isShiftDown());
+                    pickAt(e.getX(), e.getY(), e.isShiftDown(), e.isAltDown());
                     pendingSelectClick = false; boxSelecting = false;
                 }
                 pendingSelectClick = pendingSelectClick && e.getButton() != MouseEvent.BUTTON1;
@@ -314,9 +314,11 @@ public final class ViewportPanel extends JPanel {
         }
     }
 
-    private void pickElement(int x, int y) { pickElement(x, y, false); }
+    private void pickElement(int x, int y) { pickElement(x, y, false, false); }
 
-    private void pickElement(int x, int y, boolean additive) {
+    private void pickElement(int x, int y, boolean additive) { pickElement(x, y, additive, false); }
+
+    private void pickElement(int x, int y, boolean additive, boolean alt) {
         SceneObject obj = scene.active();
         if (obj == null) {
             SceneObject hit = Picker.pickObject(scene, viewport, x, y);
@@ -341,7 +343,16 @@ public final class ViewportPanel extends JPanel {
             int ei = com.threedjava.render.ElementPicker.pickEdge(obj, viewport, x, y, 10.0);
             if (ei >= 0) {
                 for (com.threedjava.mesh.Edge ed : mesh.edges()) {
-                    if (ed.id == ei) { ed.selected = additive ? !ed.selected : true; hitElement = true; break; }
+                    if (ed.id == ei) {
+                        if (alt) {
+                            if (!additive) for (com.threedjava.mesh.Edge e2 : mesh.edges()) e2.selected = false;
+                            ed.selected = true;
+                            com.threedjava.mesh.MeshOps.selectEdgeLoop(mesh);
+                        } else {
+                            ed.selected = additive ? !ed.selected : true;
+                        }
+                        hitElement = true; break;
+                    }
                 }
             }
         } else { // FACE / hole
@@ -620,13 +631,15 @@ public final class ViewportPanel extends JPanel {
                 || (e.getModifiersEx() & InputEvent.BUTTON2_DOWN_MASK) != 0;
     }
 
-    private void pickAt(int x, int y) { pickAt(x, y, false); }
+    private void pickAt(int x, int y) { pickAt(x, y, false, false); }
 
-    private void pickAt(int x, int y, boolean additive) {
+    private void pickAt(int x, int y, boolean additive) { pickAt(x, y, additive, false); }
+
+    private void pickAt(int x, int y, boolean additive, boolean alt) {
         viewport.resize(Math.max(1, getWidth()), Math.max(1, getHeight()));
         // element selection in EDIT mode
         if (scene.editMode() == com.threedjava.scene.EditMode.EDIT) {
-            pickElement(x, y, additive);
+            pickElement(x, y, additive, alt);
             repaint(); onChange.run();
             return;
         }
