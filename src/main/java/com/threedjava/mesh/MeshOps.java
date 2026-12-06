@@ -577,6 +577,31 @@ public final class MeshOps {
         mesh.rebuild();
     }
 
+    /** Poke selected faces: add center vertex and create fan triangles. */
+    public static void pokeSelectedFaces(Mesh mesh) {
+        mesh.rebuild();
+        java.util.List<Face> faces = new java.util.ArrayList<>(mesh.faces());
+        java.util.List<Face> newFaces = new java.util.ArrayList<>();
+        for (Face f : faces) {
+            if (!f.selected || f.verts.length < 3) { newFaces.add(f); continue; }
+            com.threedjava.math.Vec3 c = com.threedjava.math.Vec3.ZERO;
+            com.threedjava.math.Vec3 n = com.threedjava.math.Vec3.ZERO;
+            double u=0,vv=0; int count=0;
+            for (int vid : f.verts) { Vertex vx=mesh.vertex(vid); c=c.add(vx.position); n=n.add(vx.normal); u+=vx.u; vv+=vx.v; count++; }
+            c = c.mul(1.0/count); n = n.normalized();
+            int ci = mesh.addVertex(c);
+            Vertex cv = mesh.vertex(ci); cv.normal=n; cv.u=u/count; cv.v=vv/count;
+            for (int i=0;i<f.verts.length;i++) {
+                int a=f.verts[i], b=f.verts[(i+1)%f.verts.length];
+                Face nf = new Face(f.id, new int[]{a,b,ci});
+                nf.selected = true;
+                newFaces.add(nf);
+            }
+        }
+        mesh.faces().clear(); mesh.faces().addAll(newFaces);
+        mesh.rebuild();
+    }
+
     /** Simple decimate: collapse shortest edges until target ratio of faces remains (0.1..1). */
     public static void decimate(Mesh mesh, double ratio) {
         if (mesh == null) return;
