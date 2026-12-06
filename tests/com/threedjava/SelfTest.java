@@ -960,6 +960,14 @@ public final class SelfTest {
         Mesh bd = com.threedjava.mesh.MeshOps.booleanOp(bdA, bdB, com.threedjava.mesh.MeshOps.BooleanOp.DIFFERENCE);
         check(bd.faceCount() > 0, "boolean difference produces faces");
         checkNoDegenerate(bd, "boolean difference result");
+
+        Mesh poke = com.threedjava.mesh.PrimitiveFactory.plane(1.0, 1, 1);
+        int pokeFacesBefore = poke.faceCount();
+        for (com.threedjava.mesh.Face f : poke.faces()) f.selected = true;
+        com.threedjava.mesh.MeshOps.pokeSelectedFaces(poke);
+        check(poke.faceCount() > pokeFacesBefore, "poke faces increases face count");
+        check(poke.vertexCount() > 4, "poke faces adds center vertices");
+        checkNoDegenerate(poke, "poke result");
     }
 
     private static void checkNoDegenerate(Mesh m, String label) {

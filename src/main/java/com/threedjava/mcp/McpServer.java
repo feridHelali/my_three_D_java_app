@@ -139,6 +139,11 @@ public final class McpServer {
         tools.add(tool("merge_selected_vertices", "Merge selected vertices at center", schema(Map.of("object", prop("string", "")))));
         tools.add(tool("bridge_selected_faces", "Bridge two selected faces (same vertex count)", schema(Map.of("object", prop("string", "")))));
         tools.add(tool("merge_by_distance", "Merge vertices by distance", schema(Map.of("object", prop("string", ""), "distance", prop("number", "")))));
+        tools.add(tool("delete_loose", "Delete loose vertices (no edges/faces)", schema(Map.of("object", prop("string", "")))));
+        tools.add(tool("poke_faces", "Poke selected faces (fan triangulation)", schema(Map.of("object", prop("string", "")))));
+        tools.add(tool("select_linked", "Select linked geometry from selected elements", schema(Map.of("object", prop("string", "")))));
+        tools.add(tool("select_boundary", "Select boundary/open edges and their verts", schema(Map.of("object", prop("string", "")))));
+        tools.add(tool("select_non_manifold", "Select non-manifold edges/verts", schema(Map.of("object", prop("string", "")))));
         tools.add(tool("delete_selected_elements", "Delete selected vertices/faces", schema(Map.of("object", prop("string", "")))));
         tools.add(tool("select", "Select object by name", schema(Map.of("object", prop("string", "")))));
         tools.add(tool("set_edit_mode", "Set edit mode OBJECT/EDIT", schema(Map.of("mode", prop("string", "OBJECT|EDIT")))));
@@ -201,6 +206,11 @@ public final class McpServer {
                 case "merge_selected_vertices" -> { SceneObject o = find(a.getString("object", "")); if (o != null) { MeshOps.mergeSelectedVertices(o.mesh); yield textContent("ok"); } yield toolError("object not found"); }
                 case "bridge_selected_faces" -> { SceneObject o = find(a.getString("object", "")); if (o != null) { int n=MeshOps.bridgeSelectedFaces(o.mesh); yield textContent("bridged sides="+n); } yield toolError("object not found"); }
                 case "merge_by_distance" -> { SceneObject o = find(a.getString("object", "")); if (o != null) { MeshOps.mergeVerticesByDistance(o.mesh, a.getNumber("distance", 1e-4)); yield textContent("ok"); } yield toolError("object not found"); }
+                case "delete_loose" -> { SceneObject o = find(a.getString("object", "")); if (o != null) { MeshOps.deleteLooseVertices(o.mesh); yield textContent("ok"); } yield toolError("object not found"); }
+                case "poke_faces" -> { SceneObject o = find(a.getString("object", "")); if (o != null) { MeshOps.pokeSelectedFaces(o.mesh); yield textContent("ok"); } yield toolError("object not found"); }
+                case "select_linked" -> { SceneObject o = find(a.getString("object", "")); if (o != null) { MeshOps.selectLinked(o.mesh); yield textContent("ok"); } yield toolError("object not found"); }
+                case "select_boundary" -> { SceneObject o = find(a.getString("object", "")); if (o != null) { MeshOps.selectBoundary(o.mesh); yield textContent("ok"); } yield toolError("object not found"); }
+                case "select_non_manifold" -> { SceneObject o = find(a.getString("object", "")); if (o != null) { MeshOps.selectNonManifold(o.mesh); yield textContent("ok"); } yield toolError("object not found"); }
                 case "delete_selected_elements" -> { SceneObject o = find(a.getString("object", "")); if (o != null) { MeshOps.deleteSelectedFaces(o.mesh); MeshOps.deleteSelectedVertices(o.mesh); yield textContent("ok"); } yield toolError("object not found"); }
                 case "select" -> { scene.clearSelection(); SceneObject o = find(a.getString("object", "")); if (o != null) { o.selected = true; scene.setActive(o); } yield textContent("ok"); }
                 case "set_edit_mode" -> { scene.setEditMode("EDIT".equalsIgnoreCase(a.getString("mode","OBJECT")) ? com.threedjava.scene.EditMode.EDIT : com.threedjava.scene.EditMode.OBJECT); yield textContent("ok " + scene.editMode()); }
@@ -303,7 +313,7 @@ public final class McpServer {
                         "three_d_java MCP capabilities:",
                         "- primitives: add_primitive, add_two_atoms, add_solar_system",
                         "- scene: new_scene, list_objects, scene_info, select, duplicate_object, delete_object, transform_object, set_material, set_texture, add_modifier, set_object_visible, set_camera",
-                        "- mesh: mesh_info, extrude_face, subdivide, catmull_clark, triangulate, flip_normals, recalculate_normals, merge_by_distance, merge_selected_vertices, delete_selected_elements, loop_cut, knife_plane, bridge_selected_faces",
+                        "- mesh: mesh_info, extrude_face, subdivide, catmull_clark, triangulate, flip_normals, recalculate_normals, merge_by_distance, merge_selected_vertices, delete_selected_elements, loop_cut, knife_plane, bridge_selected_faces, delete_loose, poke_faces, select_linked, select_boundary, select_non_manifold",
                         "- edit/selection: set_edit_mode, set_element_mode, select_element",
                         "- render/anim: set_render_mode, set_frame, add_keyframe, bake_solar_system, animation_save, animation_load, set_animation, render_png, render_png_sequence, render_mp4",
                         "- io: import_obj, import_stl, import_gltf(.gltf/.glb), export_obj, export_stl, export_gltf, export_glb, export_gltf_scene, export_glb_scene, scene_save, scene_load, animation_save, animation_load",
@@ -396,7 +406,7 @@ public final class McpServer {
     private static boolean isMutatingTool(String name) {
         return switch (name) {
             case "add_primitive","extrude_face","subdivide","catmull_clark","triangulate","recalculate_normals","flip_normals","mirror","array",
-                 "loop_cut","knife_plane","merge_selected_vertices","bridge_selected_faces","merge_by_distance","delete_selected_elements",
+                 "loop_cut","knife_plane","merge_selected_vertices","bridge_selected_faces","merge_by_distance","delete_selected_elements","delete_loose","poke_faces","select_linked","select_boundary","select_non_manifold",
                  "select","set_edit_mode","set_element_mode","select_element","duplicate_object","delete_object","set_render_mode",
                  "transform_object","add_keyframe","set_frame","import_obj","import_stl","import_gltf","scene_save","scene_load",
                  "add_two_atoms","new_scene","set_material","set_texture","add_modifier","bake_solar_system","add_solar_system","set_camera","set_object_visible" -> true;
