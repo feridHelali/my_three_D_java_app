@@ -193,9 +193,13 @@ public final class MainFrame extends JFrame {
         oim.put(javax.swing.KeyStroke.getKeyStroke(java.awt.event.KeyEvent.VK_DELETE, 0), "delObj");
         oim.put(javax.swing.KeyStroke.getKeyStroke(java.awt.event.KeyEvent.VK_F2, 0), "renObj");
         oim.put(javax.swing.KeyStroke.getKeyStroke(java.awt.event.KeyEvent.VK_D, java.awt.event.InputEvent.SHIFT_DOWN_MASK), "dupObj");
+        oim.put(javax.swing.KeyStroke.getKeyStroke(java.awt.event.KeyEvent.VK_H, 0), "hideObj");
+        oim.put(javax.swing.KeyStroke.getKeyStroke(java.awt.event.KeyEvent.VK_H, java.awt.event.InputEvent.ALT_DOWN_MASK), "unhideObj");
         oam.put("delObj", new javax.swing.AbstractAction(){ public void actionPerformed(java.awt.event.ActionEvent e){ deleteSelected(); }});
         oam.put("renObj", new javax.swing.AbstractAction(){ public void actionPerformed(java.awt.event.ActionEvent e){ renameSelected(); }});
         oam.put("dupObj", new javax.swing.AbstractAction(){ public void actionPerformed(java.awt.event.ActionEvent e){ duplicateSelected(); }});
+        oam.put("hideObj", new javax.swing.AbstractAction(){ public void actionPerformed(java.awt.event.ActionEvent e){ hideSelected(); }});
+        oam.put("unhideObj", new javax.swing.AbstractAction(){ public void actionPerformed(java.awt.event.ActionEvent e){ unhideAll(); }});
         outliner.addMouseListener(new java.awt.event.MouseAdapter() {
             @Override public void mousePressed(java.awt.event.MouseEvent e) { maybe(e); }
             @Override public void mouseReleased(java.awt.event.MouseEvent e) { maybe(e); }
