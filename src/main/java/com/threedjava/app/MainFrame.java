@@ -361,6 +361,7 @@ public final class MainFrame extends JFrame {
         JMenu view = new JMenu("View");
         view.add(item("Frame All", KeyEvent.VK_F, 0, e -> viewportPanel.frameAll()));
         view.add(item("Reset Camera", 0, 0, e -> { scene.camera().reset(); viewportPanel.repaint(); }));
+        view.add(item("Toggle Backface Culling", 0, 0, e -> { viewportPanel.renderer().style.backfaceCulling = !viewportPanel.renderer().style.backfaceCulling; viewportPanel.repaint(); }));
         view.addSeparator();
         view.add(item("Perspective", 0, 0, e -> { scene.camera().orthographic = false; viewportPanel.repaint(); }));
         view.add(item("Orthographic", 0, 0, e -> { scene.camera().orthographic = true; viewportPanel.repaint(); }));
