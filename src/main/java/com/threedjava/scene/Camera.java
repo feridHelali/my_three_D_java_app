@@ -52,6 +52,19 @@ public final class Camera {
     }
 
     /** Pan target in the camera plane. {@code dx}/{@code dy} in pixels; scale by distance. */
+    public void reset() {
+        target = Vec3.ZERO;
+        distance = 8.0;
+        yaw = Math.toRadians(45.0);
+        pitch = Math.toRadians(30.0);
+        fovY = Math.toRadians(50.0);
+        orthographic = false;
+        orthoScale = 5.0;
+        near = 0.05;
+        far = 10000.0;
+        up = Vec3.UNIT_Z;
+    }
+
     public void pan(double dx, double dy, double pixelScale) {
         Vec3 fwd = target.sub(eye()).normalized();
         Vec3 right = fwd.cross(up).normalized();
