@@ -955,6 +955,11 @@ public final class SelfTest {
         Mesh bi = com.threedjava.mesh.MeshOps.booleanOp(ba, bb, com.threedjava.mesh.MeshOps.BooleanOp.INTERSECT);
         check(bi.faceCount() > 0, "boolean intersect produces faces");
         checkNoDegenerate(bi, "boolean intersect result");
+        Mesh bdA = com.threedjava.mesh.PrimitiveFactory.cube(2.0);
+        Mesh bdB = com.threedjava.mesh.PrimitiveFactory.cube(1.0);
+        Mesh bd = com.threedjava.mesh.MeshOps.booleanOp(bdA, bdB, com.threedjava.mesh.MeshOps.BooleanOp.DIFFERENCE);
+        check(bd.faceCount() > 0, "boolean difference produces faces");
+        checkNoDegenerate(bd, "boolean difference result");
     }
 
     private static void checkNoDegenerate(Mesh m, String label) {
