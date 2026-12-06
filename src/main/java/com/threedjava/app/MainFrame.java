@@ -410,6 +410,8 @@ public final class MainFrame extends JFrame {
         }
         pivotMenu.addSeparator();
         pivotMenu.add(item("Cursor to Origin", 0, 0, e -> { scene.cursor().cursorToOrigin(); viewportPanel.repaint(); }));
+        pivotMenu.add(item("Cursor to Selected", 0, 0, e -> { SceneObject o=scene.active(); if(o!=null){ scene.cursor().cursorToSelection(o.modelMatrix().transformPoint(o.mesh.bounds().center())); viewportPanel.repaint(); } }));
+        pivotMenu.add(item("Selection to Cursor", 0, 0, e -> { SceneObject o=scene.active(); if(o!=null){ final com.threedjava.math.Vec3 oldP=o.transform.position; final com.threedjava.math.Vec3 neu=scene.cursor().position; commandStack.execute(new com.threedjava.edit.Command(){ public String name(){return "Selection to Cursor";} public void execute(){ o.transform.position=neu; viewportPanel.repaint(); refreshProps(); } public void undo(){ o.transform.position=oldP; viewportPanel.repaint(); refreshProps(); } }); } }));
         view.add(pivotMenu);
         // 3-axis gizmo mode
         JMenu gizmoMenu = new JMenu("Gizmo");
