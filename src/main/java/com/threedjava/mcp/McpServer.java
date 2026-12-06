@@ -156,6 +156,7 @@ public final class McpServer {
         tools.add(tool("delete_object", "Delete object by name", schema(Map.of("object", prop("string", "")))));
         tools.add(tool("rename_object", "Rename object", schema(Map.of("object", prop("string", "current name"), "name", prop("string","new name")))));
         tools.add(tool("join_selected", "Join selected objects into active object (bakes transforms)", schema(Map.of())));
+        tools.add(tool("separate_selected", "Separate selected faces of active/object into new object", schema(Map.of("object", prop("string","optional object name")))));
         tools.add(tool("set_render_mode", "Set render mode WIREFRAME/SOLID/EDIT", schema(Map.of("mode", prop("string", "WIREFRAME|SOLID|EDIT")))));
         tools.add(tool("transform_object", "Set object transform", schema(Map.of("object", prop("string", ""), "px", prop("number",""), "py", prop("number",""), "pz", prop("number",""), "rx", prop("number",""), "ry", prop("number",""), "rz", prop("number",""), "sx", prop("number",""), "sy", prop("number",""), "sz", prop("number","")))));
         tools.add(tool("add_keyframe", "Insert keyframe for object at frame", schema(Map.of("object", prop("string", ""), "frame", prop("integer", "")))));
@@ -248,6 +249,14 @@ public final class McpServer {
                     for (SceneObject so : sel) if (so != target) scene.remove(so);
                     scene.clearSelection(); target.selected=true; scene.setActive(target);
                     yield textContent("ok " + target.name);
+                }
+                case "separate_selected" -> {
+                    SceneObject o = a.getString("object","").isEmpty() ? scene.active() : find(a.getString("object",""));
+                    if (o==null) yield toolError("object not found");
+                    com.threedjava.mesh.Mesh part = MeshOps.separateSelectedFaces(o.mesh);
+                    if (part.faceCount() == 0) yield toolError("no selected faces to separate");
+                    SceneObject added = scene.addMesh(o.name + "_part", part);
+                    yield textContent("ok " + added.name);
                 }
                 case "set_render_mode" -> { renderMode = a.getString("mode","WIREFRAME").toUpperCase(); yield textContent("ok " + renderMode); }
                 case "transform_object" -> { SceneObject o = find(a.getString("object","")); if (o==null) yield toolError("object not found"); if (a.get("px")!=null||a.get("py")!=null||a.get("pz")!=null) o.transform.position = new com.threedjava.math.Vec3(a.getNumber("px",o.transform.position.x),a.getNumber("py",o.transform.position.y),a.getNumber("pz",o.transform.position.z)); if (a.get("rx")!=null||a.get("ry")!=null||a.get("rz")!=null) o.transform.rotation = new com.threedjava.math.Vec3(a.getNumber("rx",o.transform.rotation.x),a.getNumber("ry",o.transform.rotation.y),a.getNumber("rz",o.transform.rotation.z)); if (a.get("sx")!=null||a.get("sy")!=null||a.get("sz")!=null) o.transform.scale = new com.threedjava.math.Vec3(a.getNumber("sx",o.transform.scale.x),a.getNumber("sy",o.transform.scale.y),a.getNumber("sz",o.transform.scale.z)); yield textContent("ok"); }
