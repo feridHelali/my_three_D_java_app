@@ -433,37 +433,66 @@ public final class MainFrame extends JFrame {
         bar.add(mesh);
 
         JMenu view = new JMenu("View");
-        view.add(item("Frame All", KeyEvent.VK_F, 0, e -> viewportPanel.frameAll()));
-        view.add(item("Reset Camera", 0, 0, e -> { scene.camera().reset(); viewportPanel.repaint(); }));
-        view.add(item("Zoom In", 0, 0, e -> { scene.camera().zoom(1.0/1.1); viewportPanel.repaint(); }));
-        view.add(item("Zoom Out", 0, 0, e -> { scene.camera().zoom(1.1); viewportPanel.repaint(); }));
-        view.addSeparator();
-        view.add(item("Toggle Grid Snap", 0, 0, e -> { viewportPanel.toggleSnap(); viewportPanel.repaint(); }));
-        view.add(item("Toggle Grid", 0, 0, e -> { viewportPanel.renderer().style.grid = !viewportPanel.renderer().style.grid; viewportPanel.repaint(); }));
-        view.add(item("Toggle Axes", 0, 0, e -> { viewportPanel.renderer().style.axes = !viewportPanel.renderer().style.axes; viewportPanel.repaint(); }));
-        view.addSeparator();
-        view.add(item("Snap Selection to Grid (Ctrl+Shift+S)", 0, 0, e -> snapSelectionToGrid()));
-        view.add(item("Toggle Backface Culling", 0, 0, e -> { viewportPanel.renderer().style.backfaceCulling = !viewportPanel.renderer().style.backfaceCulling; viewportPanel.repaint(); }));
-        view.add(item("Shade Smooth (Active)", 0, 0, e -> { SceneObject o=scene.active(); if(o!=null){ o.smoothShading=true; viewportPanel.repaint(); refreshProps(); } }));
-        view.add(item("Shade Flat (Active)", 0, 0, e -> { SceneObject o=scene.active(); if(o!=null){ o.smoothShading=false; viewportPanel.repaint(); refreshProps(); } }));
-        view.addSeparator();
-        view.add(item("Perspective", 0, 0, e -> { scene.camera().orthographic = false; viewportPanel.repaint(); }));
-        view.add(item("Orthographic", 0, 0, e -> { scene.camera().orthographic = true; viewportPanel.repaint(); }));
-        view.addSeparator();
-        view.add(item("Toggle Flat Fill (unlit)", 0, 0, e -> { viewportPanel.renderer().style.flatFill = !viewportPanel.renderer().style.flatFill; viewportPanel.repaint(); }));
-        view.addSeparator();
-        JMenu themeMenu = new JMenu("Theme");
-        for (Theme t : Theme.values()) {
-            themeMenu.add(item(t.label(), 0, 0, e -> applyTheme(t)));
-        }
-        view.add(themeMenu);
-        view.addSeparator();
-        view.add(item("Edit Mode Toggle", KeyEvent.VK_TAB, 0, e -> {
+
+        JMenu viewCamera = new JMenu("Camera / Frame");
+        viewCamera.add(item("Frame All", KeyEvent.VK_F, 0, e -> viewportPanel.frameAll()));
+        viewCamera.add(item("Frame Selected (Numpad .)", 0, 0, e -> viewportPanel.frameSelected()));
+        viewCamera.add(item("Reset Camera", 0, 0, e -> { scene.camera().reset(); viewportPanel.repaint(); }));
+        viewCamera.add(item("Zoom In", 0, 0, e -> { scene.camera().zoom(1.0/1.1); viewportPanel.repaint(); }));
+        viewCamera.add(item("Zoom Out", 0, 0, e -> { scene.camera().zoom(1.1); viewportPanel.repaint(); }));
+        viewCamera.addSeparator();
+        viewCamera.add(item("Perspective", 0, 0, e -> { scene.camera().orthographic = false; viewportPanel.repaint(); }));
+        viewCamera.add(item("Orthographic", 0, 0, e -> { scene.camera().orthographic = true; viewportPanel.repaint(); }));
+        viewCamera.add(item("Toggle Perspective/Ortho (Numpad 5)", 0, 0, e -> { scene.camera().orthographic=!scene.camera().orthographic; viewportPanel.repaint(); }));
+        JMenu presets = new JMenu("View Presets");
+        presets.add(item("Front (Numpad 1)", 0, 0, e -> { scene.camera().applyViewPreset(com.threedjava.scene.ViewPreset.FRONT); viewportPanel.repaint(); }));
+        presets.add(item("Right (Numpad 3)", 0, 0, e -> { scene.camera().applyViewPreset(com.threedjava.scene.ViewPreset.RIGHT); viewportPanel.repaint(); }));
+        presets.add(item("Top (Numpad 7)", 0, 0, e -> { scene.camera().applyViewPreset(com.threedjava.scene.ViewPreset.TOP); viewportPanel.repaint(); }));
+        presets.add(item("Back (Ctrl+Numpad 1)", 0, 0, e -> { scene.camera().applyViewPreset(com.threedjava.scene.ViewPreset.BACK); viewportPanel.repaint(); }));
+        presets.add(item("Left (Ctrl+Numpad 3)", 0, 0, e -> { scene.camera().applyViewPreset(com.threedjava.scene.ViewPreset.LEFT); viewportPanel.repaint(); }));
+        presets.add(item("Bottom (Ctrl+Numpad 7)", 0, 0, e -> { scene.camera().applyViewPreset(com.threedjava.scene.ViewPreset.BOTTOM); viewportPanel.repaint(); }));
+        presets.add(item("User Perspective", 0, 0, e -> { scene.camera().applyViewPreset(com.threedjava.scene.ViewPreset.FRONT_RIGHT_TOP_USER); scene.camera().orthographic=false; viewportPanel.repaint(); }));
+        viewCamera.add(presets);
+        view.add(viewCamera);
+
+        JMenu viewDisplay = new JMenu("Display");
+        viewDisplay.add(item("Toggle Grid", 0, 0, e -> { viewportPanel.renderer().style.grid = !viewportPanel.renderer().style.grid; viewportPanel.repaint(); }));
+        viewDisplay.add(item("Toggle Axes", 0, 0, e -> { viewportPanel.renderer().style.axes = !viewportPanel.renderer().style.axes; viewportPanel.repaint(); }));
+        viewDisplay.add(item("Toggle Backface Culling", 0, 0, e -> { viewportPanel.renderer().style.backfaceCulling = !viewportPanel.renderer().style.backfaceCulling; viewportPanel.repaint(); }));
+        viewDisplay.add(item("Toggle Flat Fill (unlit)", 0, 0, e -> { viewportPanel.renderer().style.flatFill = !viewportPanel.renderer().style.flatFill; viewportPanel.repaint(); }));
+        viewDisplay.add(item("Toggle Shadows (S11)", 0, 0, e -> { viewportPanel.renderer().style.shadows = !viewportPanel.renderer().style.shadows; viewportPanel.repaint(); }));
+        viewDisplay.add(item("Show/Hide Orbit Lines", 0, 0, e -> { toggleOrbitLines(); viewportPanel.repaint(); }));
+        view.add(viewDisplay);
+
+        JMenu viewSnap = new JMenu("Snap");
+        viewSnap.add(item("Toggle Grid Snap", 0, 0, e -> { viewportPanel.toggleSnap(); viewportPanel.repaint(); }));
+        viewSnap.add(item("Set Snap Grid...", 0, 0, e -> {
+            String sv = JOptionPane.showInputDialog(this, "Snap grid increment:", String.valueOf(viewportPanel.snapGrid()));
+            if (sv == null) return;
+            try { viewportPanel.setSnapGrid(Double.parseDouble(sv.trim())); } catch (Exception ignored) {}
+        }));
+        viewSnap.add(item("Snap Selection to Grid (Ctrl+Shift+S)", 0, 0, e -> snapSelectionToGrid()));
+        view.add(viewSnap);
+
+        JMenu viewShading = new JMenu("Shading");
+        viewShading.add(item("Shade Smooth (Active)", 0, 0, e -> { SceneObject o=scene.active(); if(o!=null){ o.smoothShading=true; viewportPanel.repaint(); refreshProps(); } }));
+        viewShading.add(item("Shade Flat (Active)", 0, 0, e -> { SceneObject o=scene.active(); if(o!=null){ o.smoothShading=false; viewportPanel.repaint(); refreshProps(); } }));
+        viewShading.add(item("Toggle Object Smooth Shading", 0, 0, e -> { SceneObject o = scene.active(); if (o!=null){ o.smoothShading=!o.smoothShading; viewportPanel.repaint(); refreshProps(); } }));
+        viewShading.add(item("Toggle Smooth/Flat Shading (Global)", 0, 0, e -> { viewportPanel.renderer().style.smoothShading = !viewportPanel.renderer().style.smoothShading; viewportPanel.repaint(); }));
+        viewShading.addSeparator();
+        viewShading.add(item("Set Material Color...", 0, 0, e -> {
+            SceneObject o = scene.active(); if (o == null) return;
+            java.awt.Color c = javax.swing.JColorChooser.showDialog(this, "Material Color", java.awt.Color.GRAY);
+            if (c != null) { o.material.albedo = new com.threedjava.math.Vec3(c.getRed()/255.0, c.getGreen()/255.0, c.getBlue()/255.0); viewportPanel.repaint(); }
+        }));
+        view.add(viewShading);
+
+        JMenu viewMode = new JMenu("Mode");
+        viewMode.add(item("Edit Mode Toggle", KeyEvent.VK_TAB, 0, e -> {
             scene.setEditMode(scene.editMode() == EditMode.OBJECT ? EditMode.EDIT : EditMode.OBJECT);
             setTitle("three_d_java — " + scene.editMode());
             viewportPanel.repaint();
         }));
-        // element mode: select vertices / edges / faces
         JMenu elem = new JMenu("Select Elements");
         for (com.threedjava.scene.ElementMode em : com.threedjava.scene.ElementMode.values()) {
             elem.add(item(em.label(), 0, 0, e -> {
@@ -472,8 +501,15 @@ public final class MainFrame extends JFrame {
                 viewportPanel.repaint();
             }));
         }
-        view.add(elem);
-        // commands applied to currently-selected elements (by element mode)
+        viewMode.add(elem);
+        JMenu renderModeMenu = new JMenu("Render Mode");
+        renderModeMenu.add(item("Wireframe", 0, 0, e -> { viewportPanel.renderer().renderMode = com.threedjava.render.RenderMode.WIREFRAME; viewportPanel.renderer().style.flatFill = false; viewportPanel.repaint(); }));
+        renderModeMenu.add(item("Solid", 0, 0, e -> { viewportPanel.renderer().renderMode = com.threedjava.render.RenderMode.SOLID; viewportPanel.renderer().style.flatFill = true; viewportPanel.repaint(); }));
+        renderModeMenu.add(item("Solid (shaded)", 0, 0, e -> { viewportPanel.renderer().renderMode = com.threedjava.render.RenderMode.SOLID; viewportPanel.renderer().style.flatFill = true; viewportPanel.repaint(); }));
+        renderModeMenu.add(item("Edit", 0, 0, e -> { viewportPanel.renderer().renderMode = com.threedjava.render.RenderMode.EDIT; viewportPanel.renderer().style.flatFill = false; scene.setEditMode(EditMode.EDIT); viewportPanel.repaint(); }));
+        viewMode.add(renderModeMenu);
+        view.add(viewMode);
+
         JMenu elemCmds = new JMenu("Element Commands");
         elemCmds.add(meshItem("Move Selected Vertices +X", "Move Vertex", m -> MeshOps.moveSelectedVertices(m, new com.threedjava.math.Vec3(0.1,0,0))));
         elemCmds.add(meshItem("Flip Selected Faces", "Flip Face", MeshOps::flipSelectedFaces));
@@ -486,11 +522,13 @@ public final class MainFrame extends JFrame {
             if (seed >= 0) MeshOps.fillHole(m, seed);
         }));
         view.add(elemCmds);
+
+        JMenu viewTransformUi = new JMenu("Transform UI");
         JMenu orientMenu = new JMenu("Transform Orientation");
         for (com.threedjava.scene.TransformOrientation o : com.threedjava.scene.TransformOrientation.values()) {
             orientMenu.add(item(o.label(), 0, 0, e -> { scene.setOrientation(o); viewportPanel.repaint(); }));
         }
-        view.add(orientMenu);
+        viewTransformUi.add(orientMenu);
         JMenu pivotMenu = new JMenu("Pivot");
         for (com.threedjava.scene.Pivot p : com.threedjava.scene.Pivot.values()) {
             pivotMenu.add(item(p.name(), 0, 0, e -> { scene.setPivot(p); viewportPanel.repaint(); }));
@@ -522,8 +560,7 @@ public final class MainFrame extends JFrame {
                 commandStack.execute(new com.threedjava.edit.Command(){ public String name(){return "Selection to Cursor";} public void execute(){ o.transform.position=target; viewportPanel.repaint(); refreshProps(); } public void undo(){ o.transform.position=oldP; viewportPanel.repaint(); refreshProps(); } });
             }
         }));
-        view.add(pivotMenu);
-        // 3-axis gizmo mode
+        viewTransformUi.add(pivotMenu);
         JMenu gizmoMenu = new JMenu("Gizmo");
         gizmoMenu.add(item("Move", 0, 0, e -> { viewportPanel.gizmo().setMode(com.threedjava.render.Gizmo.Mode.MOVE); viewportPanel.repaint(); }));
         gizmoMenu.add(item("Rotate", 0, 0, e -> { viewportPanel.gizmo().setMode(com.threedjava.render.Gizmo.Mode.ROTATE); viewportPanel.repaint(); }));
@@ -532,42 +569,14 @@ public final class MainFrame extends JFrame {
         for (com.threedjava.render.Gizmo.Corner c : com.threedjava.render.Gizmo.Corner.values()) {
             gizmoMenu.add(item(c.name(), 0, 0, e -> { viewportPanel.gizmo().setCorner(c); viewportPanel.repaint(); }));
         }
-        view.add(gizmoMenu);
-        JMenu renderModeMenu = new JMenu("Render Mode");
-        renderModeMenu.add(item("Wireframe", 0, 0, e -> { viewportPanel.renderer().renderMode = com.threedjava.render.RenderMode.WIREFRAME; viewportPanel.renderer().style.flatFill = false; viewportPanel.repaint(); }));
-        renderModeMenu.add(item("Solid", 0, 0, e -> { viewportPanel.renderer().renderMode = com.threedjava.render.RenderMode.SOLID; viewportPanel.renderer().style.flatFill = true; viewportPanel.repaint(); }));
-        renderModeMenu.add(item("Solid (shaded)", 0, 0, e -> { viewportPanel.renderer().renderMode = com.threedjava.render.RenderMode.SOLID; viewportPanel.renderer().style.flatFill = true; viewportPanel.repaint(); }));
-        renderModeMenu.add(item("Edit", 0, 0, e -> { viewportPanel.renderer().renderMode = com.threedjava.render.RenderMode.EDIT; viewportPanel.renderer().style.flatFill = false; scene.setEditMode(EditMode.EDIT); viewportPanel.repaint(); }));
-        view.add(renderModeMenu);
-        view.add(item("Toggle Smooth/Flat Shading (Global)", 0, 0, e -> { viewportPanel.renderer().style.smoothShading = !viewportPanel.renderer().style.smoothShading; viewportPanel.repaint(); }));
-        view.add(item("Toggle Object Smooth Shading", 0, 0, e -> { SceneObject o = scene.active(); if (o!=null){ o.smoothShading=!o.smoothShading; viewportPanel.repaint(); refreshProps(); } }));
-        view.add(item("Toggle Backface Culling", 0, 0, e -> { viewportPanel.renderer().style.backfaceCulling = !viewportPanel.renderer().style.backfaceCulling; viewportPanel.repaint(); }));
-        view.add(item("Shade Smooth (Active)", 0, 0, e -> { SceneObject o=scene.active(); if(o!=null){ o.smoothShading=true; viewportPanel.repaint(); refreshProps(); } }));
-        view.add(item("Shade Flat (Active)", 0, 0, e -> { SceneObject o=scene.active(); if(o!=null){ o.smoothShading=false; viewportPanel.repaint(); refreshProps(); } }));
-        view.add(item("Toggle Shadows (S11)", 0, 0, e -> { viewportPanel.renderer().style.shadows = !viewportPanel.renderer().style.shadows; viewportPanel.repaint(); }));
-        view.add(item("Show/Hide Orbit Lines", 0, 0, e -> { toggleOrbitLines(); viewportPanel.repaint(); }));
-        view.add(item("Toggle Snap (Shift+S)", 0, 0, e -> { viewportPanel.toggleSnap(); viewportPanel.repaint(); }));
-        view.add(item("Set Snap Grid...", 0, 0, e -> {
-            String s = JOptionPane.showInputDialog(this, "Snap grid increment:", String.valueOf(viewportPanel.snapGrid()));
-            if (s == null) return;
-            try { viewportPanel.setSnapGrid(Double.parseDouble(s.trim())); } catch (Exception ignored) {}
-        }));
-        JMenu presets = new JMenu("View Presets");
-        presets.add(item("Front (Numpad 1)", 0, 0, e -> { scene.camera().applyViewPreset(com.threedjava.scene.ViewPreset.FRONT); viewportPanel.repaint(); }));
-        presets.add(item("Right (Numpad 3)", 0, 0, e -> { scene.camera().applyViewPreset(com.threedjava.scene.ViewPreset.RIGHT); viewportPanel.repaint(); }));
-        presets.add(item("Top (Numpad 7)", 0, 0, e -> { scene.camera().applyViewPreset(com.threedjava.scene.ViewPreset.TOP); viewportPanel.repaint(); }));
-        presets.add(item("Back (Ctrl+Numpad 1)", 0, 0, e -> { scene.camera().applyViewPreset(com.threedjava.scene.ViewPreset.BACK); viewportPanel.repaint(); }));
-        presets.add(item("Left (Ctrl+Numpad 3)", 0, 0, e -> { scene.camera().applyViewPreset(com.threedjava.scene.ViewPreset.LEFT); viewportPanel.repaint(); }));
-        presets.add(item("Bottom (Ctrl+Numpad 7)", 0, 0, e -> { scene.camera().applyViewPreset(com.threedjava.scene.ViewPreset.BOTTOM); viewportPanel.repaint(); }));
-        presets.add(item("User Perspective", 0, 0, e -> { scene.camera().applyViewPreset(com.threedjava.scene.ViewPreset.FRONT_RIGHT_TOP_USER); scene.camera().orthographic=false; viewportPanel.repaint(); }));
-        presets.add(item("Toggle Perspective/Ortho (Numpad 5)", 0, 0, e -> { scene.camera().orthographic=!scene.camera().orthographic; viewportPanel.repaint(); }));
-        presets.add(item("Frame Selected (Numpad .)", 0, 0, e -> viewportPanel.frameSelected()));
-        view.add(presets);
-        view.add(item("Set Material Color...", 0, 0, e -> {
-            SceneObject o = scene.active(); if (o == null) return;
-            java.awt.Color c = javax.swing.JColorChooser.showDialog(this, "Material Color", java.awt.Color.GRAY);
-            if (c != null) { o.material.albedo = new com.threedjava.math.Vec3(c.getRed()/255.0, c.getGreen()/255.0, c.getBlue()/255.0); viewportPanel.repaint(); }
-        }));
+        viewTransformUi.add(gizmoMenu);
+        view.add(viewTransformUi);
+
+        JMenu themeMenu = new JMenu("Theme");
+        for (Theme t : Theme.values()) {
+            themeMenu.add(item(t.label(), 0, 0, e -> applyTheme(t)));
+        }
+        view.add(themeMenu);
         bar.add(view);
 
         JMenu select = new JMenu("Select");
@@ -577,12 +586,14 @@ public final class MainFrame extends JFrame {
         select.addSeparator();
         select.add(item("Grow (Ctrl+=)", 0, 0, e -> { SceneObject o=scene.active(); if(o!=null){ com.threedjava.mesh.MeshOps.growSelection(o.mesh); viewportPanel.repaint(); } }));
         select.add(item("Shrink (Ctrl+-)", 0, 0, e -> { SceneObject o=scene.active(); if(o!=null){ com.threedjava.mesh.MeshOps.shrinkSelection(o.mesh); viewportPanel.repaint(); } }));
-        select.add(item("Select Linked (Ctrl+L)", 0, 0, e -> { SceneObject o=scene.active(); if(o!=null){ com.threedjava.mesh.MeshOps.selectLinked(o.mesh); viewportPanel.repaint(); } }));
-        select.add(item("Edge Loop (Alt+L / Alt+Click)", 0, 0, e -> { SceneObject o=scene.active(); if(o!=null){ com.threedjava.mesh.MeshOps.selectEdgeLoop(o.mesh); viewportPanel.repaint(); } }));
-        select.add(item("Sharp Edges...", 0, 0, e -> { SceneObject o=scene.active(); if(o!=null){ String sv=JOptionPane.showInputDialog(this,"Angle (deg):","30"); if(sv!=null){ try{ com.threedjava.mesh.MeshOps.selectSharpEdges(o.mesh, Double.parseDouble(sv.trim())); viewportPanel.repaint(); }catch(Exception ignored){} } } }));
-        select.add(item("Random...", 0, 0, e -> { SceneObject o=scene.active(); if(o!=null){ String sv=JOptionPane.showInputDialog(this,"Ratio (0..1):","0.5"); if(sv!=null){ try{ com.threedjava.mesh.MeshOps.selectRandom(o.mesh, Double.parseDouble(sv.trim()), System.currentTimeMillis()); viewportPanel.repaint(); }catch(Exception ignored){} } } }));
-        select.add(item("Non-Manifold", 0, 0, e -> { SceneObject o=scene.active(); if(o!=null){ com.threedjava.mesh.MeshOps.selectNonManifold(o.mesh); viewportPanel.repaint(); } }));
-        select.add(item("Boundary (Open Edges)", 0, 0, e -> { SceneObject o=scene.active(); if(o!=null){ com.threedjava.mesh.MeshOps.selectBoundary(o.mesh); viewportPanel.repaint(); } }));
+        JMenu selectByTrait = new JMenu("By Trait / Linked");
+        selectByTrait.add(item("Select Linked (Ctrl+L)", 0, 0, e -> { SceneObject o=scene.active(); if(o!=null){ com.threedjava.mesh.MeshOps.selectLinked(o.mesh); viewportPanel.repaint(); } }));
+        selectByTrait.add(item("Edge Loop (Alt+L / Alt+Click)", 0, 0, e -> { SceneObject o=scene.active(); if(o!=null){ com.threedjava.mesh.MeshOps.selectEdgeLoop(o.mesh); viewportPanel.repaint(); } }));
+        selectByTrait.add(item("Sharp Edges...", 0, 0, e -> { SceneObject o=scene.active(); if(o!=null){ String sv=JOptionPane.showInputDialog(this,"Angle (deg):","30"); if(sv!=null){ try{ com.threedjava.mesh.MeshOps.selectSharpEdges(o.mesh, Double.parseDouble(sv.trim())); viewportPanel.repaint(); }catch(Exception ignored){} } } }));
+        selectByTrait.add(item("Random...", 0, 0, e -> { SceneObject o=scene.active(); if(o!=null){ String sv=JOptionPane.showInputDialog(this,"Ratio (0..1):","0.5"); if(sv!=null){ try{ com.threedjava.mesh.MeshOps.selectRandom(o.mesh, Double.parseDouble(sv.trim()), System.currentTimeMillis()); viewportPanel.repaint(); }catch(Exception ignored){} } } }));
+        selectByTrait.add(item("Non-Manifold", 0, 0, e -> { SceneObject o=scene.active(); if(o!=null){ com.threedjava.mesh.MeshOps.selectNonManifold(o.mesh); viewportPanel.repaint(); } }));
+        selectByTrait.add(item("Boundary (Open Edges)", 0, 0, e -> { SceneObject o=scene.active(); if(o!=null){ com.threedjava.mesh.MeshOps.selectBoundary(o.mesh); viewportPanel.repaint(); } }));
+        select.add(selectByTrait);
         bar.add(select);
 
         JMenu help = new JMenu("Help");
