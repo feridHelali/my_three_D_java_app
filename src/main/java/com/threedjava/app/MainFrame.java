@@ -377,6 +377,8 @@ public final class MainFrame extends JFrame {
         view.add(item("Reset Camera", 0, 0, e -> { scene.camera().reset(); viewportPanel.repaint(); }));
         view.add(item("Zoom In", 0, 0, e -> { scene.camera().zoom(1.0/1.1); viewportPanel.repaint(); }));
         view.add(item("Zoom Out", 0, 0, e -> { scene.camera().zoom(1.1); viewportPanel.repaint(); }));
+        view.addSeparator();
+        view.add(item("Toggle Grid Snap", 0, 0, e -> { viewportPanel.toggleSnap(); viewportPanel.repaint(); }));
         view.add(item("Toggle Backface Culling", 0, 0, e -> { viewportPanel.renderer().style.backfaceCulling = !viewportPanel.renderer().style.backfaceCulling; viewportPanel.repaint(); }));
         view.add(item("Shade Smooth (Active)", 0, 0, e -> { SceneObject o=scene.active(); if(o!=null){ o.smoothShading=true; viewportPanel.repaint(); refreshProps(); } }));
         view.add(item("Shade Flat (Active)", 0, 0, e -> { SceneObject o=scene.active(); if(o!=null){ o.smoothShading=false; viewportPanel.repaint(); refreshProps(); } }));
