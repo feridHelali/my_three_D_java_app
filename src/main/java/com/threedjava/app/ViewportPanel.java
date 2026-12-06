@@ -688,6 +688,7 @@ public final class ViewportPanel extends JPanel {
         else if (c == 13) { String sv = javax.swing.JOptionPane.showInputDialog(this, "Shrink/Fatten amount:", "0.1"); if (sv!=null) { try { final double a = Double.parseDouble(sv.trim()); execute(new com.threedjava.edit.MeshEditCommand(obj, "Shrink/Fatten", m -> com.threedjava.mesh.MeshOps.shrinkFatten(m, a))); } catch(Exception ignored){} } }
         else if (c == 14) { String sv = javax.swing.JOptionPane.showInputDialog(this, "Decimate ratio (0.1..1):", "0.5"); if (sv!=null) { try { final double r = Double.parseDouble(sv.trim()); execute(new com.threedjava.edit.MeshEditCommand(obj, "Decimate", m -> com.threedjava.mesh.MeshOps.decimate(m, r))); } catch(Exception ignored){} } }
         else if (c == 15) execute(new com.threedjava.edit.MeshEditCommand(obj, "Clean Degenerate", m -> com.threedjava.mesh.MeshOps.cleanDegenerate(m)));
+        else if (c == 16) { com.threedjava.mesh.MeshOps.selectNonManifold(obj.mesh); repaint(); onChange.run(); }
     }
 
     public void extrudeSelected() {

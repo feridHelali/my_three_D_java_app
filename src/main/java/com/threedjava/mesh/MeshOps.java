@@ -1032,6 +1032,21 @@ public final class MeshOps {
         return ring.size();
     }
 
+    /** Select non-manifold edges (boundary or >2 faces) and loose vertices. */
+    public static int selectNonManifold(Mesh mesh) {
+        mesh.rebuild();
+        int count = 0;
+        for (Edge e : mesh.edges()) {
+            int faces = 0; if (e.f0>=0) faces++; if (e.f1>=0) faces++;
+            if (faces != 2) { e.selected = true; mesh.vertex(e.a).selected=true; mesh.vertex(e.b).selected=true; count++; }
+        }
+        // loose vertices
+        boolean[] used = new boolean[mesh.vertexCount()];
+        for (Face f : mesh.faces()) for (int vid : f.verts) if (vid>=0 && vid<used.length) used[vid]=true;
+        for (int i=0;i<used.length;i++) if (!used[i]) { mesh.vertex(i).selected = true; count++; }
+        return count;
+    }
+
     /** Select edges with face angle above threshold (degrees). */
     public static int selectSharpEdges(Mesh mesh, double angleDeg) {
         mesh.rebuild();
