@@ -338,14 +338,26 @@ public final class MainFrame extends JFrame {
         mesh.add(item("Apply Rotation", 0, 0, e -> applyTransformActive(false,true,false)));
         mesh.add(item("Apply Scale", 0, 0, e -> applyTransformActive(false,false,true)));
         mesh.addSeparator();
-        mesh.add(item("Origin to 3D Cursor", 0, 0, e -> { SceneObject o=scene.active(); if(o!=null){ final com.threedjava.math.Vec3 c = scene.cursor().position; applyMeshOp("Origin to Cursor", m -> MeshOps.originToPoint(m, o.modelMatrix().inverse().transformPoint(c))); } }));
+        mesh.add(item("Origin to 3D Cursor", 0, 0, e -> {
+            SceneObject o=scene.active(); if(o==null) return;
+            final com.threedjava.mesh.Mesh before = o.mesh.copy();
+            final com.threedjava.math.Vec3 oldPos = o.transform.position;
+            final com.threedjava.math.Vec3 local = o.modelMatrix().inverse().transformPoint(scene.cursor().position);
+            commandStack.execute(new com.threedjava.edit.Command() {
+                public String name(){ return "Origin to Cursor"; }
+                public void execute(){ com.threedjava.mesh.MeshOps.originToPoint(o.mesh, local); o.transform.position = oldPos.add(new com.threedjava.scene.Transform(com.threedjava.math.Vec3.ZERO, o.transform.rotation, o.transform.scale).toMatrix().transformPoint(local)); o.mesh.rebuild(); refreshOutliner(); viewportPanel.repaint(); refreshProps(); }
+                public void undo(){ o.mesh = before.copy(); o.transform.position = oldPos; o.mesh.rebuild(); refreshOutliner(); viewportPanel.repaint(); refreshProps(); }
+            });
+        }));
         mesh.add(item("Origin to Geometry", 0, 0, e -> {
             SceneObject o = scene.active(); if (o == null) return;
             final com.threedjava.mesh.Mesh before = o.mesh.copy();
+            final com.threedjava.math.Vec3 oldPos = o.transform.position;
+            final com.threedjava.math.Vec3 c = o.mesh.bounds().center();
             commandStack.execute(new com.threedjava.edit.Command() {
                 public String name(){ return "Origin to Geometry"; }
-                public void execute(){ com.threedjava.mesh.MeshOps.originToGeometry(o.mesh); o.mesh.rebuild(); refreshOutliner(); viewportPanel.repaint(); refreshProps(); }
-                public void undo(){ o.mesh = before.copy(); o.mesh.rebuild(); refreshOutliner(); viewportPanel.repaint(); refreshProps(); }
+                public void execute(){ com.threedjava.mesh.MeshOps.originToGeometry(o.mesh); o.transform.position = oldPos.add(new com.threedjava.scene.Transform(com.threedjava.math.Vec3.ZERO, o.transform.rotation, o.transform.scale).toMatrix().transformPoint(c)); o.mesh.rebuild(); refreshOutliner(); viewportPanel.repaint(); refreshProps(); }
+                public void undo(){ o.mesh = before.copy(); o.transform.position = oldPos; o.mesh.rebuild(); refreshOutliner(); viewportPanel.repaint(); refreshProps(); }
             });
         }));
         mesh.addSeparator();
