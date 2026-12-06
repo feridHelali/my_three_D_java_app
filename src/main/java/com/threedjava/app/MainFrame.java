@@ -225,7 +225,13 @@ public final class MainFrame extends JFrame {
 
         JMenu file = new JMenu("File");
         file.add(item("New", KeyEvent.VK_N, InputEvent.CTRL_DOWN_MASK, e -> {
-            scene.clear(); commandStack.clear(); refreshOutliner(); viewportPanel.repaint();
+            scene.clear();
+            commandStack.clear();
+            if (timelinePanel != null) { timelinePanel.animation.tracks().clear(); timelinePanel.stop(); timelinePanel.repaint(); if (timelinePanel.dopeSheet!=null) timelinePanel.dopeSheet.repaint(); if (timelinePanel.graphEditor!=null) timelinePanel.graphEditor.repaint(); }
+            solarBodies.clear();
+            refreshOutliner();
+            refreshProps();
+            viewportPanel.repaint();
         }));
         file.add(item("Open Scene...", KeyEvent.VK_O, InputEvent.CTRL_DOWN_MASK, e -> openScene()));
         file.add(item("Save Scene...", 0, 0, e -> saveScene()));
