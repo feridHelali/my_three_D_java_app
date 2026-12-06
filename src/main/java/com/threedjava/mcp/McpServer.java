@@ -155,6 +155,7 @@ public final class McpServer {
         tools.add(tool("duplicate_object", "Duplicate object", schema(Map.of("object", prop("string", "")))));
         tools.add(tool("delete_object", "Delete object by name", schema(Map.of("object", prop("string", "")))));
         tools.add(tool("rename_object", "Rename object", schema(Map.of("object", prop("string", "current name"), "name", prop("string","new name")))));
+        tools.add(tool("join_selected", "Join selected objects into active object (bakes transforms)", schema(Map.of())));
         tools.add(tool("set_render_mode", "Set render mode WIREFRAME/SOLID/EDIT", schema(Map.of("mode", prop("string", "WIREFRAME|SOLID|EDIT")))));
         tools.add(tool("transform_object", "Set object transform", schema(Map.of("object", prop("string", ""), "px", prop("number",""), "py", prop("number",""), "pz", prop("number",""), "rx", prop("number",""), "ry", prop("number",""), "rz", prop("number",""), "sx", prop("number",""), "sy", prop("number",""), "sz", prop("number","")))));
         tools.add(tool("add_keyframe", "Insert keyframe for object at frame", schema(Map.of("object", prop("string", ""), "frame", prop("integer", "")))));
@@ -236,6 +237,18 @@ public final class McpServer {
                 case "duplicate_object" -> { SceneObject o = find(a.getString("object","")); SceneObject c = scene.duplicate(o); yield c==null?toolError("object not found"):textContent("duplicated " + c.name); }
                 case "delete_object" -> { SceneObject o = find(a.getString("object","")); if (o!=null) scene.remove(o); yield textContent("ok"); }
                 case "rename_object" -> { SceneObject o = find(a.getString("object","")); if (o==null) yield toolError("object not found"); String nn=a.getString("name","").trim(); if(nn.isEmpty()) yield toolError("name required"); o.name=nn; yield textContent("ok " + o.name); }
+                case "join_selected" -> {
+                    java.util.List<SceneObject> sel = scene.selectedObjects();
+                    if (sel.size() < 2) yield toolError("select at least 2 objects");
+                    SceneObject target = scene.active() != null && sel.contains(scene.active()) ? scene.active() : sel.get(0);
+                    com.threedjava.mesh.Mesh merged = new com.threedjava.mesh.Mesh();
+                    for (SceneObject so : sel) { com.threedjava.mesh.Mesh copy = so.mesh.copy(); MeshOps.applyTransform(copy, so.modelMatrix()); MeshOps.merge(merged, copy); }
+                    target.mesh = merged; target.mesh.rebuild();
+                    target.transform.position = new com.threedjava.math.Vec3(0,0,0); target.transform.rotation = new com.threedjava.math.Vec3(0,0,0); target.transform.scale = new com.threedjava.math.Vec3(1,1,1);
+                    for (SceneObject so : sel) if (so != target) scene.remove(so);
+                    scene.clearSelection(); target.selected=true; scene.setActive(target);
+                    yield textContent("ok " + target.name);
+                }
                 case "set_render_mode" -> { renderMode = a.getString("mode","WIREFRAME").toUpperCase(); yield textContent("ok " + renderMode); }
                 case "transform_object" -> { SceneObject o = find(a.getString("object","")); if (o==null) yield toolError("object not found"); if (a.get("px")!=null||a.get("py")!=null||a.get("pz")!=null) o.transform.position = new com.threedjava.math.Vec3(a.getNumber("px",o.transform.position.x),a.getNumber("py",o.transform.position.y),a.getNumber("pz",o.transform.position.z)); if (a.get("rx")!=null||a.get("ry")!=null||a.get("rz")!=null) o.transform.rotation = new com.threedjava.math.Vec3(a.getNumber("rx",o.transform.rotation.x),a.getNumber("ry",o.transform.rotation.y),a.getNumber("rz",o.transform.rotation.z)); if (a.get("sx")!=null||a.get("sy")!=null||a.get("sz")!=null) o.transform.scale = new com.threedjava.math.Vec3(a.getNumber("sx",o.transform.scale.x),a.getNumber("sy",o.transform.scale.y),a.getNumber("sz",o.transform.scale.z)); yield textContent("ok"); }
                 case "add_keyframe" -> { SceneObject o = find(a.getString("object","")); if (o==null) yield toolError("object not found"); animation.insertKeyframe(o.name, (int)a.getNumber("frame", animation.currentFrame), o.transform); yield textContent("ok"); }
