@@ -923,6 +923,50 @@ public final class MeshOps {
         mesh.rebuild();
     }
 
+    /** Select face loop from a seed face (quad strip). */
+    public static int selectFaceLoop(Mesh mesh, int seedFaceId) {
+        mesh.rebuild();
+        Face seed = null;
+        for (Face f : mesh.faces()) if (f.id == seedFaceId) { seed = f; break; }
+        if (seed == null || seed.verts.length != 4) return 0;
+        java.util.List<Face> loop = new java.util.ArrayList<>();
+        java.util.Set<Integer> seen = new java.util.HashSet<>();
+        // try both directions across opposite edges
+        int[] dirs = {0, 1};
+        java.util.LinkedHashSet<Integer> ids = new java.util.LinkedHashSet<>();
+        for (int dir : dirs) {
+            Face cur = seed; int edgeInFace = dir; // edge index in face
+            // walk one direction
+            Face prev = null;
+            while (cur != null && !seen.contains(cur.id)) {
+                if (!ids.add(cur.id)) break;
+                seen.add(cur.id); loop.add(cur);
+                // pick opposite edge in quad: (edgeInFace + 2) % 4
+                int ei = (edgeInFace + 2) % 4;
+                int a = cur.verts[ei], b = cur.verts[(ei+1)%4];
+                Edge e = null;
+                for (Edge ed : mesh.edges()) if ((ed.a==Math.min(a,b) && ed.b==Math.max(a,b))) { e=ed; break; }
+                if (e == null || e.f1 < 0) break;
+                int nextFaceId = (e.f0 == cur.id) ? e.f1 : e.f0;
+                Face next = null; for (Face f : mesh.faces()) if (f.id == nextFaceId) { next=f; break; }
+                if (next == null || next.verts.length != 4 || seen.contains(next.id)) break;
+                // find which edge in next corresponds to a-b
+                int nextEdge = -1;
+                for (int i=0;i<4;i++) { int na=next.verts[i], nb=next.verts[(i+1)%4]; if ((Math.min(na,nb)==Math.min(a,b) && Math.max(na,nb)==Math.max(a,b))) { nextEdge=i; break; } }
+                if (nextEdge < 0) break;
+                edgeInFace = nextEdge;
+                prev = cur; cur = next;
+            }
+            // reset for second direction from seed
+            if (dir == 0) { seen.clear(); seen.addAll(ids); /* keep ids */ }
+        }
+        int count = 0;
+        for (Integer id : ids) { for (Face f : mesh.faces()) if (f.id == id) { f.selected = true; count++; break; } }
+        // also select vertices
+        for (Integer id : ids) for (Face f : mesh.faces()) if (f.id==id) for (int vi : f.verts) mesh.vertex(vi).selected = true;
+        return count;
+    }
+
     /** Select edge loop from a selected edge (quad loop). */
     public static int selectEdgeLoop(Mesh mesh) {
         mesh.rebuild();

@@ -379,7 +379,16 @@ public final class ViewportPanel extends JPanel {
             int fi = com.threedjava.render.ElementPicker.pickFace(obj, viewport, x, y);
             if (fi >= 0) {
                 for (com.threedjava.mesh.Face f : mesh.faces()) {
-                    if (f.id == fi) { f.selected = additive ? !f.selected : true; hitElement = true; break; }
+                    if (f.id == fi) {
+                        if (alt) {
+                            if (!additive) for (com.threedjava.mesh.Face f2 : mesh.faces()) f2.selected = false;
+                            f.selected = true;
+                            com.threedjava.mesh.MeshOps.selectFaceLoop(mesh, f.id);
+                        } else {
+                            f.selected = additive ? !f.selected : true;
+                        }
+                        hitElement = true; break;
+                    }
                 }
             }
         }
