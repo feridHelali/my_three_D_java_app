@@ -309,7 +309,15 @@ public final class MainFrame extends JFrame {
         mesh.add(item("Apply Scale", 0, 0, e -> applyTransformActive(false,false,true)));
         mesh.addSeparator();
         mesh.add(item("Origin to 3D Cursor", 0, 0, e -> { SceneObject o=scene.active(); if(o!=null){ final com.threedjava.math.Vec3 c = scene.cursor().position; applyMeshOp("Origin to Cursor", m -> MeshOps.originToPoint(m, o.modelMatrix().inverse().transformPoint(c))); } }));
-        mesh.add(meshItem("Origin to Geometry", "Origin to Geometry", MeshOps::originToGeometry));
+        mesh.add(item("Origin to Geometry", 0, 0, e -> {
+            SceneObject o = scene.active(); if (o == null) return;
+            final com.threedjava.mesh.Mesh before = o.mesh.copy();
+            commandStack.execute(new com.threedjava.edit.Command() {
+                public String name(){ return "Origin to Geometry"; }
+                public void execute(){ com.threedjava.mesh.MeshOps.originToGeometry(o.mesh); o.mesh.rebuild(); refreshOutliner(); viewportPanel.repaint(); refreshProps(); }
+                public void undo(){ o.mesh = before.copy(); o.mesh.rebuild(); refreshOutliner(); viewportPanel.repaint(); refreshProps(); }
+            });
+        }));
         mesh.addSeparator();
         mesh.add(item("Boolean Union (MVP)", 0, 0, e -> booleanOp(com.threedjava.mesh.MeshOps.BooleanOp.UNION)));
         mesh.add(item("Boolean Difference (MVP)", 0, 0, e -> booleanOp(com.threedjava.mesh.MeshOps.BooleanOp.DIFFERENCE)));
