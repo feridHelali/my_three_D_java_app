@@ -1042,6 +1042,14 @@ public final class MeshOps {
         for (Face f : mesh.faces()) { boolean all=true; for (int vid:f.verts) if(!mesh.vertex(vid).selected){all=false;break;} f.selected=all; }
     }
 
+    /** Select boundary edges. */
+    public static int selectBoundary(Mesh mesh) {
+        mesh.rebuild();
+        int count = 0;
+        for (Edge e : mesh.edges()) if (e.isBoundary()) { e.selected = true; mesh.vertex(e.a).selected=true; mesh.vertex(e.b).selected=true; count++; }
+        return count;
+    }
+
     /** Select non-manifold edges (boundary or >2 faces) and loose vertices. */
     public static int selectNonManifold(Mesh mesh) {
         mesh.rebuild();
