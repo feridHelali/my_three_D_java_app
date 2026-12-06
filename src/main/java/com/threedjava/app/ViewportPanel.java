@@ -266,6 +266,7 @@ public final class ViewportPanel extends JPanel {
         bind(root, "M", () -> mergeSelectedVerticesMenu());
         bind(root, "P", () -> separateMenu());
         bind(root, "ctrl L", () -> { SceneObject obj = scene.active(); if (obj!=null && scene.editMode()==com.threedjava.scene.EditMode.EDIT){ execute(new com.threedjava.edit.MeshEditCommand(obj, "Select Linked", m -> com.threedjava.mesh.MeshOps.selectLinked(m))); } });
+        bind(root, "ctrl I", () -> invertSelection());
         bind(root, "alt L", () -> { SceneObject obj = scene.active(); if (obj!=null && scene.editMode()==com.threedjava.scene.EditMode.EDIT){ execute(new com.threedjava.edit.MeshEditCommand(obj, "Select Edge Loop", m -> com.threedjava.mesh.MeshOps.selectEdgeLoop(m))); repaint(); } });
         bind(root, "alt F", () -> { SceneObject obj = scene.active(); if (obj!=null && scene.editMode()==com.threedjava.scene.EditMode.EDIT){ execute(new com.threedjava.edit.MeshEditCommand(obj, "Make Face", m -> com.threedjava.mesh.MeshOps.makeFaceFromSelected(m))); } });
         bind(root, "ctrl shift N", () -> { SceneObject obj = scene.active(); if (obj!=null){ execute(new com.threedjava.edit.MeshEditCommand(obj, "Recalculate Normals", m -> com.threedjava.mesh.MeshOps.recalculateNormals(m))); } });
@@ -577,6 +578,27 @@ public final class ViewportPanel extends JPanel {
                 repaint(); onChange.run();
             }
         }
+    }
+
+    private void invertSelection() {
+        if (scene.editMode() == com.threedjava.scene.EditMode.EDIT) {
+            SceneObject obj = scene.active(); if (obj == null) return;
+            com.threedjava.scene.ElementMode em = scene.elementMode();
+            if (em == com.threedjava.scene.ElementMode.VERTEX) {
+                for (com.threedjava.mesh.Vertex v : obj.mesh.vertices()) v.selected = !v.selected;
+            } else if (em == com.threedjava.scene.ElementMode.EDGE) {
+                for (com.threedjava.mesh.Edge e : obj.mesh.edges()) e.selected = !e.selected;
+            } else {
+                for (com.threedjava.mesh.Face f : obj.mesh.faces()) f.selected = !f.selected;
+            }
+        } else {
+            for (SceneObject o : scene.objects()) o.selected = !o.selected;
+            // keep an active object if any selected
+            if (scene.active() == null || !scene.active().selected) {
+                for (SceneObject o : scene.objects()) if (o.selected) { scene.setActive(o); break; }
+            }
+        }
+        repaint(); onChange.run();
     }
 
     public void faceMenu() {
