@@ -430,7 +430,17 @@ public final class MainFrame extends JFrame {
         }
         pivotMenu.addSeparator();
         pivotMenu.add(item("Cursor to Origin", 0, 0, e -> { scene.cursor().cursorToOrigin(); viewportPanel.repaint(); }));
-        pivotMenu.add(item("Cursor to Selected", 0, 0, e -> { SceneObject o=scene.active(); if(o!=null){ scene.cursor().cursorToSelection(o.modelMatrix().transformPoint(o.mesh.bounds().center())); viewportPanel.repaint(); } }));
+        pivotMenu.add(item("Cursor to Selected", 0, 0, e -> {
+            SceneObject o=scene.active(); if(o==null) return;
+            com.threedjava.math.Vec3 p = o.mesh.bounds().center();
+            if (scene.editMode() == com.threedjava.scene.EditMode.EDIT) {
+                double x=0,y=0,z=0; int n=0;
+                for (com.threedjava.mesh.Vertex v: o.mesh.vertices()) if (v.selected) { x+=v.position.x; y+=v.position.y; z+=v.position.z; n++; }
+                if (n>0) p = new com.threedjava.math.Vec3(x/n,y/n,z/n);
+            }
+            scene.cursor().cursorToSelection(o.modelMatrix().transformPoint(p));
+            viewportPanel.repaint();
+        }));
         pivotMenu.add(item("Selection to Cursor", 0, 0, e -> {
             SceneObject o=scene.active(); if(o==null) return;
             final com.threedjava.math.Vec3 target = scene.cursor().position;
