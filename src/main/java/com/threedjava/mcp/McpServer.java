@@ -202,6 +202,7 @@ public final class McpServer {
         tools.add(tool("selection_to_cursor", "Move selection (object or selected vertices) to 3D cursor", schema(Map.of("object", prop("string","optional")))));
         tools.add(tool("snap_to_grid", "Snap selected object(s) or selected vertices to grid", schema(Map.of("object", prop("string","optional"), "grid", prop("number","grid size default 1.0")))));
         tools.add(tool("set_object_visible", "Show/hide object by name", schema(Map.of("object", prop("string",""), "visible", prop("boolean","")))));
+        tools.add(tool("unhide_all", "Make all objects visible", schema(Map.of())));
         tools.add(tool("set_shading", "Set object shading smooth/flat", schema(Map.of("object", prop("string",""), "smooth", prop("boolean","true=smooth, false=flat")))));
         tools.add(tool("list_capabilities", "List MCP/server capabilities and supported features", schema(Map.of())));
         tools.add(tool("add_solar_system", "Create a solar system demo (sun/planets/moon), materials/textures, orbit animation keyframes", schema(Map.of("frames", prop("integer", "animation frames (default 1200)"), "includeOrbits", prop("boolean", "add orbit line objects")))));
