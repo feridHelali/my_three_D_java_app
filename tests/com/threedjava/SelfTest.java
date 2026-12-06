@@ -91,12 +91,16 @@ public final class SelfTest {
             com.threedjava.scene.Scene scene = new com.threedjava.scene.Scene();
             com.threedjava.scene.SceneObject o = scene.addMesh("Cube", com.threedjava.mesh.PrimitiveFactory.cube(2.0));
             o.material.albedo = new com.threedjava.math.Vec3(0.1, 0.2, 0.3);
+            o.mesh.vertex(0).u = 0.25; o.mesh.vertex(0).v = 0.75;
             java.nio.file.Path p = java.nio.file.Files.createTempFile("tdj", ".scn");
             com.threedjava.io.SceneIO.save(scene, p);
             com.threedjava.scene.Scene loaded = com.threedjava.io.SceneIO.load(p);
             check(loaded.objects().size() == 1, "scene io object count");
             com.threedjava.math.Vec3 a = loaded.objects().get(0).material.albedo;
             check(Math.abs(a.x-0.1)<1e-6 && Math.abs(a.y-0.2)<1e-6 && Math.abs(a.z-0.3)<1e-6, "scene io material albedo");
+            check(loaded.objects().get(0).mesh.vertex(0).hasUv(), "scene io uv persisted");
+            check(Math.abs(loaded.objects().get(0).mesh.vertex(0).u - 0.25) < 1e-6, "scene io uv u");
+            check(Math.abs(loaded.objects().get(0).mesh.vertex(0).v - 0.75) < 1e-6, "scene io uv v");
             java.nio.file.Files.deleteIfExists(p);
         } catch (Exception e) {
             check(false, "scene io material: " + e);

@@ -25,7 +25,7 @@ import java.nio.file.Path;
 public final class SceneIO {
 
     public static final String FORMAT = "three_d_java-scene";
-    public static final int VERSION = 1;
+    public static final int VERSION = 2;
 
     private SceneIO() { }
 
@@ -60,7 +60,10 @@ public final class SceneIO {
                 }
                 Mesh m = o.mesh; m.rebuild();
                 w.write("mesh " + m.vertexCount() + " " + m.faceCount() + "\n");
-                for (Vertex v : m.vertices()) w.write("v " + v.position.x + " " + v.position.y + " " + v.position.z + "\n");
+                for (Vertex v : m.vertices()) {
+                    if (v.hasUv()) w.write("v " + v.position.x + " " + v.position.y + " " + v.position.z + " " + v.u + " " + v.v + "\n");
+                    else w.write("v " + v.position.x + " " + v.position.y + " " + v.position.z + "\n");
+                }
                 for (Face f : m.faces()) {
                     StringBuilder sb = new StringBuilder("f");
                     for (int vid : f.verts) sb.append(' ').append(vid);
@@ -171,7 +174,12 @@ public final class SceneIO {
                     }
                 }
                 case "mesh" -> { }
-                case "v" -> { if (currentMesh != null && t.length >= 4) currentMesh.addVertex(parse(t[1]), parse(t[2]), parse(t[3])); }
+                case "v" -> {
+                    if (currentMesh != null && t.length >= 4) {
+                        int vi = currentMesh.addVertex(parse(t[1]), parse(t[2]), parse(t[3]));
+                        if (t.length >= 6) { Vertex vv = currentMesh.vertex(vi); vv.u = parse(t[4]); vv.v = parse(t[5]); }
+                    }
+                }
                 case "f" -> {
                     if (currentMesh != null && t.length >= 4) {
                         int[] fv = new int[t.length - 1]; for (int i = 1; i < t.length; i++) fv[i - 1] = Integer.parseInt(t[i]);
