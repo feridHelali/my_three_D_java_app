@@ -968,6 +968,16 @@ public final class SelfTest {
         check(poke.faceCount() > pokeFacesBefore, "poke faces increases face count");
         check(poke.vertexCount() > 4, "poke faces adds center vertices");
         checkNoDegenerate(poke, "poke result");
+
+        Mesh mk = new com.threedjava.mesh.Mesh();
+        mk.addVertex(new com.threedjava.math.Vec3(0,0,0));
+        mk.addVertex(new com.threedjava.math.Vec3(1,0,0));
+        mk.addVertex(new com.threedjava.math.Vec3(1,1,0));
+        mk.addVertex(new com.threedjava.math.Vec3(0,1,0));
+        for (com.threedjava.mesh.Vertex v : mk.vertices()) v.selected = true;
+        check(com.threedjava.mesh.MeshOps.makeFaceFromSelected(mk), "make face from selected vertices");
+        check(mk.faceCount() == 1, "make face creates one face");
+        checkNoDegenerate(mk, "make face result");
     }
 
     private static void checkNoDegenerate(Mesh m, String label) {
