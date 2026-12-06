@@ -703,6 +703,18 @@ public final class MainFrame extends JFrame {
 
     private void snapSelectionToGrid() {
         final double g = viewportPanel.snapGrid();
+        SceneObject active = scene.active();
+        if (scene.editMode() == com.threedjava.scene.EditMode.EDIT && active != null) {
+            applyMeshOp("Snap to Grid", m -> {
+                boolean any=false; for (com.threedjava.mesh.Vertex v: m.vertices()) if (v.selected) { any=true; break; }
+                for (com.threedjava.mesh.Vertex v: m.vertices()) {
+                    if (any && !v.selected) continue;
+                    com.threedjava.math.Vec3 p = v.position;
+                    v.position = new com.threedjava.math.Vec3(Math.round(p.x/g)*g, Math.round(p.y/g)*g, Math.round(p.z/g)*g);
+                }
+            });
+            return;
+        }
         final java.util.List<SceneObject> objs = new java.util.ArrayList<>(scene.selectedObjects());
         if (objs.isEmpty()) return;
         final java.util.List<com.threedjava.math.Vec3> before = new java.util.ArrayList<>();
