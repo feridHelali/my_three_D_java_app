@@ -192,8 +192,10 @@ public final class MainFrame extends JFrame {
         javax.swing.ActionMap oam = outliner.getActionMap();
         oim.put(javax.swing.KeyStroke.getKeyStroke(java.awt.event.KeyEvent.VK_DELETE, 0), "delObj");
         oim.put(javax.swing.KeyStroke.getKeyStroke(java.awt.event.KeyEvent.VK_F2, 0), "renObj");
+        oim.put(javax.swing.KeyStroke.getKeyStroke(java.awt.event.KeyEvent.VK_D, java.awt.event.InputEvent.SHIFT_DOWN_MASK), "dupObj");
         oam.put("delObj", new javax.swing.AbstractAction(){ public void actionPerformed(java.awt.event.ActionEvent e){ deleteSelected(); }});
         oam.put("renObj", new javax.swing.AbstractAction(){ public void actionPerformed(java.awt.event.ActionEvent e){ renameSelected(); }});
+        oam.put("dupObj", new javax.swing.AbstractAction(){ public void actionPerformed(java.awt.event.ActionEvent e){ duplicateSelected(); }});
         outliner.addMouseListener(new java.awt.event.MouseAdapter() {
             @Override public void mousePressed(java.awt.event.MouseEvent e) { maybe(e); }
             @Override public void mouseReleased(java.awt.event.MouseEvent e) { maybe(e); }
