@@ -237,17 +237,24 @@ public final class MainFrame extends JFrame {
         }));
         file.add(item("Open Scene...", KeyEvent.VK_O, InputEvent.CTRL_DOWN_MASK, e -> openScene()));
         file.add(item("Save Scene...", 0, 0, e -> saveScene()));
-        file.add(item("Import OBJ...", 0, 0, e -> importObj()));
-        file.add(item("Import STL...", 0, 0, e -> importStl()));
-        file.add(item("Import glTF (.gltf/.glb)...", 0, 0, e -> importGltf()));
-        file.add(item("Export OBJ...", KeyEvent.VK_S, InputEvent.CTRL_DOWN_MASK, e -> exportObj()));
-        file.add(item("Export STL...", 0, 0, e -> exportStl()));
-        file.add(item("Export glTF (.gltf)...", 0, 0, e -> exportGltf()));
-        file.add(item("Export glTF Scene...", 0, 0, e -> exportGltfScene()));
-        file.add(item("Export GLB Scene...", 0, 0, e -> exportGlbScene()));
-        file.add(item("Render PNG Sequence...", 0, 0, e -> renderPngSequence()));
-        file.add(item("Render MP4 (ffmpeg)...", 0, 0, e -> renderMp4()));
-        file.add(item("Render Current Frame (PNG)...", 0, 0, e -> renderCurrentFramePng()));
+        file.addSeparator();
+        JMenu fileImport = new JMenu("Import");
+        fileImport.add(item("OBJ...", 0, 0, e -> importObj()));
+        fileImport.add(item("STL...", 0, 0, e -> importStl()));
+        fileImport.add(item("glTF (.gltf/.glb)...", 0, 0, e -> importGltf()));
+        file.add(fileImport);
+        JMenu fileExport = new JMenu("Export");
+        fileExport.add(item("OBJ...", KeyEvent.VK_S, InputEvent.CTRL_DOWN_MASK, e -> exportObj()));
+        fileExport.add(item("STL...", 0, 0, e -> exportStl()));
+        fileExport.add(item("glTF (.gltf)...", 0, 0, e -> exportGltf()));
+        fileExport.add(item("glTF Scene...", 0, 0, e -> exportGltfScene()));
+        fileExport.add(item("GLB Scene...", 0, 0, e -> exportGlbScene()));
+        file.add(fileExport);
+        JMenu fileRender = new JMenu("Render");
+        fileRender.add(item("PNG Sequence...", 0, 0, e -> renderPngSequence()));
+        fileRender.add(item("MP4 (ffmpeg)...", 0, 0, e -> renderMp4()));
+        fileRender.add(item("Current Frame (PNG)...", 0, 0, e -> renderCurrentFramePng()));
+        file.add(fileRender);
         file.addSeparator();
         file.add(item("Exit", KeyEvent.VK_Q, InputEvent.CTRL_DOWN_MASK, e -> dispose()));
         bar.add(file);
@@ -280,100 +287,45 @@ public final class MainFrame extends JFrame {
         bar.add(add);
 
         JMenu mesh = new JMenu("Mesh");
-        mesh.add(meshItem("Extrude Face", "Extrude Face", m -> MeshOps.extrudeFace(m, firstFace(m), 0.25)));
-        mesh.add(meshItem("Inset Face", "Inset Face", m -> MeshOps.insetFace(m, firstFace(m), 0.15)));
-        mesh.add(item("Bevel Selected Faces...", 0, 0, e -> {
+
+        JMenu meshTools = new JMenu("Tools");
+        meshTools.add(meshItem("Extrude Face", "Extrude Face", m -> MeshOps.extrudeFace(m, firstFace(m), 0.25)));
+        meshTools.add(item("Extrude...", 0, 0, e -> viewportPanel.extrudeSelected()));
+        meshTools.add(meshItem("Inset Face", "Inset Face", m -> MeshOps.insetFace(m, firstFace(m), 0.15)));
+        meshTools.add(item("Inset...", 0, 0, e -> viewportPanel.insetSelectedFaces()));
+        meshTools.add(item("Bevel Selected Faces...", 0, 0, e -> {
             double amount = askDouble("Bevel amount", 0.1);
             double height = askDouble("Bevel height", 0.05);
             applyMeshOp("Bevel", m -> MeshOps.bevelSelectedFaces(m, amount, height));
         }));
-        mesh.add(meshItem("Subdivide", "Subdivide", MeshOps::subdivideSelectedFaces));
-        mesh.add(meshItem("Triangulate", "Triangulate", MeshOps::triangulate));
-        mesh.add(meshItem("Recalculate Normals", "Recalculate Normals", MeshOps::recalculateNormals));
-        mesh.add(meshItem("Flip Normals", "Flip Normals", MeshOps::flipNormals));
-        mesh.add(item("Extrude...", 0, 0, e -> viewportPanel.extrudeSelected()));
-        mesh.add(item("Inset...", 0, 0, e -> viewportPanel.insetSelectedFaces()));
-        mesh.add(item("Bevel...", 0, 0, e -> viewportPanel.bevelSelected()));
-        mesh.add(meshItem("Delete Loose Vertices", "Delete Loose", m -> com.threedjava.mesh.MeshOps.deleteLooseVertices(m)));
-        mesh.add(item("Weld by Distance...", 0, 0, e -> { SceneObject o=scene.active(); if(o==null) return; String sv=JOptionPane.showInputDialog(this,"Weld distance epsilon:","0.0001"); if(sv!=null){ try{ final double eps=Double.parseDouble(sv.trim()); applyMeshOp("Weld", m -> com.threedjava.mesh.MeshOps.weldByDistance(m, eps)); } catch(Exception ignored){} } }));
-        mesh.add(meshItem("Flip Normals", "Flip Normals", MeshOps::flipNormals));
-        mesh.add(item("Extrude...", 0, 0, e -> viewportPanel.extrudeSelected()));
-        mesh.add(item("Inset...", 0, 0, e -> viewportPanel.insetSelectedFaces()));
-        mesh.add(item("Bevel...", 0, 0, e -> viewportPanel.bevelSelected()));
-        mesh.add(meshItem("Recalculate Normals", "Recalculate Normals", MeshOps::recalculateNormals));
-        mesh.addSeparator();
-        mesh.add(meshItem("Mirror X", "Mirror X", m -> MeshOps.mirror(m, Axis.X, true)));
-        mesh.add(meshItem("Mirror Y", "Mirror Y", m -> MeshOps.mirror(m, Axis.Y, true)));
-        mesh.add(meshItem("Mirror Z", "Mirror Z", m -> MeshOps.mirror(m, Axis.Z, true)));
-        mesh.addSeparator();
-        mesh.add(item("Add Mirror Modifier (X)", 0, 0, e -> { SceneObject o=scene.active(); if(o!=null){ o.modifiers.add(new com.threedjava.mesh.MirrorModifier(com.threedjava.mesh.Axis.X)); viewportPanel.repaint(); refreshOutliner(); } }));
-        mesh.add(item("Add Mirror Modifier (Y)", 0, 0, e -> { SceneObject o=scene.active(); if(o!=null){ o.modifiers.add(new com.threedjava.mesh.MirrorModifier(com.threedjava.mesh.Axis.Y)); viewportPanel.repaint(); refreshOutliner(); } }));
-        mesh.add(item("Add Mirror Modifier (Z)", 0, 0, e -> { SceneObject o=scene.active(); if(o!=null){ o.modifiers.add(new com.threedjava.mesh.MirrorModifier(com.threedjava.mesh.Axis.Z)); viewportPanel.repaint(); refreshOutliner(); } }));
-        mesh.add(item("Add Subdivision Modifier (1)", 0, 0, e -> { SceneObject o=scene.active(); if(o!=null){ o.modifiers.add(new com.threedjava.mesh.SubdivisionModifier(1)); viewportPanel.repaint(); refreshOutliner(); } }));
-        mesh.add(item("Add Subsurf Modifier (Catmull-Clark, 1)", 0, 0, e -> { SceneObject o=scene.active(); if(o!=null){ com.threedjava.mesh.SubdivisionModifier sm=new com.threedjava.mesh.SubdivisionModifier(1); sm.catmullClark=true; o.modifiers.add(sm); viewportPanel.repaint(); refreshOutliner(); } }));
-        mesh.add(item("Add Array Modifier (3, +2X)", 0, 0, e -> { SceneObject o=scene.active(); if(o!=null){ o.modifiers.add(new com.threedjava.mesh.ArrayModifier(3, new com.threedjava.math.Vec3(2,0,0))); viewportPanel.repaint(); refreshOutliner(); } }));
-        mesh.add(item("Add Bevel Modifier (0.1)", 0, 0, e -> { SceneObject o=scene.active(); if(o!=null){ o.modifiers.add(new com.threedjava.mesh.BevelModifier(0.1, 0.0)); viewportPanel.repaint(); refreshOutliner(); } }));
-        mesh.add(item("Add Triangulate Modifier", 0, 0, e -> { SceneObject o=scene.active(); if(o!=null){ o.modifiers.add(new com.threedjava.mesh.TriangulateModifier()); viewportPanel.repaint(); refreshOutliner(); } }));
-        mesh.add(item("Add Solidify Modifier (0.1)", 0, 0, e -> { SceneObject o=scene.active(); if(o!=null){ o.modifiers.add(new com.threedjava.mesh.SolidifyModifier(0.1)); viewportPanel.repaint(); refreshOutliner(); } }));
-        mesh.add(item("Add Smooth Modifier (1,0.5)", 0, 0, e -> { SceneObject o=scene.active(); if(o!=null){ o.modifiers.add(new com.threedjava.mesh.SmoothModifier(1,0.5)); viewportPanel.repaint(); refreshOutliner(); } }));
-        mesh.add(item("Add Weld Modifier (0.0001)", 0, 0, e -> { SceneObject o=scene.active(); if(o!=null){ o.modifiers.add(new com.threedjava.mesh.WeldModifier(0.0001)); viewportPanel.repaint(); refreshOutliner(); } }));
-        mesh.add(item("Add Displace Modifier (0.2)", 0, 0, e -> { SceneObject o=scene.active(); if(o!=null){ o.modifiers.add(new com.threedjava.mesh.DisplaceModifier(0.2, 2.0)); viewportPanel.repaint(); refreshOutliner(); } }));
-        mesh.add(item("Add Decimate Modifier (0.5)", 0, 0, e -> { SceneObject o=scene.active(); if(o!=null){ o.modifiers.add(new com.threedjava.mesh.DecimateModifier(0.5)); viewportPanel.repaint(); refreshOutliner(); } }));
-        mesh.add(item("Manage Modifiers...", 0, 0, e -> manageModifiers()));
-        mesh.add(item("Apply Modifiers", 0, 0, e -> {
-            SceneObject o=scene.active(); if(o==null || o.modifiers.isEmpty()) return;
-            final com.threedjava.mesh.Mesh before = o.mesh.copy();
-            final java.util.List<com.threedjava.mesh.Modifier> mods = new java.util.ArrayList<>(o.modifiers);
-            commandStack.execute(new com.threedjava.edit.Command() {
-                public String name(){ return "Apply Modifiers"; }
-                public void execute(){ o.mesh = o.evaluatedMesh(); o.modifiers.clear(); refreshOutliner(); viewportPanel.repaint(); refreshProps(); }
-                public void undo(){ o.mesh = before.copy(); o.modifiers.clear(); o.modifiers.addAll(mods); refreshOutliner(); viewportPanel.repaint(); refreshProps(); }
+        meshTools.add(item("Bevel...", 0, 0, e -> viewportPanel.bevelSelected()));
+        meshTools.addSeparator();
+        meshTools.add(item("Loop Cut (selected edge)", 0, 0, e -> {
+            applyMeshOp("Loop Cut", m -> {
+                int seed = -1;
+                for (com.threedjava.mesh.Edge ed : m.edges()) if (ed.selected) { seed = ed.id; break; }
+                if (seed < 0 && m.edgeCount() > 0) seed = m.edges().get(0).id;
+                MeshOps.loopCut(m, seed);
             });
         }));
-        mesh.add(item("Clear Modifiers", 0, 0, e -> { SceneObject o=scene.active(); if(o!=null){ o.modifiers.clear(); viewportPanel.repaint(); refreshOutliner(); } }));
-        mesh.add(meshItem("Array", "Array", m -> MeshOps.array(m, 3, new com.threedjava.math.Vec3(2.5, 0, 0))));
-        mesh.add(meshItem("Merge by Distance", "Merge by Distance", m -> MeshOps.mergeVerticesByDistance(m, 1e-4)));
-        mesh.add(item("Apply Transform (All)", 0, 0, e -> applyTransformActive(true,true,true)));
-        mesh.add(item("Apply Location", 0, 0, e -> applyTransformActive(true,false,false)));
-        mesh.add(item("Apply Rotation", 0, 0, e -> applyTransformActive(false,true,false)));
-        mesh.add(item("Apply Scale", 0, 0, e -> applyTransformActive(false,false,true)));
-        mesh.addSeparator();
-        mesh.add(item("Origin to 3D Cursor", 0, 0, e -> {
-            SceneObject o=scene.active(); if(o==null) return;
-            final com.threedjava.mesh.Mesh before = o.mesh.copy();
-            final com.threedjava.math.Vec3 oldPos = o.transform.position;
-            final com.threedjava.math.Vec3 local = o.modelMatrix().inverse().transformPoint(scene.cursor().position);
-            commandStack.execute(new com.threedjava.edit.Command() {
-                public String name(){ return "Origin to Cursor"; }
-                public void execute(){ com.threedjava.mesh.MeshOps.originToPoint(o.mesh, local); o.transform.position = oldPos.add(new com.threedjava.scene.Transform(com.threedjava.math.Vec3.ZERO, o.transform.rotation, o.transform.scale).toMatrix().transformPoint(local)); o.mesh.rebuild(); refreshOutliner(); viewportPanel.repaint(); refreshProps(); }
-                public void undo(){ o.mesh = before.copy(); o.transform.position = oldPos; o.mesh.rebuild(); refreshOutliner(); viewportPanel.repaint(); refreshProps(); }
+        meshTools.add(item("Loop Cut (selected edge, slide)...", 0, 0, e -> {
+            double t = askDouble("Slide (0..1)", 0.5);
+            final double tt = t;
+            applyMeshOp("Loop Cut", m -> {
+                int seed=-1; for (com.threedjava.mesh.Edge ed:m.edges()) if(ed.selected){seed=ed.id;break;}
+                if(seed<0&&m.edgeCount()>0) seed=m.edges().get(0).id;
+                MeshOps.loopCut(m,seed,tt);
             });
         }));
-        mesh.add(item("Origin to Geometry", 0, 0, e -> {
-            SceneObject o = scene.active(); if (o == null) return;
-            final com.threedjava.mesh.Mesh before = o.mesh.copy();
-            final com.threedjava.math.Vec3 oldPos = o.transform.position;
-            final com.threedjava.math.Vec3 c = o.mesh.bounds().center();
-            commandStack.execute(new com.threedjava.edit.Command() {
-                public String name(){ return "Origin to Geometry"; }
-                public void execute(){ com.threedjava.mesh.MeshOps.originToGeometry(o.mesh); o.transform.position = oldPos.add(new com.threedjava.scene.Transform(com.threedjava.math.Vec3.ZERO, o.transform.rotation, o.transform.scale).toMatrix().transformPoint(c)); o.mesh.rebuild(); refreshOutliner(); viewportPanel.repaint(); refreshProps(); }
-                public void undo(){ o.mesh = before.copy(); o.transform.position = oldPos; o.mesh.rebuild(); refreshOutliner(); viewportPanel.repaint(); refreshProps(); }
-            });
+        meshTools.add(item("Knife Cut (Plane)...", 0, 0, e -> {
+            String axis = JOptionPane.showInputDialog(this, "Axis (X/Y/Z)", "X");
+            if (axis == null) return;
+            double offset = askDouble("Plane offset", 0.0);
+            com.threedjava.math.Vec3 n = "Y".equalsIgnoreCase(axis) ? new com.threedjava.math.Vec3(0,1,0) : "Z".equalsIgnoreCase(axis) ? new com.threedjava.math.Vec3(0,0,1) : new com.threedjava.math.Vec3(1,0,0);
+            com.threedjava.math.Vec3 p = n.mul(offset);
+            applyMeshOp("Knife Cut", m -> MeshOps.knifePlane(m, p, n));
         }));
-        mesh.addSeparator();
-        mesh.add(item("Boolean Union (MVP)", 0, 0, e -> booleanOp(com.threedjava.mesh.MeshOps.BooleanOp.UNION)));
-        mesh.add(item("Boolean Difference (MVP)", 0, 0, e -> booleanOp(com.threedjava.mesh.MeshOps.BooleanOp.DIFFERENCE)));
-        mesh.add(item("Boolean Intersect (MVP)", 0, 0, e -> booleanOp(com.threedjava.mesh.MeshOps.BooleanOp.INTERSECT)));
-        mesh.add(meshItem("Recalculate Normals", "Recalculate Normals", MeshOps::recalculateNormals));
-        mesh.add(meshItem("Triangulate", "Triangulate", MeshOps::triangulate));
-        mesh.add(meshItem("Recalculate Normals", "Recalculate Normals", MeshOps::recalculateNormals));
-        mesh.add(meshItem("Flip Normals", "Flip Normals", MeshOps::flipNormals));
-        mesh.add(item("Extrude...", 0, 0, e -> viewportPanel.extrudeSelected()));
-        mesh.add(item("Inset...", 0, 0, e -> viewportPanel.insetSelectedFaces()));
-        mesh.add(item("Bevel...", 0, 0, e -> viewportPanel.bevelSelected()));
-        mesh.add(meshItem("Delete Loose Vertices", "Delete Loose", m -> com.threedjava.mesh.MeshOps.deleteLooseVertices(m)));
-        mesh.add(item("Weld by Distance...", 0, 0, e -> { SceneObject o=scene.active(); if(o==null) return; String sv=JOptionPane.showInputDialog(this,"Weld distance epsilon:","0.0001"); if(sv!=null){ try{ final double eps=Double.parseDouble(sv.trim()); applyMeshOp("Weld", m -> com.threedjava.mesh.MeshOps.weldByDistance(m, eps)); } catch(Exception ignored){} } }));
-        mesh.add(item("Bisect (Plane at Selection)...", 0, 0, e -> {
+        meshTools.add(item("Bisect (Plane at Selection)...", 0, 0, e -> {
             SceneObject o = scene.active(); if (o==null) return;
             com.threedjava.math.Vec3 center = com.threedjava.math.Vec3.ZERO; int n=0;
             for (com.threedjava.mesh.Vertex v : o.mesh.vertices()) if (v.selected) { center = center.add(v.position); n++; }
@@ -385,33 +337,99 @@ public final class MainFrame extends JFrame {
             final com.threedjava.math.Vec3 p = center; final com.threedjava.math.Vec3 nn = nrm;
             applyMeshOp("Bisect", m -> MeshOps.knifePlane(m, p, nn, false));
         }));
-        mesh.add(item("Knife Cut (Plane)...", 0, 0, e -> {
-            String axis = JOptionPane.showInputDialog(this, "Axis (X/Y/Z)", "X");
-            if (axis == null) return;
-            double offset = askDouble("Plane offset", 0.0);
-            com.threedjava.math.Vec3 n = "Y".equalsIgnoreCase(axis) ? new com.threedjava.math.Vec3(0,1,0) : "Z".equalsIgnoreCase(axis) ? new com.threedjava.math.Vec3(0,0,1) : new com.threedjava.math.Vec3(1,0,0);
-            com.threedjava.math.Vec3 p = n.mul(offset);
-            applyMeshOp("Knife Cut", m -> MeshOps.knifePlane(m, p, n));
-        }));
-        mesh.add(item("Loop Cut (selected edge, slide)...", 0, 0, e -> {
-            double t = askDouble("Slide (0..1)", 0.5);
-            final double tt = t;
-            applyMeshOp("Loop Cut", m -> {
-                int seed=-1; for (com.threedjava.mesh.Edge ed:m.edges()) if(ed.selected){seed=ed.id;break;}
-                if(seed<0&&m.edgeCount()>0) seed=m.edges().get(0).id;
-                MeshOps.loopCut(m,seed,tt);
+        meshTools.add(meshItem("Bridge Selected Faces", "Bridge", MeshOps::bridgeSelectedFaces));
+        mesh.add(meshTools);
+
+        JMenu meshNormals = new JMenu("Normals");
+        meshNormals.add(meshItem("Recalculate Normals", "Recalculate Normals", MeshOps::recalculateNormals));
+        meshNormals.add(meshItem("Flip Normals", "Flip Normals", MeshOps::flipNormals));
+        mesh.add(meshNormals);
+
+        JMenu meshCleanup = new JMenu("Cleanup / Merge");
+        meshCleanup.add(meshItem("Merge Selected Vertices", "Merge Vertices", MeshOps::mergeSelectedVertices));
+        meshCleanup.add(meshItem("Merge by Distance", "Merge by Distance", m -> MeshOps.mergeVerticesByDistance(m, 1e-4)));
+        meshCleanup.add(item("Weld by Distance...", 0, 0, e -> { SceneObject o=scene.active(); if(o==null) return; String sv=JOptionPane.showInputDialog(this,"Weld distance epsilon:","0.0001"); if(sv!=null){ try{ final double eps=Double.parseDouble(sv.trim()); applyMeshOp("Weld", m -> com.threedjava.mesh.MeshOps.weldByDistance(m, eps)); } catch(Exception ignored){} } }));
+        meshCleanup.add(meshItem("Delete Loose Vertices", "Delete Loose", m -> com.threedjava.mesh.MeshOps.deleteLooseVertices(m)));
+        mesh.add(meshCleanup);
+
+        JMenu meshUtil = new JMenu("Utility");
+        meshUtil.add(meshItem("Subdivide", "Subdivide", MeshOps::subdivideSelectedFaces));
+        meshUtil.add(meshItem("Triangulate", "Triangulate", MeshOps::triangulate));
+        meshUtil.add(meshItem("Array", "Array", m -> MeshOps.array(m, 3, new com.threedjava.math.Vec3(2.5, 0, 0))));
+        meshUtil.addSeparator();
+        meshUtil.add(meshItem("Mirror X", "Mirror X", m -> MeshOps.mirror(m, Axis.X, true)));
+        meshUtil.add(meshItem("Mirror Y", "Mirror Y", m -> MeshOps.mirror(m, Axis.Y, true)));
+        meshUtil.add(meshItem("Mirror Z", "Mirror Z", m -> MeshOps.mirror(m, Axis.Z, true)));
+        meshUtil.addSeparator();
+        meshUtil.add(item("Separate Selected Faces", 0, 0, e -> separateSelected()));
+        meshUtil.add(item("Join Selected Objects", 0, 0, e -> joinSelected()));
+        mesh.add(meshUtil);
+
+        JMenu meshMods = new JMenu("Modifiers");
+        JMenu addMod = new JMenu("Add");
+        addMod.add(item("Mirror Modifier (X)", 0, 0, e -> { SceneObject o=scene.active(); if(o!=null){ o.modifiers.add(new com.threedjava.mesh.MirrorModifier(com.threedjava.mesh.Axis.X)); viewportPanel.repaint(); refreshOutliner(); } }));
+        addMod.add(item("Mirror Modifier (Y)", 0, 0, e -> { SceneObject o=scene.active(); if(o!=null){ o.modifiers.add(new com.threedjava.mesh.MirrorModifier(com.threedjava.mesh.Axis.Y)); viewportPanel.repaint(); refreshOutliner(); } }));
+        addMod.add(item("Mirror Modifier (Z)", 0, 0, e -> { SceneObject o=scene.active(); if(o!=null){ o.modifiers.add(new com.threedjava.mesh.MirrorModifier(com.threedjava.mesh.Axis.Z)); viewportPanel.repaint(); refreshOutliner(); } }));
+        addMod.add(item("Subdivision Modifier (1)", 0, 0, e -> { SceneObject o=scene.active(); if(o!=null){ o.modifiers.add(new com.threedjava.mesh.SubdivisionModifier(1)); viewportPanel.repaint(); refreshOutliner(); } }));
+        addMod.add(item("Subsurf Modifier (Catmull-Clark, 1)", 0, 0, e -> { SceneObject o=scene.active(); if(o!=null){ com.threedjava.mesh.SubdivisionModifier sm=new com.threedjava.mesh.SubdivisionModifier(1); sm.catmullClark=true; o.modifiers.add(sm); viewportPanel.repaint(); refreshOutliner(); } }));
+        addMod.add(item("Array Modifier (3, +2X)", 0, 0, e -> { SceneObject o=scene.active(); if(o!=null){ o.modifiers.add(new com.threedjava.mesh.ArrayModifier(3, new com.threedjava.math.Vec3(2,0,0))); viewportPanel.repaint(); refreshOutliner(); } }));
+        addMod.add(item("Bevel Modifier (0.1)", 0, 0, e -> { SceneObject o=scene.active(); if(o!=null){ o.modifiers.add(new com.threedjava.mesh.BevelModifier(0.1, 0.0)); viewportPanel.repaint(); refreshOutliner(); } }));
+        addMod.add(item("Triangulate Modifier", 0, 0, e -> { SceneObject o=scene.active(); if(o!=null){ o.modifiers.add(new com.threedjava.mesh.TriangulateModifier()); viewportPanel.repaint(); refreshOutliner(); } }));
+        addMod.add(item("Solidify Modifier (0.1)", 0, 0, e -> { SceneObject o=scene.active(); if(o!=null){ o.modifiers.add(new com.threedjava.mesh.SolidifyModifier(0.1)); viewportPanel.repaint(); refreshOutliner(); } }));
+        addMod.add(item("Smooth Modifier (1,0.5)", 0, 0, e -> { SceneObject o=scene.active(); if(o!=null){ o.modifiers.add(new com.threedjava.mesh.SmoothModifier(1,0.5)); viewportPanel.repaint(); refreshOutliner(); } }));
+        addMod.add(item("Weld Modifier (0.0001)", 0, 0, e -> { SceneObject o=scene.active(); if(o!=null){ o.modifiers.add(new com.threedjava.mesh.WeldModifier(0.0001)); viewportPanel.repaint(); refreshOutliner(); } }));
+        addMod.add(item("Displace Modifier (0.2)", 0, 0, e -> { SceneObject o=scene.active(); if(o!=null){ o.modifiers.add(new com.threedjava.mesh.DisplaceModifier(0.2, 2.0)); viewportPanel.repaint(); refreshOutliner(); } }));
+        addMod.add(item("Decimate Modifier (0.5)", 0, 0, e -> { SceneObject o=scene.active(); if(o!=null){ o.modifiers.add(new com.threedjava.mesh.DecimateModifier(0.5)); viewportPanel.repaint(); refreshOutliner(); } }));
+        meshMods.add(addMod);
+        meshMods.add(item("Manage Modifiers...", 0, 0, e -> manageModifiers()));
+        meshMods.add(item("Apply Modifiers", 0, 0, e -> {
+            SceneObject o=scene.active(); if(o==null || o.modifiers.isEmpty()) return;
+            final com.threedjava.mesh.Mesh before = o.mesh.copy();
+            final java.util.List<com.threedjava.mesh.Modifier> mods = new java.util.ArrayList<>(o.modifiers);
+            commandStack.execute(new com.threedjava.edit.Command() {
+                public String name(){ return "Apply Modifiers"; }
+                public void execute(){ o.mesh = o.evaluatedMesh(); o.modifiers.clear(); refreshOutliner(); viewportPanel.repaint(); refreshProps(); }
+                public void undo(){ o.mesh = before.copy(); o.modifiers.clear(); o.modifiers.addAll(mods); refreshOutliner(); viewportPanel.repaint(); refreshProps(); }
             });
         }));
-        mesh.add(meshItem("Loop Cut (selected edge)", "Loop Cut", m -> {
-            int seed = -1;
-            for (com.threedjava.mesh.Edge e : m.edges()) if (e.selected) { seed = e.id; break; }
-            if (seed < 0 && m.edgeCount() > 0) seed = m.edges().get(0).id;
-            MeshOps.loopCut(m, seed);
+        meshMods.add(item("Clear Modifiers", 0, 0, e -> { SceneObject o=scene.active(); if(o!=null){ o.modifiers.clear(); viewportPanel.repaint(); refreshOutliner(); } }));
+        mesh.add(meshMods);
+
+        JMenu meshTransform = new JMenu("Transform / Origin");
+        meshTransform.add(item("Apply Transform (All)", 0, 0, e -> applyTransformActive(true,true,true)));
+        meshTransform.add(item("Apply Location", 0, 0, e -> applyTransformActive(true,false,false)));
+        meshTransform.add(item("Apply Rotation", 0, 0, e -> applyTransformActive(false,true,false)));
+        meshTransform.add(item("Apply Scale", 0, 0, e -> applyTransformActive(false,false,true)));
+        meshTransform.addSeparator();
+        meshTransform.add(item("Origin to 3D Cursor", 0, 0, e -> {
+            SceneObject o=scene.active(); if(o==null) return;
+            final com.threedjava.mesh.Mesh before = o.mesh.copy();
+            final com.threedjava.math.Vec3 oldPos = o.transform.position;
+            final com.threedjava.math.Vec3 local = o.modelMatrix().inverse().transformPoint(scene.cursor().position);
+            commandStack.execute(new com.threedjava.edit.Command() {
+                public String name(){ return "Origin to Cursor"; }
+                public void execute(){ com.threedjava.mesh.MeshOps.originToPoint(o.mesh, local); o.transform.position = oldPos.add(new com.threedjava.scene.Transform(com.threedjava.math.Vec3.ZERO, o.transform.rotation, o.transform.scale).toMatrix().transformPoint(local)); o.mesh.rebuild(); refreshOutliner(); viewportPanel.repaint(); refreshProps(); }
+                public void undo(){ o.mesh = before.copy(); o.transform.position = oldPos; o.mesh.rebuild(); refreshOutliner(); viewportPanel.repaint(); refreshProps(); }
+            });
         }));
-        mesh.add(meshItem("Merge Selected Vertices", "Merge Vertices", MeshOps::mergeSelectedVertices));
-        mesh.add(meshItem("Bridge Selected Faces", "Bridge", MeshOps::bridgeSelectedFaces));
-        mesh.add(item("Separate Selected Faces", 0, 0, e -> separateSelected()));
-        mesh.add(item("Join Selected Objects", 0, 0, e -> joinSelected()));
+        meshTransform.add(item("Origin to Geometry", 0, 0, e -> {
+            SceneObject o = scene.active(); if (o == null) return;
+            final com.threedjava.mesh.Mesh before = o.mesh.copy();
+            final com.threedjava.math.Vec3 oldPos = o.transform.position;
+            final com.threedjava.math.Vec3 c = o.mesh.bounds().center();
+            commandStack.execute(new com.threedjava.edit.Command() {
+                public String name(){ return "Origin to Geometry"; }
+                public void execute(){ com.threedjava.mesh.MeshOps.originToGeometry(o.mesh); o.transform.position = oldPos.add(new com.threedjava.scene.Transform(com.threedjava.math.Vec3.ZERO, o.transform.rotation, o.transform.scale).toMatrix().transformPoint(c)); o.mesh.rebuild(); refreshOutliner(); viewportPanel.repaint(); refreshProps(); }
+                public void undo(){ o.mesh = before.copy(); o.transform.position = oldPos; o.mesh.rebuild(); refreshOutliner(); viewportPanel.repaint(); refreshProps(); }
+            });
+        }));
+        mesh.add(meshTransform);
+
+        JMenu meshBoolean = new JMenu("Boolean (MVP)");
+        meshBoolean.add(item("Union", 0, 0, e -> booleanOp(com.threedjava.mesh.MeshOps.BooleanOp.UNION)));
+        meshBoolean.add(item("Difference", 0, 0, e -> booleanOp(com.threedjava.mesh.MeshOps.BooleanOp.DIFFERENCE)));
+        meshBoolean.add(item("Intersect", 0, 0, e -> booleanOp(com.threedjava.mesh.MeshOps.BooleanOp.INTERSECT)));
+        mesh.add(meshBoolean);
         bar.add(mesh);
 
         JMenu view = new JMenu("View");
