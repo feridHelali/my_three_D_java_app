@@ -229,6 +229,8 @@ public final class MainFrame extends JFrame {
             commandStack.clear();
             if (timelinePanel != null) { timelinePanel.animation.tracks().clear(); timelinePanel.stop(); timelinePanel.repaint(); if (timelinePanel.dopeSheet!=null) timelinePanel.dopeSheet.repaint(); if (timelinePanel.graphEditor!=null) timelinePanel.graphEditor.repaint(); }
             solarBodies.clear();
+            scene.addPrimitive(com.threedjava.mesh.PrimitiveType.CUBE, "Cube");
+            scene.frameAll();
             refreshOutliner();
             refreshProps();
             viewportPanel.repaint();
