@@ -800,6 +800,14 @@ public final class ViewportPanel extends JPanel {
         }
         g0.drawImage(img, 0, 0, null);
         if (g0 instanceof java.awt.Graphics2D g2) {
+            SceneObject ao = scene.active();
+            if (ao != null) {
+                g2.setColor(new java.awt.Color(200,200,200,180));
+                String mode = scene.editMode().name();
+                String em = scene.editMode()==com.threedjava.scene.EditMode.EDIT ? " " + scene.elementMode().name() : "";
+                int y = (transforming != null) ? getHeight() - 24 : getHeight() - 10;
+                g2.drawString(ao.name + " | " + mode + em + " | V:" + ao.mesh.vertexCount() + " E:" + ao.mesh.edgeCount() + " F:" + ao.mesh.faceCount(), 10, y);
+            }
             gizmo.render(g2, w, h, scene.camera());
             if (boxSelecting) {
                 int minX = Math.min(boxX1, boxX2), maxX = Math.max(boxX1, boxX2);
