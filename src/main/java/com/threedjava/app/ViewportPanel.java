@@ -820,9 +820,11 @@ public final class ViewportPanel extends JPanel {
                 g2.fillOval(knifeX0-3, knifeY0-3, 6, 6);
                 g2.fillOval(knifeX1-3, knifeY1-3, 6, 6);
             }
-            if (transforming != null && numericInput.length() > 0) {
+            if (transforming != null) {
                 g2.setColor(new java.awt.Color(255, 255, 120));
-                g2.drawString("Value: " + numericInput, 10, getHeight() - 10);
+                String ax = transforming.axis() == null ? "" : " axis=" + transforming.axis();
+                String val = numericInput.length() > 0 ? " value=" + numericInput : "";
+                g2.drawString(transforming.mode() + ax + val + "  (LMB/Enter confirm, RMB/Esc cancel)", 10, getHeight() - 10);
             }
         }
     }
