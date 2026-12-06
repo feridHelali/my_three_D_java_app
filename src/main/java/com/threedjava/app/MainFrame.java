@@ -419,8 +419,7 @@ public final class MainFrame extends JFrame {
         view.add(item("Perspective", 0, 0, e -> { scene.camera().orthographic = false; viewportPanel.repaint(); }));
         view.add(item("Orthographic", 0, 0, e -> { scene.camera().orthographic = true; viewportPanel.repaint(); }));
         view.addSeparator();
-        view.add(item("Toggle Grid", 0, 0, e -> { viewportPanel.renderer().style.grid ^= true; viewportPanel.repaint(); }));
-        view.add(item("Toggle Flat Fill (unlit)", 0, 0, e -> { viewportPanel.renderer().style.flatFill ^= true; viewportPanel.repaint(); }));
+        view.add(item("Toggle Flat Fill (unlit)", 0, 0, e -> { viewportPanel.renderer().style.flatFill = !viewportPanel.renderer().style.flatFill; viewportPanel.repaint(); }));
         view.addSeparator();
         JMenu themeMenu = new JMenu("Theme");
         for (Theme t : Theme.values()) {
