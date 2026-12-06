@@ -264,6 +264,7 @@ public final class MainFrame extends JFrame {
         edit.add(item("Select All", KeyEvent.VK_A, InputEvent.CTRL_DOWN_MASK, e -> { selectAllContext(); viewportPanel.repaint(); }));
         edit.add(item("Clear Selection", KeyEvent.VK_A, InputEvent.CTRL_DOWN_MASK | InputEvent.SHIFT_DOWN_MASK, e -> { clearSelectionContext(); viewportPanel.repaint(); }));
         edit.add(item("Invert Selection", KeyEvent.VK_I, InputEvent.CTRL_DOWN_MASK, e -> { invertSelectionContext(); viewportPanel.repaint(); }));
+        edit.add(item("Select Linked (Ctrl+L)", 0, 0, e -> { SceneObject o=scene.active(); if(o!=null){ com.threedjava.mesh.MeshOps.selectLinked(o.mesh); viewportPanel.repaint(); } }));
         bar.add(edit);
 
         JMenu add = new JMenu("Add");
