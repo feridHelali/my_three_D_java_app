@@ -1032,6 +1032,16 @@ public final class MeshOps {
         return ring.size();
     }
 
+    /** Randomly select vertices by ratio (0..1). */
+    public static void selectRandom(Mesh mesh, double ratio, long seed) {
+        mesh.rebuild();
+        java.util.Random r = new java.util.Random(seed);
+        ratio = Math.max(0, Math.min(1, ratio));
+        for (Vertex v : mesh.vertices()) v.selected = r.nextDouble() < ratio;
+        for (Edge e : mesh.edges()) e.selected = mesh.vertex(e.a).selected && mesh.vertex(e.b).selected;
+        for (Face f : mesh.faces()) { boolean all=true; for (int vid:f.verts) if(!mesh.vertex(vid).selected){all=false;break;} f.selected=all; }
+    }
+
     /** Select non-manifold edges (boundary or >2 faces) and loose vertices. */
     public static int selectNonManifold(Mesh mesh) {
         mesh.rebuild();
