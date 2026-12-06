@@ -264,27 +264,69 @@ public final class MainFrame extends JFrame {
         edit.add(item("Redo", KeyEvent.VK_Y, InputEvent.CTRL_DOWN_MASK, e -> { viewportPanel.redo(); }));
         edit.add(item("Redo (Ctrl+Shift+Z)", KeyEvent.VK_Z, InputEvent.CTRL_DOWN_MASK | InputEvent.SHIFT_DOWN_MASK, e -> { viewportPanel.redo(); }));
         edit.addSeparator();
-        edit.add(item("Rename...", KeyEvent.VK_F2, 0, e -> renameSelected()));
         edit.add(item("Duplicate", KeyEvent.VK_D, InputEvent.SHIFT_DOWN_MASK, e -> duplicateSelected()));
-        edit.add(item("Set Transform...", 0, 0, e -> setTransformDialog()));
         edit.add(item("Delete", KeyEvent.VK_X, 0, e -> deleteSelected()));
+        edit.add(item("Rename...", KeyEvent.VK_F2, 0, e -> renameSelected()));
+        edit.addSeparator();
         edit.add(item("Select All", KeyEvent.VK_A, InputEvent.CTRL_DOWN_MASK, e -> { selectAllContext(); viewportPanel.repaint(); }));
         edit.add(item("Clear Selection", KeyEvent.VK_A, InputEvent.CTRL_DOWN_MASK | InputEvent.SHIFT_DOWN_MASK, e -> { clearSelectionContext(); viewportPanel.repaint(); }));
         edit.add(item("Invert Selection", KeyEvent.VK_I, InputEvent.CTRL_DOWN_MASK, e -> { invertSelectionContext(); viewportPanel.repaint(); }));
-        edit.add(item("Select Linked (Ctrl+L)", 0, 0, e -> { SceneObject o=scene.active(); if(o!=null){ com.threedjava.mesh.MeshOps.selectLinked(o.mesh); viewportPanel.repaint(); } }));
         bar.add(edit);
 
         JMenu add = new JMenu("Add");
+        JMenu addMesh = new JMenu("Mesh");
         for (PrimitiveType t : PrimitiveType.values()) {
-            add.add(item(t.label(), 0, 0, e -> addPrimitive(t)));
+            addMesh.add(item(t.label(), 0, 0, e -> addPrimitive(t)));
         }
-        add.addSeparator();
-        add.add(item("Two Atoms (12 electrons each)", 0, 0, e -> addTwoAtoms()));
-        add.add(item("Solar System Demo", 0, 0, e -> addSolarSystemDemo()));
-        add.add(item("Bake Solar System to Keyframes", 0, 0, e -> bakeSolarSystemKeyframes()));
+        add.add(addMesh);
+        JMenu addDemo = new JMenu("Demo");
+        addDemo.add(item("Two Atoms (12 electrons each)", 0, 0, e -> addTwoAtoms()));
+        addDemo.add(item("Solar System Demo", 0, 0, e -> addSolarSystemDemo()));
+        addDemo.add(item("Bake Solar System to Keyframes", 0, 0, e -> bakeSolarSystemKeyframes()));
+        add.add(addDemo);
         // Blender Shift+A
         add.setMnemonic(KeyEvent.VK_A);
         bar.add(add);
+
+        JMenu objectMenu = new JMenu("Object");
+        objectMenu.add(item("Set Transform...", 0, 0, e -> setTransformDialog()));
+        JMenu objApply = new JMenu("Apply Transform");
+        objApply.add(item("Apply All", 0, 0, e -> applyTransformActive(true,true,true)));
+        objApply.add(item("Apply Location", 0, 0, e -> applyTransformActive(true,false,false)));
+        objApply.add(item("Apply Rotation", 0, 0, e -> applyTransformActive(false,true,false)));
+        objApply.add(item("Apply Scale", 0, 0, e -> applyTransformActive(false,false,true)));
+        objectMenu.add(objApply);
+        JMenu objOrigin = new JMenu("Origin");
+        objOrigin.add(item("Origin to Geometry", 0, 0, e -> {
+            SceneObject o = scene.active(); if (o == null) return;
+            final com.threedjava.mesh.Mesh before = o.mesh.copy();
+            final com.threedjava.math.Vec3 oldPos = o.transform.position;
+            final com.threedjava.math.Vec3 c = o.mesh.bounds().center();
+            commandStack.execute(new com.threedjava.edit.Command() {
+                public String name(){ return "Origin to Geometry"; }
+                public void execute(){ com.threedjava.mesh.MeshOps.originToGeometry(o.mesh); o.transform.position = oldPos.add(new com.threedjava.scene.Transform(com.threedjava.math.Vec3.ZERO, o.transform.rotation, o.transform.scale).toMatrix().transformPoint(c)); o.mesh.rebuild(); refreshOutliner(); viewportPanel.repaint(); refreshProps(); }
+                public void undo(){ o.mesh = before.copy(); o.transform.position = oldPos; o.mesh.rebuild(); refreshOutliner(); viewportPanel.repaint(); refreshProps(); }
+            });
+        }));
+        objOrigin.add(item("Origin to 3D Cursor", 0, 0, e -> {
+            SceneObject o=scene.active(); if(o==null) return;
+            final com.threedjava.mesh.Mesh before = o.mesh.copy();
+            final com.threedjava.math.Vec3 oldPos = o.transform.position;
+            final com.threedjava.math.Vec3 local = o.modelMatrix().inverse().transformPoint(scene.cursor().position);
+            commandStack.execute(new com.threedjava.edit.Command() {
+                public String name(){ return "Origin to Cursor"; }
+                public void execute(){ com.threedjava.mesh.MeshOps.originToPoint(o.mesh, local); o.transform.position = oldPos.add(new com.threedjava.scene.Transform(com.threedjava.math.Vec3.ZERO, o.transform.rotation, o.transform.scale).toMatrix().transformPoint(local)); o.mesh.rebuild(); refreshOutliner(); viewportPanel.repaint(); refreshProps(); }
+                public void undo(){ o.mesh = before.copy(); o.transform.position = oldPos; o.mesh.rebuild(); refreshOutliner(); viewportPanel.repaint(); refreshProps(); }
+            });
+        }));
+        objectMenu.add(objOrigin);
+        JMenu objShade = new JMenu("Shading");
+        objShade.add(item("Smooth", 0, 0, e -> { SceneObject o=scene.active(); if(o!=null){ o.smoothShading=true; viewportPanel.repaint(); refreshProps(); } }));
+        objShade.add(item("Flat", 0, 0, e -> { SceneObject o=scene.active(); if(o!=null){ o.smoothShading=false; viewportPanel.repaint(); refreshProps(); } }));
+        objectMenu.add(objShade);
+        objectMenu.addSeparator();
+        objectMenu.add(item("Join Selected Objects", 0, 0, e -> joinSelected()));
+        bar.add(objectMenu);
 
         JMenu mesh = new JMenu("Mesh");
 
@@ -362,7 +404,6 @@ public final class MainFrame extends JFrame {
         meshUtil.add(meshItem("Mirror Z", "Mirror Z", m -> MeshOps.mirror(m, Axis.Z, true)));
         meshUtil.addSeparator();
         meshUtil.add(item("Separate Selected Faces", 0, 0, e -> separateSelected()));
-        meshUtil.add(item("Join Selected Objects", 0, 0, e -> joinSelected()));
         mesh.add(meshUtil);
 
         JMenu meshMods = new JMenu("Modifiers");
@@ -395,35 +436,6 @@ public final class MainFrame extends JFrame {
         meshMods.add(item("Clear Modifiers", 0, 0, e -> { SceneObject o=scene.active(); if(o!=null){ o.modifiers.clear(); viewportPanel.repaint(); refreshOutliner(); } }));
         mesh.add(meshMods);
 
-        JMenu meshTransform = new JMenu("Transform / Origin");
-        meshTransform.add(item("Apply Transform (All)", 0, 0, e -> applyTransformActive(true,true,true)));
-        meshTransform.add(item("Apply Location", 0, 0, e -> applyTransformActive(true,false,false)));
-        meshTransform.add(item("Apply Rotation", 0, 0, e -> applyTransformActive(false,true,false)));
-        meshTransform.add(item("Apply Scale", 0, 0, e -> applyTransformActive(false,false,true)));
-        meshTransform.addSeparator();
-        meshTransform.add(item("Origin to 3D Cursor", 0, 0, e -> {
-            SceneObject o=scene.active(); if(o==null) return;
-            final com.threedjava.mesh.Mesh before = o.mesh.copy();
-            final com.threedjava.math.Vec3 oldPos = o.transform.position;
-            final com.threedjava.math.Vec3 local = o.modelMatrix().inverse().transformPoint(scene.cursor().position);
-            commandStack.execute(new com.threedjava.edit.Command() {
-                public String name(){ return "Origin to Cursor"; }
-                public void execute(){ com.threedjava.mesh.MeshOps.originToPoint(o.mesh, local); o.transform.position = oldPos.add(new com.threedjava.scene.Transform(com.threedjava.math.Vec3.ZERO, o.transform.rotation, o.transform.scale).toMatrix().transformPoint(local)); o.mesh.rebuild(); refreshOutliner(); viewportPanel.repaint(); refreshProps(); }
-                public void undo(){ o.mesh = before.copy(); o.transform.position = oldPos; o.mesh.rebuild(); refreshOutliner(); viewportPanel.repaint(); refreshProps(); }
-            });
-        }));
-        meshTransform.add(item("Origin to Geometry", 0, 0, e -> {
-            SceneObject o = scene.active(); if (o == null) return;
-            final com.threedjava.mesh.Mesh before = o.mesh.copy();
-            final com.threedjava.math.Vec3 oldPos = o.transform.position;
-            final com.threedjava.math.Vec3 c = o.mesh.bounds().center();
-            commandStack.execute(new com.threedjava.edit.Command() {
-                public String name(){ return "Origin to Geometry"; }
-                public void execute(){ com.threedjava.mesh.MeshOps.originToGeometry(o.mesh); o.transform.position = oldPos.add(new com.threedjava.scene.Transform(com.threedjava.math.Vec3.ZERO, o.transform.rotation, o.transform.scale).toMatrix().transformPoint(c)); o.mesh.rebuild(); refreshOutliner(); viewportPanel.repaint(); refreshProps(); }
-                public void undo(){ o.mesh = before.copy(); o.transform.position = oldPos; o.mesh.rebuild(); refreshOutliner(); viewportPanel.repaint(); refreshProps(); }
-            });
-        }));
-        mesh.add(meshTransform);
 
         JMenu meshBoolean = new JMenu("Boolean (MVP)");
         meshBoolean.add(item("Union", 0, 0, e -> booleanOp(com.threedjava.mesh.MeshOps.BooleanOp.UNION)));
