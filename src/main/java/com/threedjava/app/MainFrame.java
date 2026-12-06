@@ -380,6 +380,7 @@ public final class MainFrame extends JFrame {
             applyMeshOp("Bisect", m -> MeshOps.knifePlane(m, p, nn, false));
         }));
         meshTools.add(meshItem("Bridge Selected Faces", "Bridge", MeshOps::bridgeSelectedFaces));
+        meshTools.add(meshItem("Poke Faces", "Poke Faces", com.threedjava.mesh.MeshOps::pokeSelectedFaces));
         mesh.add(meshTools);
 
         JMenu meshNormals = new JMenu("Normals");
@@ -407,6 +408,12 @@ public final class MainFrame extends JFrame {
         meshUtil.add(item("Smooth Vertices...", 0, 0, e -> { SceneObject o=scene.active(); if(o==null) return; String sv=JOptionPane.showInputDialog(this,"Smooth iterations,factor:","1,0.5"); if(sv!=null){ try{ String[] p=sv.split(","); final int it=Integer.parseInt(p[0].trim()); final double f=p.length>1?Double.parseDouble(p[1].trim()):0.5; applyMeshOp("Smooth Vertices", m -> com.threedjava.mesh.MeshOps.smoothVertices(m,it,f)); } catch(Exception ignored){} } }));
         meshUtil.add(item("Shrink/Fatten...", 0, 0, e -> { SceneObject o=scene.active(); if(o==null) return; String sv=JOptionPane.showInputDialog(this,"Shrink/Fatten amount:","0.1"); if(sv!=null){ try{ final double a=Double.parseDouble(sv.trim()); applyMeshOp("Shrink/Fatten", m -> com.threedjava.mesh.MeshOps.shrinkFatten(m,a)); } catch(Exception ignored){} } }));
         meshUtil.add(item("Decimate...", 0, 0, e -> { SceneObject o=scene.active(); if(o==null) return; String sv=JOptionPane.showInputDialog(this,"Decimate ratio (0.1..1):","0.5"); if(sv!=null){ try{ final double r=Double.parseDouble(sv.trim()); applyMeshOp("Decimate", m -> com.threedjava.mesh.MeshOps.decimate(m,r)); } catch(Exception ignored){} } }));
+        meshUtil.add(item("Edge/Vertex Slide...", 0, 0, e -> { SceneObject o=scene.active(); if(o==null) return; String sv=JOptionPane.showInputDialog(this,"Slide factor (-1..1):","0.1"); if(sv!=null){ try{ final double f=Double.parseDouble(sv.trim()); applyMeshOp("Edge Slide", m -> com.threedjava.mesh.MeshOps.edgeSlideSelected(m,f)); } catch(Exception ignored){} } }));
+        meshUtil.addSeparator();
+        JMenu uv = new JMenu("UV");
+        uv.add(meshItem("Project Planar XY", "UV Planar XY", m -> com.threedjava.mesh.MeshOps.uvProjectPlanarXY(m, 1.0)));
+        uv.add(meshItem("Project Box", "UV Box", m -> com.threedjava.mesh.MeshOps.uvProjectBox(m, 1.0)));
+        meshUtil.add(uv);
         meshUtil.addSeparator();
         meshUtil.add(item("Separate Selected Faces", 0, 0, e -> separateSelected()));
         mesh.add(meshUtil);
