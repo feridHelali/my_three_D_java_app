@@ -372,6 +372,8 @@ public final class MainFrame extends JFrame {
         view.add(item("Frame All", KeyEvent.VK_F, 0, e -> viewportPanel.frameAll()));
         view.add(item("Reset Camera", 0, 0, e -> { scene.camera().reset(); viewportPanel.repaint(); }));
         view.add(item("Toggle Backface Culling", 0, 0, e -> { viewportPanel.renderer().style.backfaceCulling = !viewportPanel.renderer().style.backfaceCulling; viewportPanel.repaint(); }));
+        view.add(item("Shade Smooth (Active)", 0, 0, e -> { SceneObject o=scene.active(); if(o!=null){ o.smoothShading=true; viewportPanel.repaint(); refreshProps(); } }));
+        view.add(item("Shade Flat (Active)", 0, 0, e -> { SceneObject o=scene.active(); if(o!=null){ o.smoothShading=false; viewportPanel.repaint(); refreshProps(); } }));
         view.addSeparator();
         view.add(item("Perspective", 0, 0, e -> { scene.camera().orthographic = false; viewportPanel.repaint(); }));
         view.add(item("Orthographic", 0, 0, e -> { scene.camera().orthographic = true; viewportPanel.repaint(); }));
@@ -446,6 +448,8 @@ public final class MainFrame extends JFrame {
         view.add(item("Toggle Smooth/Flat Shading (Global)", 0, 0, e -> { viewportPanel.renderer().style.smoothShading = !viewportPanel.renderer().style.smoothShading; viewportPanel.repaint(); }));
         view.add(item("Toggle Object Smooth Shading", 0, 0, e -> { SceneObject o = scene.active(); if (o!=null){ o.smoothShading=!o.smoothShading; viewportPanel.repaint(); refreshProps(); } }));
         view.add(item("Toggle Backface Culling", 0, 0, e -> { viewportPanel.renderer().style.backfaceCulling = !viewportPanel.renderer().style.backfaceCulling; viewportPanel.repaint(); }));
+        view.add(item("Shade Smooth (Active)", 0, 0, e -> { SceneObject o=scene.active(); if(o!=null){ o.smoothShading=true; viewportPanel.repaint(); refreshProps(); } }));
+        view.add(item("Shade Flat (Active)", 0, 0, e -> { SceneObject o=scene.active(); if(o!=null){ o.smoothShading=false; viewportPanel.repaint(); refreshProps(); } }));
         view.add(item("Toggle Shadows (S11)", 0, 0, e -> { viewportPanel.renderer().style.shadows = !viewportPanel.renderer().style.shadows; viewportPanel.repaint(); }));
         view.add(item("Show/Hide Orbit Lines", 0, 0, e -> { toggleOrbitLines(); viewportPanel.repaint(); }));
         view.add(item("Toggle Snap (Shift+S)", 0, 0, e -> { viewportPanel.toggleSnap(); viewportPanel.repaint(); }));
