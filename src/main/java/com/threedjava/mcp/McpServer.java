@@ -178,6 +178,8 @@ public final class McpServer {
         tools.add(tool("render_png_sequence", "Render scene frames to PNG sequence folder", schema(Map.of("path", prop("string", "output dir"), "start", prop("integer",""), "end", prop("integer",""), "width", prop("integer",""), "height", prop("integer","")))));
         tools.add(tool("render_mp4", "Render scene to MP4 via ffmpeg (fallback: PNGs)", schema(Map.of("path", prop("string", "output mp4"), "start", prop("integer",""), "end", prop("integer",""), "width", prop("integer",""), "height", prop("integer","")))));
         tools.add(tool("set_camera", "Set camera (distance/yaw/pitch/target)", schema(Map.of("distance", prop("number",""), "yaw", prop("number",""), "pitch", prop("number",""), "tx", prop("number",""), "ty", prop("number",""), "tz", prop("number","")))));
+        tools.add(tool("frame_all", "Frame camera to all visible objects", schema(Map.of())));
+        tools.add(tool("frame_selected", "Frame camera to selected object bounds", schema(Map.of("object", prop("string","optional object name; defaults to active/selected")))));
         tools.add(tool("set_object_visible", "Show/hide object by name", schema(Map.of("object", prop("string",""), "visible", prop("boolean","")))));
         tools.add(tool("list_capabilities", "List MCP/server capabilities and supported features", schema(Map.of())));
         tools.add(tool("add_solar_system", "Create a solar system demo (sun/planets/moon), materials/textures, orbit animation keyframes", schema(Map.of("frames", prop("integer", "animation frames (default 1200)"), "includeOrbits", prop("boolean", "add orbit line objects")))));
