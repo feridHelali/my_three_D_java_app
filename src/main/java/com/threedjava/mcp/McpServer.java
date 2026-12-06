@@ -149,6 +149,8 @@ public final class McpServer {
         tools.add(tool("decimate", "Simple decimate (collapse shortest edges)", schema(Map.of("object", prop("string", ""), "ratio", prop("number", "0.1..1 default 0.5")))));
         tools.add(tool("edge_slide", "Slide selected edge/vertex (MVP)", schema(Map.of("object", prop("string",""), "factor", prop("number","-1..1 default 0.1")))));
         tools.add(tool("uv_project", "Project UVs (planar XY or box)", schema(Map.of("object", prop("string",""), "mode", prop("string","xy|box"), "scale", prop("number","default 1.0")))));
+        tools.add(tool("fill_hole", "Fill a boundary hole (uses selected boundary edge or first boundary edge)", schema(Map.of("object", prop("string",""), "edge", prop("integer","optional seed edge id")))));
+        tools.add(tool("make_face", "Make face from selected vertices (>=3)", schema(Map.of("object", prop("string","")))));
         tools.add(tool("delete_selected_elements", "Delete selected vertices/faces", schema(Map.of("object", prop("string", "")))));
         tools.add(tool("select", "Select object by name", schema(Map.of("object", prop("string", "")))));
         tools.add(tool("set_edit_mode", "Set edit mode OBJECT/EDIT", schema(Map.of("mode", prop("string", "OBJECT|EDIT")))));
@@ -231,6 +233,8 @@ public final class McpServer {
                 case "decimate" -> { SceneObject o = find(a.getString("object", "")); if (o != null) { MeshOps.decimate(o.mesh, a.getNumber("ratio", 0.5)); yield textContent("ok"); } yield toolError("object not found"); }
                 case "edge_slide" -> { SceneObject o = find(a.getString("object", "")); if (o != null) { MeshOps.edgeSlideSelected(o.mesh, a.getNumber("factor", 0.1)); yield textContent("ok"); } yield toolError("object not found"); }
                 case "uv_project" -> { SceneObject o = find(a.getString("object", "")); if (o != null) { String mode=a.getString("mode","xy").toLowerCase(); double sc=a.getNumber("scale",1.0); if("box".equals(mode)) MeshOps.uvProjectBox(o.mesh, sc); else MeshOps.uvProjectPlanarXY(o.mesh, sc); yield textContent("ok"); } yield toolError("object not found"); }
+                case "fill_hole" -> { SceneObject o = find(a.getString("object", "")); if (o == null) yield toolError("object not found"); int seed = (int)a.getNumber("edge", -1); if (seed < 0) { for (com.threedjava.mesh.Edge e : o.mesh.edges()) if (e.selected && e.isBoundary()) { seed = e.id; break; } if (seed < 0) for (com.threedjava.mesh.Edge e : o.mesh.edges()) if (e.isBoundary()) { seed = e.id; break; } } if (seed < 0) yield toolError("no boundary edge found"); boolean ok = MeshOps.fillHole(o.mesh, seed); yield textContent(ok ? "ok" : "no hole filled"); }
+                case "make_face" -> { SceneObject o = find(a.getString("object", "")); if (o == null) yield toolError("object not found"); boolean ok = MeshOps.makeFaceFromSelected(o.mesh); yield textContent(ok ? "ok" : "need >=3 selected vertices"); }
                 case "delete_selected_elements" -> { SceneObject o = find(a.getString("object", "")); if (o != null) { MeshOps.deleteSelectedFaces(o.mesh); MeshOps.deleteSelectedVertices(o.mesh); yield textContent("ok"); } yield toolError("object not found"); }
                 case "select" -> { scene.clearSelection(); SceneObject o = find(a.getString("object", "")); if (o != null) { o.selected = true; scene.setActive(o); } yield textContent("ok"); }
                 case "select_all" -> { if (scene.editMode()==com.threedjava.scene.EditMode.EDIT) { SceneObject o=scene.active(); if(o!=null){ for(var v:o.mesh.vertices()) v.selected=true; for(var e:o.mesh.edges()) e.selected=true; for(var f:o.mesh.faces()) f.selected=true; } } else { for(SceneObject o: scene.objects()) o.selected=true; } yield textContent("ok"); }
@@ -361,7 +365,7 @@ public final class McpServer {
                         "three_d_java MCP capabilities:",
                         "- primitives: add_primitive, add_two_atoms, add_solar_system",
                         "- scene: new_scene, list_objects, scene_info, select, duplicate_object, delete_object, transform_object, set_material, set_texture, add_modifier, apply_modifiers, apply_transform, set_object_visible, set_shading, set_camera",
-                        "- mesh: mesh_info, extrude_face, subdivide, catmull_clark, triangulate, flip_normals, recalculate_normals, merge_by_distance, merge_selected_vertices, delete_selected_elements, loop_cut, knife_plane, bridge_selected_faces, delete_loose, poke_faces, select_linked, select_boundary, select_non_manifold, smooth_vertices, shrink_fatten, decimate, edge_slide, uv_project",
+                        "- mesh: mesh_info, extrude_face, subdivide, catmull_clark, triangulate, flip_normals, recalculate_normals, merge_by_distance, merge_selected_vertices, delete_selected_elements, loop_cut, knife_plane, bridge_selected_faces, delete_loose, poke_faces, select_linked, select_boundary, select_non_manifold, smooth_vertices, shrink_fatten, decimate, edge_slide, uv_project, fill_hole, make_face",
                         "- edit/selection: set_edit_mode, set_element_mode, select_element",
                         "- render/anim: set_render_mode, set_frame, add_keyframe, bake_solar_system, animation_save, animation_load, set_animation, render_png, render_png_sequence, render_mp4",
                         "- io: import_obj, import_stl, import_gltf(.gltf/.glb), export_obj, export_stl, export_gltf, export_glb, export_gltf_scene, export_glb_scene, scene_save, scene_load, animation_save, animation_load",
@@ -462,7 +466,7 @@ public final class McpServer {
     private static boolean isMutatingTool(String name) {
         return switch (name) {
             case "add_primitive","extrude_face","subdivide","catmull_clark","triangulate","recalculate_normals","flip_normals","mirror","array",
-                 "loop_cut","knife_plane","merge_selected_vertices","bridge_selected_faces","merge_by_distance","delete_selected_elements","delete_loose","poke_faces","select_linked","select_boundary","select_non_manifold","smooth_vertices","shrink_fatten","decimate","edge_slide","uv_project",
+                 "loop_cut","knife_plane","merge_selected_vertices","bridge_selected_faces","merge_by_distance","delete_selected_elements","delete_loose","poke_faces","select_linked","select_boundary","select_non_manifold","smooth_vertices","shrink_fatten","decimate","edge_slide","uv_project","fill_hole","make_face",
                  "select","set_edit_mode","set_element_mode","select_element","duplicate_object","delete_object","set_render_mode",
                  "transform_object","add_keyframe","set_frame","import_obj","import_stl","import_gltf","scene_save","scene_load",
                  "add_two_atoms","new_scene","set_material","set_texture","add_modifier","apply_modifiers","apply_transform","origin_to_geometry","origin_to_cursor","bake_solar_system","add_solar_system","set_camera","set_object_visible","set_shading" -> true;
