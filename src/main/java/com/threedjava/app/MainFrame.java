@@ -392,6 +392,7 @@ public final class MainFrame extends JFrame {
         meshCleanup.add(meshItem("Merge by Distance", "Merge by Distance", m -> MeshOps.mergeVerticesByDistance(m, 1e-4)));
         meshCleanup.add(item("Weld by Distance...", 0, 0, e -> { SceneObject o=scene.active(); if(o==null) return; String sv=JOptionPane.showInputDialog(this,"Weld distance epsilon:","0.0001"); if(sv!=null){ try{ final double eps=Double.parseDouble(sv.trim()); applyMeshOp("Weld", m -> com.threedjava.mesh.MeshOps.weldByDistance(m, eps)); } catch(Exception ignored){} } }));
         meshCleanup.add(meshItem("Delete Loose Vertices", "Delete Loose", m -> com.threedjava.mesh.MeshOps.deleteLooseVertices(m)));
+        meshCleanup.add(meshItem("Clean Degenerate", "Clean Degenerate", com.threedjava.mesh.MeshOps::cleanDegenerate));
         mesh.add(meshCleanup);
 
         JMenu meshUtil = new JMenu("Utility");
@@ -402,6 +403,10 @@ public final class MainFrame extends JFrame {
         meshUtil.add(meshItem("Mirror X", "Mirror X", m -> MeshOps.mirror(m, Axis.X, true)));
         meshUtil.add(meshItem("Mirror Y", "Mirror Y", m -> MeshOps.mirror(m, Axis.Y, true)));
         meshUtil.add(meshItem("Mirror Z", "Mirror Z", m -> MeshOps.mirror(m, Axis.Z, true)));
+        meshUtil.addSeparator();
+        meshUtil.add(item("Smooth Vertices...", 0, 0, e -> { SceneObject o=scene.active(); if(o==null) return; String sv=JOptionPane.showInputDialog(this,"Smooth iterations,factor:","1,0.5"); if(sv!=null){ try{ String[] p=sv.split(","); final int it=Integer.parseInt(p[0].trim()); final double f=p.length>1?Double.parseDouble(p[1].trim()):0.5; applyMeshOp("Smooth Vertices", m -> com.threedjava.mesh.MeshOps.smoothVertices(m,it,f)); } catch(Exception ignored){} } }));
+        meshUtil.add(item("Shrink/Fatten...", 0, 0, e -> { SceneObject o=scene.active(); if(o==null) return; String sv=JOptionPane.showInputDialog(this,"Shrink/Fatten amount:","0.1"); if(sv!=null){ try{ final double a=Double.parseDouble(sv.trim()); applyMeshOp("Shrink/Fatten", m -> com.threedjava.mesh.MeshOps.shrinkFatten(m,a)); } catch(Exception ignored){} } }));
+        meshUtil.add(item("Decimate...", 0, 0, e -> { SceneObject o=scene.active(); if(o==null) return; String sv=JOptionPane.showInputDialog(this,"Decimate ratio (0.1..1):","0.5"); if(sv!=null){ try{ final double r=Double.parseDouble(sv.trim()); applyMeshOp("Decimate", m -> com.threedjava.mesh.MeshOps.decimate(m,r)); } catch(Exception ignored){} } }));
         meshUtil.addSeparator();
         meshUtil.add(item("Separate Selected Faces", 0, 0, e -> separateSelected()));
         mesh.add(meshUtil);
