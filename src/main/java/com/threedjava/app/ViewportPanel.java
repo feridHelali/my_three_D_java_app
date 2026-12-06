@@ -806,6 +806,8 @@ public final class ViewportPanel extends JPanel {
                 g2.setColor(new java.awt.Color(200,200,200,180));
                 String mode = scene.editMode().name();
                 String em = scene.editMode()==com.threedjava.scene.EditMode.EDIT ? " " + scene.elementMode().name() : "";
+                String rm = renderer.renderMode.name();
+                String snapLabel = snapBase ? " SNAP" : "";
                 String sel = "";
                 if (scene.editMode()==com.threedjava.scene.EditMode.EDIT) {
                     int sv=0,se=0,sf=0;
@@ -815,7 +817,7 @@ public final class ViewportPanel extends JPanel {
                     sel = " | Sel V:" + sv + " E:" + se + " F:" + sf;
                 }
                 int y = (transforming != null) ? getHeight() - 24 : getHeight() - 10;
-                g2.drawString(ao.name + " | " + mode + em + " | V:" + ao.mesh.vertexCount() + " E:" + ao.mesh.edgeCount() + " F:" + ao.mesh.faceCount() + sel, 10, y);
+                g2.drawString(ao.name + " | " + rm + " | " + mode + em + snapLabel + " | V:" + ao.mesh.vertexCount() + " E:" + ao.mesh.edgeCount() + " F:" + ao.mesh.faceCount() + sel, 10, y);
             }
             gizmo.render(g2, w, h, scene.camera());
             if (boxSelecting) {
