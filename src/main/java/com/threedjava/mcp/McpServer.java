@@ -182,6 +182,7 @@ public final class McpServer {
         tools.add(tool("frame_all", "Frame camera to all visible objects", schema(Map.of())));
         tools.add(tool("frame_selected", "Frame camera to selected object bounds", schema(Map.of("object", prop("string","optional object name; defaults to active/selected")))));
         tools.add(tool("set_object_visible", "Show/hide object by name", schema(Map.of("object", prop("string",""), "visible", prop("boolean","")))));
+        tools.add(tool("set_shading", "Set object shading smooth/flat", schema(Map.of("object", prop("string",""), "smooth", prop("boolean","true=smooth, false=flat")))));
         tools.add(tool("list_capabilities", "List MCP/server capabilities and supported features", schema(Map.of())));
         tools.add(tool("add_solar_system", "Create a solar system demo (sun/planets/moon), materials/textures, orbit animation keyframes", schema(Map.of("frames", prop("integer", "animation frames (default 1200)"), "includeOrbits", prop("boolean", "add orbit line objects")))));
         tools.add(tool("submit_feedback", "Report issue", schema(Map.of("summary", prop("string", ""), "details", prop("string", "")))));
