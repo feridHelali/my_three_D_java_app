@@ -458,6 +458,19 @@ public final class MainFrame extends JFrame {
         }));
         bar.add(view);
 
+        JMenu select = new JMenu("Select");
+        select.add(item("All (A)", 0, 0, e -> { SceneObject o=scene.active(); if(scene.editMode()==com.threedjava.scene.EditMode.EDIT && o!=null){ for(var v:o.mesh.vertices()) v.selected=true; for(var ed:o.mesh.edges()) ed.selected=true; for(var f:o.mesh.faces()) f.selected=true; } else { for(SceneObject so: scene.objects()) so.selected=true; } viewportPanel.repaint(); refreshOutliner(); }));
+        select.add(item("None (Alt+A)", 0, 0, e -> { for(SceneObject so: scene.objects()){ so.selected=false; for(var v:so.mesh.vertices()) v.selected=false; for(var ed:so.mesh.edges()) ed.selected=false; for(var f:so.mesh.faces()) f.selected=false; } viewportPanel.repaint(); refreshOutliner(); }));
+        select.add(item("Invert (Ctrl+I)", 0, 0, e -> { if(scene.editMode()==com.threedjava.scene.EditMode.EDIT){ SceneObject o=scene.active(); if(o!=null){ var em=scene.elementMode(); if(em==com.threedjava.scene.ElementMode.VERTEX){ for(var v:o.mesh.vertices()) v.selected=!v.selected; } else if(em==com.threedjava.scene.ElementMode.EDGE){ for(var ed:o.mesh.edges()) ed.selected=!ed.selected; } else { for(var f:o.mesh.faces()) f.selected=!f.selected; } } } else { for(SceneObject so: scene.objects()) so.selected=!so.selected; } viewportPanel.repaint(); refreshOutliner(); }));
+        select.addSeparator();
+        select.add(item("Grow (Ctrl+=)", 0, 0, e -> { SceneObject o=scene.active(); if(o!=null){ com.threedjava.mesh.MeshOps.growSelection(o.mesh); viewportPanel.repaint(); } }));
+        select.add(item("Shrink (Ctrl+-)", 0, 0, e -> { SceneObject o=scene.active(); if(o!=null){ com.threedjava.mesh.MeshOps.shrinkSelection(o.mesh); viewportPanel.repaint(); } }));
+        select.add(item("Select Linked (Ctrl+L)", 0, 0, e -> { SceneObject o=scene.active(); if(o!=null){ com.threedjava.mesh.MeshOps.selectLinked(o.mesh); viewportPanel.repaint(); } }));
+        select.add(item("Sharp Edges...", 0, 0, e -> { SceneObject o=scene.active(); if(o!=null){ String sv=JOptionPane.showInputDialog(this,"Angle (deg):","30"); if(sv!=null){ try{ com.threedjava.mesh.MeshOps.selectSharpEdges(o.mesh, Double.parseDouble(sv.trim())); viewportPanel.repaint(); }catch(Exception ignored){} } } }));
+        select.add(item("Random...", 0, 0, e -> { SceneObject o=scene.active(); if(o!=null){ String sv=JOptionPane.showInputDialog(this,"Ratio (0..1):","0.5"); if(sv!=null){ try{ com.threedjava.mesh.MeshOps.selectRandom(o.mesh, Double.parseDouble(sv.trim()), System.currentTimeMillis()); viewportPanel.repaint(); }catch(Exception ignored){} } } }));
+        select.add(item("Non-Manifold", 0, 0, e -> { SceneObject o=scene.active(); if(o!=null){ com.threedjava.mesh.MeshOps.selectNonManifold(o.mesh); viewportPanel.repaint(); } }));
+        bar.add(select);
+
         JMenu help = new JMenu("Help");
         help.add(item("Hotkeys...", 0, 0, e -> showHotkeys()));
         bar.add(help);
