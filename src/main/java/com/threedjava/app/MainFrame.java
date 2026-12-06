@@ -375,6 +375,8 @@ public final class MainFrame extends JFrame {
         JMenu view = new JMenu("View");
         view.add(item("Frame All", KeyEvent.VK_F, 0, e -> viewportPanel.frameAll()));
         view.add(item("Reset Camera", 0, 0, e -> { scene.camera().reset(); viewportPanel.repaint(); }));
+        view.add(item("Zoom In", 0, 0, e -> { scene.camera().zoom(1.0/1.1); viewportPanel.repaint(); }));
+        view.add(item("Zoom Out", 0, 0, e -> { scene.camera().zoom(1.1); viewportPanel.repaint(); }));
         view.add(item("Toggle Backface Culling", 0, 0, e -> { viewportPanel.renderer().style.backfaceCulling = !viewportPanel.renderer().style.backfaceCulling; viewportPanel.repaint(); }));
         view.add(item("Shade Smooth (Active)", 0, 0, e -> { SceneObject o=scene.active(); if(o!=null){ o.smoothShading=true; viewportPanel.repaint(); refreshProps(); } }));
         view.add(item("Shade Flat (Active)", 0, 0, e -> { SceneObject o=scene.active(); if(o!=null){ o.smoothShading=false; viewportPanel.repaint(); refreshProps(); } }));
