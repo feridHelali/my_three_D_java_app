@@ -35,7 +35,8 @@ public final class SceneIO {
         try (BufferedWriter w = Files.newBufferedWriter(out, StandardCharsets.UTF_8)) {
             w.write(FORMAT + " " + VERSION + "\n");
             w.write("camera " + scene.camera().target.x + " " + scene.camera().target.y + " " + scene.camera().target.z
-                    + " " + scene.camera().distance + " " + scene.camera().yaw + " " + scene.camera().pitch + "\n");
+                    + " " + scene.camera().distance + " " + scene.camera().yaw + " " + scene.camera().pitch
+                    + " " + (scene.camera().orthographic ? 1 : 0) + " " + scene.camera().orthoScale + "\n");
             for (SceneObject o : scene.objects()) {
                 w.write("object " + safe(o.name) + " " + o.transform.position.x + " " + o.transform.position.y + " " + o.transform.position.z
                         + " " + o.transform.rotation.x + " " + o.transform.rotation.y + " " + o.transform.rotation.z
@@ -107,6 +108,7 @@ public final class SceneIO {
                     if (t.length >= 7) {
                         scene.camera().target = new Vec3(parse(t[1]), parse(t[2]), parse(t[3]));
                         scene.camera().distance = parse(t[4]); scene.camera().yaw = parse(t[5]); scene.camera().pitch = parse(t[6]);
+                        if (t.length >= 9) { scene.camera().orthographic = "1".equals(t[7]) || "true".equalsIgnoreCase(t[7]); scene.camera().orthoScale = parse(t[8]); }
                     }
                 }
                 case "object" -> {
