@@ -528,7 +528,10 @@ public final class ViewportPanel extends JPanel {
 
     public void insetSelectedFaces() {
         SceneObject obj = scene.active();
-        if (obj == null) return;
+        if (obj == null || scene.editMode() != com.threedjava.scene.EditMode.EDIT) {
+            javax.swing.JOptionPane.showMessageDialog(this, "Inset requires Edit mode with selected faces.");
+            return;
+        }
         String s = javax.swing.JOptionPane.showInputDialog(this, "Inset amount (0..1):", "0.15");
         if (s == null) return;
         final double amt;
@@ -712,7 +715,10 @@ public final class ViewportPanel extends JPanel {
 
     public void extrudeSelected() {
         SceneObject obj = scene.active();
-        if (obj == null || scene.editMode() != com.threedjava.scene.EditMode.EDIT) return;
+        if (obj == null || scene.editMode() != com.threedjava.scene.EditMode.EDIT) {
+            javax.swing.JOptionPane.showMessageDialog(this, "Extrude requires Edit mode with selected faces.");
+            return;
+        }
         String s = javax.swing.JOptionPane.showInputDialog(this, "Extrude distance:", "0.25");
         if (s == null) return;
         try {
