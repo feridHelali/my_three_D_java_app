@@ -634,8 +634,24 @@ public final class ViewportPanel extends JPanel {
             double v = Double.parseDouble(numericInput.toString());
             com.threedjava.edit.TransformSession.Mode mode = transforming.mode();
             com.threedjava.mesh.Axis axis = transforming.axis();
-            // numeric input only supported for object-mode transforms (MVP)
-            if (transforming.elementMode()) { numericInput.setLength(0); return; }
+            // numeric input: object mode full; element mode supports axis-constrained GRAB (MVP)
+            if (transforming.elementMode()) {
+                if (mode != com.threedjava.edit.TransformSession.Mode.GRAB || axis == null) { numericInput.setLength(0); return; }
+                com.threedjava.math.Vec3 d = com.threedjava.math.Vec3.ZERO;
+                if (axis == com.threedjava.mesh.Axis.X) d = new com.threedjava.math.Vec3(v,0,0);
+                else if (axis == com.threedjava.mesh.Axis.Y) d = new com.threedjava.math.Vec3(0,v,0);
+                else if (axis == com.threedjava.mesh.Axis.Z) d = new com.threedjava.math.Vec3(0,0,v);
+                SceneObject tobj = transforming.object();
+                transforming.cancel();
+                transforming = null;
+                numericInput.setLength(0);
+                setCursor(Cursor.getDefaultCursor());
+                final com.threedjava.math.Vec3 dd = d;
+                execute(new com.threedjava.edit.MeshEditCommand(tobj, "Move (Numeric)", m -> {
+                    for (com.threedjava.mesh.Vertex vert : m.vertices()) if (vert.selected) vert.position = vert.position.add(dd);
+                }));
+                return;
+            }
             if (mode == com.threedjava.edit.TransformSession.Mode.GRAB) {
                 com.threedjava.math.Vec3 d = com.threedjava.math.Vec3.ZERO;
                 if (axis == com.threedjava.mesh.Axis.X) d = new com.threedjava.math.Vec3(v,0,0);
@@ -670,7 +686,7 @@ public final class ViewportPanel extends JPanel {
     public void specialsMenu() {
         SceneObject obj = scene.active();
         if (obj == null) return;
-        String[] opts = {"Subdivide", "Smooth Shading", "Flat Shading", "Recalc Normals", "Flip Normals", "Triangulate", "Cancel"};
+        String[] opts = {"Subdivide", "Smooth Shading", "Flat Shading", "Recalc Normals", "Flip Normals", "Triangulate", "UV Project (Planar XY)", "UV Project (Box)", "Delete Loose Vertices", "Select Sharp Edges", "Edge/Vertex Slide...", "Weld by Distance...", "Smooth Vertices...", "Shrink/Fatten...", "Decimate...", "Clean Degenerate", "Select Non-Manifold", "Select Random...", "Poke Faces", "Cancel"};
         int c = javax.swing.JOptionPane.showOptionDialog(this, "Mesh Action:", "Specials (W)",
                 javax.swing.JOptionPane.DEFAULT_OPTION, javax.swing.JOptionPane.PLAIN_MESSAGE, null, opts, opts[0]);
         if (c == 0) execute(new com.threedjava.edit.MeshEditCommand(obj, "Subdivide", m -> com.threedjava.mesh.MeshOps.subdivideLinear(m)));
