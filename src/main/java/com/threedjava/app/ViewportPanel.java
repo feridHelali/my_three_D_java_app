@@ -267,6 +267,8 @@ public final class ViewportPanel extends JPanel {
         bind(root, "P", () -> separateMenu());
         bind(root, "ctrl L", () -> { SceneObject obj = scene.active(); if (obj!=null && scene.editMode()==com.threedjava.scene.EditMode.EDIT){ execute(new com.threedjava.edit.MeshEditCommand(obj, "Select Linked", m -> com.threedjava.mesh.MeshOps.selectLinked(m))); } });
         bind(root, "ctrl I", () -> invertSelection());
+        bind(root, "ctrl EQUALS", () -> { SceneObject obj=scene.active(); if(obj!=null && scene.editMode()==com.threedjava.scene.EditMode.EDIT){ com.threedjava.mesh.MeshOps.growSelection(obj.mesh); repaint(); onChange.run(); } });
+        bind(root, "ctrl MINUS", () -> { SceneObject obj=scene.active(); if(obj!=null && scene.editMode()==com.threedjava.scene.EditMode.EDIT){ com.threedjava.mesh.MeshOps.shrinkSelection(obj.mesh); repaint(); onChange.run(); } });
         bind(root, "alt L", () -> { SceneObject obj = scene.active(); if (obj!=null && scene.editMode()==com.threedjava.scene.EditMode.EDIT){ execute(new com.threedjava.edit.MeshEditCommand(obj, "Select Edge Loop", m -> com.threedjava.mesh.MeshOps.selectEdgeLoop(m))); repaint(); } });
         bind(root, "alt F", () -> { SceneObject obj = scene.active(); if (obj!=null && scene.editMode()==com.threedjava.scene.EditMode.EDIT){ execute(new com.threedjava.edit.MeshEditCommand(obj, "Make Face", m -> com.threedjava.mesh.MeshOps.makeFaceFromSelected(m))); } });
         bind(root, "ctrl shift N", () -> { SceneObject obj = scene.active(); if (obj!=null){ execute(new com.threedjava.edit.MeshEditCommand(obj, "Recalculate Normals", m -> com.threedjava.mesh.MeshOps.recalculateNormals(m))); } });
