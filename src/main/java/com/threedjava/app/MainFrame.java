@@ -268,6 +268,8 @@ public final class MainFrame extends JFrame {
         }));
         mesh.add(meshItem("Subdivide", "Subdivide", MeshOps::subdivideSelectedFaces));
         mesh.add(meshItem("Triangulate", "Triangulate", MeshOps::triangulate));
+        mesh.add(meshItem("Recalculate Normals", "Recalculate Normals", MeshOps::recalculateNormals));
+        mesh.add(meshItem("Flip Normals", "Flip Normals", MeshOps::flipNormals));
         mesh.add(meshItem("Delete Loose Vertices", "Delete Loose", m -> com.threedjava.mesh.MeshOps.deleteLooseVertices(m)));
         mesh.add(item("Weld by Distance...", 0, 0, e -> { SceneObject o=scene.active(); if(o==null) return; String sv=JOptionPane.showInputDialog(this,"Weld distance epsilon:","0.0001"); if(sv!=null){ try{ final double eps=Double.parseDouble(sv.trim()); applyMeshOp("Weld", m -> com.threedjava.mesh.MeshOps.weldByDistance(m, eps)); } catch(Exception ignored){} } }));
         mesh.add(meshItem("Flip Normals", "Flip Normals", MeshOps::flipNormals));
@@ -325,6 +327,8 @@ public final class MainFrame extends JFrame {
         mesh.add(item("Boolean Intersect (MVP)", 0, 0, e -> booleanOp(com.threedjava.mesh.MeshOps.BooleanOp.INTERSECT)));
         mesh.add(meshItem("Recalculate Normals", "Recalculate Normals", MeshOps::recalculateNormals));
         mesh.add(meshItem("Triangulate", "Triangulate", MeshOps::triangulate));
+        mesh.add(meshItem("Recalculate Normals", "Recalculate Normals", MeshOps::recalculateNormals));
+        mesh.add(meshItem("Flip Normals", "Flip Normals", MeshOps::flipNormals));
         mesh.add(meshItem("Delete Loose Vertices", "Delete Loose", m -> com.threedjava.mesh.MeshOps.deleteLooseVertices(m)));
         mesh.add(item("Weld by Distance...", 0, 0, e -> { SceneObject o=scene.active(); if(o==null) return; String sv=JOptionPane.showInputDialog(this,"Weld distance epsilon:","0.0001"); if(sv!=null){ try{ final double eps=Double.parseDouble(sv.trim()); applyMeshOp("Weld", m -> com.threedjava.mesh.MeshOps.weldByDistance(m, eps)); } catch(Exception ignored){} } }));
         mesh.add(item("Bisect (Plane at Selection)...", 0, 0, e -> {
