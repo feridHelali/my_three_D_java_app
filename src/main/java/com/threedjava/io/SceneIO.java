@@ -56,7 +56,7 @@ public final class SceneIO {
                 }
                 if (o.material != null && o.material.albedo != null) {
                     String tex = o.material.texturePath == null ? "-" : o.material.texturePath.replace("\\", "/").replace(" ", "%20");
-                    w.write("material " + o.material.albedo.x + " " + o.material.albedo.y + " " + o.material.albedo.z + " " + tex + "\n");
+                    w.write("material " + o.material.albedo.x + " " + o.material.albedo.y + " " + o.material.albedo.z + " " + tex + " " + o.material.metallic + " " + o.material.roughness + "\n");
                 }
                 Mesh m = o.mesh; m.rebuild();
                 w.write("mesh " + m.vertexCount() + " " + m.faceCount() + "\n");
@@ -171,6 +171,7 @@ public final class SceneIO {
                                 if (java.nio.file.Files.exists(tp)) current.material.texture = javax.imageio.ImageIO.read(tp.toFile());
                             } catch (Exception ignored) { }
                         }
+                        if (t.length >= 7) { current.material.metallic = parse(t[5]); current.material.roughness = parse(t[6]); }
                     }
                 }
                 case "mesh" -> { }
