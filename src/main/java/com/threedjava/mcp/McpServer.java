@@ -194,6 +194,8 @@ public final class McpServer {
         tools.add(tool("set_camera", "Set camera (distance/yaw/pitch/target)", schema(Map.of("distance", prop("number",""), "yaw", prop("number",""), "pitch", prop("number",""), "tx", prop("number",""), "ty", prop("number",""), "tz", prop("number","")))));
         tools.add(tool("frame_all", "Frame camera to all visible objects", schema(Map.of())));
         tools.add(tool("frame_selected", "Frame camera to selected object bounds", schema(Map.of("object", prop("string","optional object name; defaults to active/selected")))));
+        tools.add(tool("set_cursor", "Set 3D cursor position", schema(Map.of("x", prop("number",""), "y", prop("number",""), "z", prop("number","")))));
+        tools.add(tool("cursor_to_selected", "Move 3D cursor to active/selected element center", schema(Map.of("object", prop("string","optional")))));
         tools.add(tool("set_object_visible", "Show/hide object by name", schema(Map.of("object", prop("string",""), "visible", prop("boolean","")))));
         tools.add(tool("set_shading", "Set object shading smooth/flat", schema(Map.of("object", prop("string",""), "smooth", prop("boolean","true=smooth, false=flat")))));
         tools.add(tool("list_capabilities", "List MCP/server capabilities and supported features", schema(Map.of())));
