@@ -219,7 +219,7 @@ public final class McpServer {
         try {
             Json.Obj res = switch (name) {
                 case "add_primitive" -> { SceneObject o = scene.addPrimitive(PrimitiveType.valueOf(a.getString("type", "CUBE")), a.getString("name", "object")); yield textContent("added " + o.name); }
-                case "list_objects" -> { StringBuilder sb = new StringBuilder(); for (SceneObject o : scene.objects()) sb.append(o.name).append(" (").append(o.mesh.vertexCount()).append("v/").append(o.mesh.faceCount()).append("f) "); yield textContent(sb.toString().trim()); }
+                case "list_objects" -> { StringBuilder sb = new StringBuilder(); for (SceneObject o : scene.objects()) sb.append(o.name).append(" (").append(o.mesh.vertexCount()).append("v/").append(o.mesh.faceCount()).append("f, vis=").append(o.visible).append(", sel=").append(o.selected).append(", mods=").append(o.modifiers.size()).append(")\n"); yield textContent(sb.toString().trim()); }
                 case "scene_info" -> textContent("objects=" + scene.objects().size() + " editMode=" + scene.editMode() + " elementMode=" + scene.elementMode() + " renderMode=" + renderMode + " frame=" + animation.currentFrame + "/" + animation.frameCount);
                 case "mesh_info" -> { SceneObject o = find(a.getString("object", "")); yield o == null ? toolError("object not found") : textContent("verts=" + o.mesh.vertexCount() + " faces=" + o.mesh.faceCount() + " edges=" + o.mesh.edgeCount()); }
                 case "extrude_face" -> { SceneObject o = find(a.getString("object", "")); if (o != null) { MeshOps.extrudeFace(o.mesh, (int) a.getNumber("face", 0), a.getNumber("distance", 0.25)); } yield textContent("ok"); }
