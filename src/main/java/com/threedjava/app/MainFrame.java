@@ -1226,27 +1226,22 @@ public final class MainFrame extends JFrame {
                 com.threedjava.scene.ElementMode em = scene.elementMode();
                 if (em == com.threedjava.scene.ElementMode.VERTEX) {
                     applyMeshOp("Delete Vertices", MeshOps::deleteSelectedVertices);
+                } else if (em == com.threedjava.scene.ElementMode.FACE) {
+                    applyMeshOp("Delete Faces", MeshOps::deleteSelectedFaces);
                 } else {
-                    // EDGE/FACE: delete faces that are selected; if edges selected, delete adjacent faces
-                    applyMeshOp("Delete Elements", m -> {
-                        // if any face selected, delete faces; else if edges selected, delete faces sharing selected edges
-                        boolean anyFace = false;
-                        for (com.threedjava.mesh.Face f : m.faces()) if (f.selected) { anyFace = true; break; }
-                        if (anyFace) { MeshOps.deleteSelectedFaces(m); return; }
-                        boolean anyEdge = false;
-                        for (com.threedjava.mesh.Edge e : m.edges()) if (e.selected) { anyEdge = true; break; }
-                        if (anyEdge) {
-                            java.util.Set<Integer> edgeKeys = new java.util.HashSet<>();
-                            for (com.threedjava.mesh.Edge e : m.edges()) if (e.selected) edgeKeys.add(e.a*100000 + e.b);
-                            for (com.threedjava.mesh.Face f : m.faces()) {
-                                int[] v = f.verts; int n=v.length;
-                                for (int i=0;i<n;i++){ int a=v[i],b=v[(i+1)%n]; int lo=Math.min(a,b),hi=Math.max(a,b);
-                                    if (edgeKeys.contains(lo*100000+hi)) { f.selected=true; break; } }
-                            }
-                            MeshOps.deleteSelectedFaces(m);
-                        } else {
-                            MeshOps.deleteSelectedVertices(m);
+                    // EDGE mode: remove faces touching selected edges
+                    applyMeshOp("Delete Edges", m -> {
+                        java.util.Set<Long> edgeKeys = new java.util.HashSet<>();
+                        for (com.threedjava.mesh.Edge ed : m.edges()) if (ed.selected) edgeKeys.add(((long)Math.min(ed.a,ed.b)<<32) | (long)Math.max(ed.a,ed.b));
+                        boolean anyEdge = !edgeKeys.isEmpty();
+                        if (!anyEdge) { MeshOps.deleteSelectedFaces(m); return; }
+                        java.util.List<int[]> keep = new java.util.ArrayList<>();
+                        for (com.threedjava.mesh.Face f : m.faces()) {
+                            boolean drop=false; int[] v=f.verts; int n=v.length;
+                            for (int i=0;i<n;i++){ int a=v[i],b=v[(i+1)%n]; long k=((long)Math.min(a,b)<<32)|(long)Math.max(a,b); if(edgeKeys.contains(k)){drop=true;break;} }
+                            if(!drop) keep.add(v.clone());
                         }
+                        m.clearFaces(); for(int[] fv:keep) m.addFace(fv); m.rebuild();
                     });
                 }
                 return;
