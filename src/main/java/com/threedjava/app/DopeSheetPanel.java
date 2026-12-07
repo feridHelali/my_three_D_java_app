@@ -143,6 +143,14 @@ public final class DopeSheetPanel extends JPanel {
             g.drawLine(x, 10, x, 18);
             g.drawString(String.valueOf(f), x+2, 12);
         }
+        // markers
+        for (com.threedjava.animation.Animation.Marker mk : animation.markers()) {
+            int mx = xForFrame(mk.frame);
+            g.setColor(new Color(255, 210, 80));
+            g.drawLine(mx, 14, mx, h-2);
+            g.fillPolygon(new int[]{mx-4,mx+4,mx}, new int[]{14,14,20}, 3);
+            g.drawString(mk.name, mx+5, 24);
+        }
         // current frame
         int cx = xForFrame(animation.currentFrame);
         g.setColor(new Color(255,120,80));

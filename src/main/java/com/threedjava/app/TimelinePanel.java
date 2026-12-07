@@ -92,8 +92,18 @@ public final class TimelinePanel extends JPanel {
         controls.add(new JLabel(" transition ")); controls.add(interp);
         controls.add(loop);
         controls.add(key); controls.add(delKey);
+        JButton markerBtn = iconBtn("⚑ Marker", "Add marker at current frame");
+        markerBtn.addActionListener(e -> {
+            String name = javax.swing.JOptionPane.showInputDialog(TimelinePanel.this, "Marker name:", "Marker");
+            if (name == null) return;
+            animation.addMarker(animation.currentFrame, name.trim().isEmpty() ? "Marker" : name.trim());
+            dopeSheet.repaint(); updateLabel();
+        });
+        JButton delMarkerBtn = iconBtn("⚐ Del Marker", "Remove marker at current frame");
+        delMarkerBtn.addActionListener(e -> { animation.removeMarker(animation.currentFrame); dopeSheet.repaint(); updateLabel(); });
         JButton tracksBtn = iconBtn("Tracks", "Show keyed object tracks");
         tracksBtn.addActionListener(e -> showTracks());
+        controls.add(markerBtn); controls.add(delMarkerBtn);
         controls.add(tracksBtn);
         controls.add(label);
 
@@ -138,7 +148,8 @@ public final class TimelinePanel extends JPanel {
         String tracks = String.join(",", animation.tracks().keySet());
         if (tracks.length() > 40) tracks = tracks.substring(0, 40) + "...";
         String t = tracks.isEmpty() ? "" : "  tracks: " + tracks;
-        return "frame " + animation.currentFrame + " / " + animation.frameCount + "  (" + animation.fps + "fps)" + t;
+        String m = animation.markers().isEmpty() ? "" : "  markers: " + animation.markers().size();
+        return "frame " + animation.currentFrame + " / " + animation.frameCount + "  (" + animation.fps + "fps)" + t + m;
     }
     private void updateLabel() { label.setText(labelText()); }
 
