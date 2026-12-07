@@ -81,6 +81,12 @@ public final class ViewportPanel extends JPanel {
     private boolean knifeDragging;
     private int knifeX0, knifeY0, knifeX1, knifeY1;
     private Axis knifeAxis;
+    // interactive edge/vertex slide (GG)
+    private boolean sliding;
+    private SceneObject slideObject;
+    private com.threedjava.mesh.Mesh slideBefore;
+    private int slideStartX;
+    private double slideFactor;
 
     public ViewportPanel(Scene scene, CommandStack commandStack) {
         this.scene = scene;
@@ -94,6 +100,10 @@ public final class ViewportPanel extends JPanel {
             @Override public void mousePressed(MouseEvent e) {
                 lastX = e.getX(); lastY = e.getY();
                 requestFocusInWindow();
+                if (sliding) {
+                    if (e.getButton() == MouseEvent.BUTTON1) { commitSlide(); return; }
+                    if (e.getButton() == MouseEvent.BUTTON3) { cancelSlide(); return; }
+                }
                 if (knifeMode && e.getButton() == MouseEvent.BUTTON1) {
                     knifeDragging = true;
                     knifeX0 = e.getX(); knifeY0 = e.getY(); knifeX1 = knifeX0; knifeY1 = knifeY0;
@@ -145,6 +155,7 @@ public final class ViewportPanel extends JPanel {
                 }
             }
             @Override public void mouseReleased(MouseEvent e) {
+                if (sliding && e.getButton() == MouseEvent.BUTTON1) { commitSlide(); return; }
                 if (knifeDragging && e.getButton() == MouseEvent.BUTTON1) {
                     knifeDragging = false;
                     applyKnifeCut(knifeX0, knifeY0, knifeX1, knifeY1);
@@ -174,6 +185,17 @@ public final class ViewportPanel extends JPanel {
                 if (knifeDragging) {
                     knifeX1 = e.getX(); knifeY1 = e.getY();
                     repaint();
+                    return;
+                }
+                if (sliding) {
+                    slideFactor = (e.getX() - slideStartX) * 0.01;
+                    if (slideObject != null && slideBefore != null) {
+                        slideObject.mesh = slideBefore.copy();
+                        final double f = slideFactor;
+                        com.threedjava.mesh.MeshOps.edgeSlideSelected(slideObject.mesh, f);
+                        slideObject.mesh.rebuild();
+                    }
+                    repaint(); onChange.run();
                     return;
                 }
                 int dx = e.getX() - lastX, dy = e.getY() - lastY;
@@ -215,16 +237,25 @@ public final class ViewportPanel extends JPanel {
         installKeyBindings();
         addKeyListener(new java.awt.event.KeyAdapter() {
             @Override public void keyTyped(java.awt.event.KeyEvent e) {
-                if (transforming == null) return;
+                if (transforming == null && !sliding) return;
                 char c = e.getKeyChar();
                 if ((c >= '0' && c <= '9') || c == '.' || c == '-') {
                     numericInput.append(c);
-                    repaint();
+                    if (sliding && numericInput.length() > 0) {
+                        try { slideFactor = Double.parseDouble(numericInput.toString()); if (slideObject!=null && slideBefore!=null){ slideObject.mesh = slideBefore.copy(); final double f=slideFactor; com.threedjava.mesh.MeshOps.edgeSlideSelected(slideObject.mesh, f); slideObject.mesh.rebuild(); repaint(); onChange.run(); } } catch (Exception ignored) {}
+                    } else {
+                        repaint();
+                    }
                 } else if (c == '\b') {
                     if (numericInput.length() > 0) numericInput.setLength(numericInput.length()-1);
                     repaint();
                 } else if (c == '\n' || c == '\r') {
-                    applyNumericTransform();
+                    if (sliding) {
+                        if (numericInput.length() > 0) { try { slideFactor = Double.parseDouble(numericInput.toString()); } catch (Exception ignored) {} }
+                        commitSlide();
+                    } else {
+                        applyNumericTransform();
+                    }
                 }
             }
         });
@@ -250,6 +281,12 @@ public final class ViewportPanel extends JPanel {
         bind(root, "shift S", () -> { snapBase = !snapBase; });
         // confirm/cancel
         bind(root, "ENTER", () -> {
+            if (sliding) {
+                if (numericInput.length() > 0) {
+                    try { slideFactor = Double.parseDouble(numericInput.toString()); if (slideObject!=null && slideBefore!=null){ slideObject.mesh = slideBefore.copy(); final double f=slideFactor; com.threedjava.mesh.MeshOps.edgeSlideSelected(slideObject.mesh, f); slideObject.mesh.rebuild(); } } catch (Exception ignored) {}
+                }
+                commitSlide(); return;
+            }
             if (transforming == null) return;
             if (numericInput.length() > 0) { applyNumericTransform(); return; }
             transforming.commit(commandStack);
@@ -257,8 +294,11 @@ public final class ViewportPanel extends JPanel {
             setCursor(Cursor.getDefaultCursor()); repaint(); onChange.run();
         });
         bind(root, "BACK_SPACE", () -> {
-            if (transforming == null || numericInput.length() == 0) return;
+            if ((transforming == null && !sliding) || numericInput.length() == 0) return;
             numericInput.setLength(numericInput.length() - 1);
+            if (sliding && numericInput.length() > 0) {
+                try { slideFactor = Double.parseDouble(numericInput.toString()); if (slideObject!=null && slideBefore!=null){ slideObject.mesh = slideBefore.copy(); final double f=slideFactor; com.threedjava.mesh.MeshOps.edgeSlideSelected(slideObject.mesh, f); slideObject.mesh.rebuild(); } } catch (Exception ignored) {}
+            }
             repaint();
         });
         bind(root, "ESCAPE", this::cancelTransform);
@@ -481,8 +521,9 @@ public final class ViewportPanel extends JPanel {
     }
     public void setTransformAxis(Axis axis) { if (transforming != null) transforming.setAxis(axis); }
     public void cancelTransform() {
-        if (transforming != null) { transforming.cancel(); transforming = null; gizmo.setActiveHandle(com.threedjava.render.Gizmo.Handle.NONE); repaint(); }
-        if (knifeMode || knifeDragging) { knifeMode = false; knifeDragging = false; repaint(); }
+        if (sliding) { cancelSlide(); return; }
+        if (transforming != null) { transforming.cancel(); transforming = null; numericInput.setLength(0); gizmo.setActiveHandle(com.threedjava.render.Gizmo.Handle.NONE); setCursor(Cursor.getDefaultCursor()); repaint(); }
+        if (knifeMode || knifeDragging) { knifeMode = false; knifeDragging = false; knifeAxis = null; repaint(); }
     }
 
     private void applyKnifeCut(int x0, int y0, int x1, int y1) {
@@ -632,14 +673,44 @@ public final class ViewportPanel extends JPanel {
     }
 
     private void edgeSlidePrompt() {
-        // GG: cancel active grab and run edge/vertex slide
+        // GG: cancel active grab and start interactive edge/vertex slide (MVP)
         if (transforming != null) { transforming.cancel(); transforming = null; numericInput.setLength(0); setCursor(Cursor.getDefaultCursor()); }
         SceneObject obj = scene.active();
         if (obj == null || scene.editMode() != com.threedjava.scene.EditMode.EDIT) { repaint(); onChange.run(); return; }
-        String sv = javax.swing.JOptionPane.showInputDialog(this, "Edge/Vertex Slide factor (-1..1):", "0.1");
-        if (sv == null) { repaint(); onChange.run(); return; }
-        try { final double f = Double.parseDouble(sv.trim()); execute(new com.threedjava.edit.MeshEditCommand(obj, "Edge Slide", m -> com.threedjava.mesh.MeshOps.edgeSlideSelected(m, f))); }
-        catch (Exception ignored) { repaint(); onChange.run(); }
+        sliding = true;
+        slideObject = obj;
+        slideBefore = obj.mesh.copy();
+        slideStartX = lastX;
+        slideFactor = 0.0;
+        numericInput.setLength(0);
+        setCursor(Cursor.getPredefinedCursor(Cursor.MOVE_CURSOR));
+        repaint(); onChange.run();
+    }
+
+    private void cancelSlide() {
+        if (!sliding) return;
+        if (slideObject != null && slideBefore != null) { slideObject.mesh = slideBefore.copy(); slideObject.mesh.rebuild(); }
+        sliding = false; slideObject = null; slideBefore = null; numericInput.setLength(0);
+        setCursor(Cursor.getDefaultCursor()); repaint(); onChange.run();
+    }
+
+    private void commitSlide() {
+        if (!sliding) return;
+        SceneObject obj = slideObject;
+        com.threedjava.mesh.Mesh before = slideBefore;
+        com.threedjava.mesh.Mesh after = obj.mesh.copy();
+        sliding = false; slideObject = null; slideBefore = null; numericInput.setLength(0);
+        setCursor(Cursor.getDefaultCursor());
+        // register undo (mesh already mutated)
+        if (obj != null && before != null) {
+            commandStack.execute(new com.threedjava.edit.Command() {
+                private boolean first = true;
+                public String name() { return "Edge Slide"; }
+                public void execute() { if (first) { first=false; obj.mesh = after.copy(); obj.mesh.rebuild(); return; } obj.mesh = after.copy(); obj.mesh.rebuild(); }
+                public void undo() { obj.mesh = before.copy(); obj.mesh.rebuild(); }
+            });
+        }
+        repaint(); onChange.run();
     }
 
     private void applyNumericTransform() {
@@ -887,9 +958,14 @@ public final class ViewportPanel extends JPanel {
                     for (com.threedjava.mesh.Face f: ao.mesh.faces()) if (f.selected) sf++;
                     sel = " | Sel V:" + sv + " E:" + se + " F:" + sf;
                 }
-                int y = (transforming != null) ? getHeight() - 24 : getHeight() - 10;
+                int y = (transforming != null || sliding) ? getHeight() - 24 : getHeight() - 10;
                 String mod = ao.modifiers.isEmpty() ? "" : " | Mods:" + ao.modifiers.size();
                 g2.drawString(ao.name + " | " + rm + " | " + mode + em + snapLabel + " | V:" + ao.mesh.vertexCount() + " E:" + ao.mesh.edgeCount() + " F:" + ao.mesh.faceCount() + sel + mod + " | Objects:" + scene.objects().size(), 10, y);
+            }
+            if (sliding) {
+                g2.setColor(new java.awt.Color(120, 220, 255));
+                String val = numericInput.length() > 0 ? " " + numericInput : String.format(" %.3f", slideFactor);
+                g2.drawString("EDGE SLIDE" + val + "  (LMB/Enter confirm, RMB/Esc cancel)", 10, getHeight() - 10);
             }
             gizmo.render(g2, w, h, scene.camera());
             if (boxSelecting) {
