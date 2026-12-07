@@ -728,6 +728,16 @@ public final class MainFrame extends JFrame {
         actions.put("View: Solid", () -> { viewportPanel.renderer().renderMode = com.threedjava.render.RenderMode.SOLID; viewportPanel.renderer().style.flatFill=true; viewportPanel.repaint(); updateStatusBar(); });
         actions.put("View: Solid Wire Overlay Off", () -> { viewportPanel.renderer().style.solidWireOverlay = com.threedjava.render.RenderStyle.SolidWireOverlay.OFF; viewportPanel.repaint(); updateStatusBar(); });
         actions.put("View: Solid Wire Overlay Light", () -> { viewportPanel.renderer().style.solidWireOverlay = com.threedjava.render.RenderStyle.SolidWireOverlay.LIGHT; viewportPanel.repaint(); updateStatusBar(); });
+        actions.put("View: Toggle Origins", () -> { viewportPanel.renderer().style.showOrigins = !viewportPanel.renderer().style.showOrigins; viewportPanel.repaint(); });
+        actions.put("View: Toggle Face Orientation", () -> { viewportPanel.renderer().style.faceOrientation = !viewportPanel.renderer().style.faceOrientation; viewportPanel.repaint(); });
+        actions.put("View: Toggle Normals", () -> { viewportPanel.renderer().style.showNormals = !viewportPanel.renderer().style.showNormals; viewportPanel.repaint(); });
+        actions.put("Transform: Orientation Global", () -> { scene.setOrientation(com.threedjava.scene.TransformOrientation.GLOBAL); updateStatusBar(); });
+        actions.put("Transform: Orientation Local", () -> { scene.setOrientation(com.threedjava.scene.TransformOrientation.LOCAL); updateStatusBar(); });
+        actions.put("Transform: Pivot Cursor", () -> { scene.setPivot(com.threedjava.scene.Pivot.CURSOR); updateStatusBar(); });
+        actions.put("Transform: Pivot Selection Center", () -> { scene.setPivot(com.threedjava.scene.Pivot.SELECTION_CENTER); updateStatusBar(); });
+        actions.put("Animation: Add Marker", () -> { String n = JOptionPane.showInputDialog(this, "Marker name:", "Marker"); if(n!=null){ timelinePanel.animation.addMarker(timelinePanel.animation.currentFrame, n.trim().isEmpty()?"Marker":n.trim()); timelinePanel.syncUi(); } });
+        actions.put("Animation: Interpolation Linear", () -> { timelinePanel.animation.interpolation = com.threedjava.animation.Interpolation.LINEAR; timelinePanel.syncUi(); });
+        actions.put("Animation: Interpolation Ease In Out", () -> { timelinePanel.animation.interpolation = com.threedjava.animation.Interpolation.EASE_IN_OUT; timelinePanel.syncUi(); });
         actions.put("Render: Current Frame PNG", this::renderCurrentFramePng);
         actions.put("Render: PNG Sequence", this::renderPngSequence);
         actions.put("Render: MP4", this::renderMp4);
