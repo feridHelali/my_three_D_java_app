@@ -30,6 +30,7 @@ public final class TimelinePanel extends JPanel {
     private final JLabel label;
     private final JButton play;
     private final Timer timer;
+    private final JComboBox<Interpolation> interp;
 
     /** callback to apply animation to scene. */
     public Runnable onFrame = () -> { };
@@ -72,7 +73,7 @@ public final class TimelinePanel extends JPanel {
         fpsSpinner.setToolTipText("Frames per second");
         fpsSpinner.addChangeListener(e -> { animation.fps = (Integer) fpsSpinner.getValue(); updateLabel(); });
 
-        JComboBox<Interpolation> interp = new JComboBox<>(Interpolation.values());
+        interp = new JComboBox<>(Interpolation.values());
         interp.setSelectedItem(animation.interpolation);
         interp.setToolTipText("Transition / interpolation");
         interp.addActionListener(e -> animation.interpolation = (Interpolation) interp.getSelectedItem());
@@ -101,9 +102,13 @@ public final class TimelinePanel extends JPanel {
         });
         JButton delMarkerBtn = iconBtn("⚐ Del Marker", "Remove marker at current frame");
         delMarkerBtn.addActionListener(e -> { animation.removeMarker(animation.currentFrame); dopeSheet.repaint(); updateLabel(); });
+        JButton prevMarker = iconBtn("◀⚑", "Previous marker");
+        prevMarker.addActionListener(e -> jumpMarker(-1));
+        JButton nextMarker = iconBtn("⚑▶", "Next marker");
+        nextMarker.addActionListener(e -> jumpMarker(1));
         JButton tracksBtn = iconBtn("Tracks", "Show keyed object tracks");
         tracksBtn.addActionListener(e -> showTracks());
-        controls.add(markerBtn); controls.add(delMarkerBtn);
+        controls.add(markerBtn); controls.add(delMarkerBtn); controls.add(prevMarker); controls.add(nextMarker);
         controls.add(tracksBtn);
         controls.add(label);
 
@@ -156,9 +161,24 @@ public final class TimelinePanel extends JPanel {
     public void syncUi() {
         slider.setMaximum(animation.frameCount);
         slider.setValue(animation.currentFrame);
+        if (interp.getSelectedItem() != animation.interpolation) interp.setSelectedItem(animation.interpolation);
         updateLabel();
         if (dopeSheet != null) dopeSheet.repaint();
         if (graphEditor != null) graphEditor.repaint();
+    }
+
+    private void jumpMarker(int dir) {
+        if (animation.markers().isEmpty()) return;
+        com.threedjava.animation.Animation.Marker best = null;
+        for (com.threedjava.animation.Animation.Marker m : animation.markers()) {
+            if (dir > 0 && m.frame > animation.currentFrame) { if (best == null || m.frame < best.frame) best = m; }
+            if (dir < 0 && m.frame < animation.currentFrame) { if (best == null || m.frame > best.frame) best = m; }
+        }
+        if (best == null) {
+            // wrap
+            best = animation.markers().get(dir > 0 ? 0 : animation.markers().size()-1);
+        }
+        scrub(best.frame);
     }
 
     private void showTracks() {
