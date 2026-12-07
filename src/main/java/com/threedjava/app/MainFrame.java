@@ -394,6 +394,22 @@ public final class MainFrame extends JFrame {
         meshCleanup.add(item("Weld by Distance...", 0, 0, e -> { SceneObject o=scene.active(); if(o==null) return; String sv=JOptionPane.showInputDialog(this,"Weld distance epsilon:","0.0001"); if(sv!=null){ try{ final double eps=Double.parseDouble(sv.trim()); applyMeshOp("Weld", m -> com.threedjava.mesh.MeshOps.weldByDistance(m, eps)); } catch(Exception ignored){} } }));
         meshCleanup.add(meshItem("Delete Loose Vertices", "Delete Loose", m -> com.threedjava.mesh.MeshOps.deleteLooseVertices(m)));
         meshCleanup.add(meshItem("Clean Degenerate", "Clean Degenerate", com.threedjava.mesh.MeshOps::cleanDegenerate));
+        JMenu del = new JMenu("Delete Selected");
+        del.add(item("Vertices", 0, 0, e -> applyMeshOp("Delete Vertices", MeshOps::deleteSelectedVertices)));
+        del.add(item("Faces", 0, 0, e -> applyMeshOp("Delete Faces", MeshOps::deleteSelectedFaces)));
+        del.add(item("Edges (dissolve faces)", 0, 0, e -> applyMeshOp("Delete Edges", m -> {
+            // remove faces touching selected edges, then remove loose edges by rebuild+cleanup
+            java.util.Set<Long> edgeKeys = new java.util.HashSet<>();
+            for (com.threedjava.mesh.Edge ed : m.edges()) if (ed.selected) edgeKeys.add(((long)Math.min(ed.a,ed.b)<<32) | (long)Math.max(ed.a,ed.b));
+            java.util.List<int[]> keep = new java.util.ArrayList<>();
+            for (com.threedjava.mesh.Face f : m.faces()) {
+                boolean drop=false; int[] v=f.verts; int n=v.length;
+                for (int i=0;i<n;i++){ int a=v[i],b=v[(i+1)%n]; long k=((long)Math.min(a,b)<<32)|(long)Math.max(a,b); if(edgeKeys.contains(k)){drop=true;break;} }
+                if(!drop) keep.add(v.clone());
+            }
+            m.clearFaces(); for(int[] fv:keep) m.addFace(fv); m.rebuild();
+        })));
+        meshCleanup.add(del);
         mesh.add(meshCleanup);
 
         JMenu meshUtil = new JMenu("Utility");
