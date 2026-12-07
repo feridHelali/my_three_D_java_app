@@ -3,6 +3,7 @@ package com.threedjava.render;
 import com.threedjava.math.Mat4;
 import com.threedjava.math.Vec3;
 import com.threedjava.mesh.Edge;
+import com.threedjava.mesh.Face;
 import com.threedjava.mesh.Mesh;
 import com.threedjava.scene.Scene;
 import com.threedjava.scene.SceneObject;
@@ -65,8 +66,39 @@ public final class WireframeRenderer implements Renderer {
                 renderObject(scene, obj, viewport, vp, g, useZ, 2);
             }
         }
+        drawOverlays(scene, viewport, vp, g);
 
         g.setRenderingHints(hints);
+    }
+
+    private void drawOverlays(Scene scene, Viewport vp, Mat4 viewProj, Graphics2D g) {
+        if (style.show3dCursor) {
+            drawMarker(g, vp, viewProj, scene.cursor().position, new java.awt.Color(0xFF, 0x66, 0x66), 6, true);
+        }
+        if (style.showOrigins) {
+            for (SceneObject obj : scene.objects()) {
+                if (!obj.visible) continue;
+                Vec3 p = obj.transform.toMatrix().transformPoint(Vec3.ZERO);
+                drawMarker(g, vp, viewProj, p, obj == scene.active() ? new java.awt.Color(0xFF, 0xCC, 0x40) : new java.awt.Color(0xFF, 0xA0, 0x20), 4, false);
+            }
+        }
+    }
+
+    private void drawMarker(Graphics2D g, Viewport vp, Mat4 viewProj, Vec3 world, java.awt.Color color, int r, boolean crosshair) {
+        Vec3 clip = viewProj.transformPoint(world);
+        if (clip.z < -1 || clip.z > 1) return;
+        double sx = (clip.x * 0.5 + 0.5) * vp.width;
+        double sy = (1.0 - (clip.y * 0.5 + 0.5)) * vp.height;
+        int x = (int) Math.round(sx), y = (int) Math.round(sy);
+        g.setColor(color);
+        g.drawOval(x - r, y - r, r * 2, r * 2);
+        if (crosshair) {
+            g.drawLine(x - r - 2, y, x + r + 2, y);
+            g.drawLine(x, y - r - 2, x, y + r + 2);
+        } else {
+            g.drawLine(x - 2, y, x + 2, y);
+            g.drawLine(x, y - 2, x, y + 2);
+        }
     }
 
     private void buildShadowMap(Scene scene) {
@@ -200,10 +232,14 @@ public final class WireframeRenderer implements Renderer {
             }
             Vec3 camEye = scene == null ? null : scene.camera().eye();
             for (com.threedjava.mesh.Face f : mesh.faces()) {
+                Vec3 wnFace = model.transformVector(f.normal).normalized();
+                boolean front = camEye == null || wnFace.dot(camEye.sub(model.transformPoint(f.center))) >= 0;
                 if (style.backfaceCulling && solid && camEye != null) {
-                    Vec3 wn = model.transformVector(f.normal).normalized();
-                    Vec3 wc = model.transformPoint(f.center);
-                    if (wn.dot(camEye.sub(wc)) < 0) continue;
+                    if (!front) continue;
+                }
+                java.awt.Color faceBase = base;
+                if (style.faceOrientation) {
+                    faceBase = front ? new java.awt.Color(0x60, 0x90, 0xD8) : new java.awt.Color(0xD8, 0x60, 0x60);
                 }
                 int[] vIds = f.verts;
                 for (int i = 1; i + 1 < vIds.length; i++) {
@@ -226,13 +262,13 @@ public final class WireframeRenderer implements Renderer {
                         com.threedjava.mesh.Vertex vv1 = mesh.vertex(vIds[i]);
                         com.threedjava.mesh.Vertex vv2 = mesh.vertex(vIds[i + 1]);
                         boolean hasUvs = vv0.hasUv() && vv1.hasUv() && vv2.hasUv();
-                        rasterizeTri(a, b, c, n0, n1, n2, wp0, wp1, wp2, base, solid, obj.material == null ? null : obj.material.texture,
+                        rasterizeTri(a, b, c, n0, n1, n2, wp0, wp1, wp2, faceBase, solid && !style.faceOrientation, obj.material == null ? null : obj.material.texture,
                                 vv0.u, vv0.v, vv1.u, vv1.v, vv2.u, vv2.v, hasUvs);
                     } else {
-                        java.awt.Color fc = base;
-                        if (solid) {
+                        java.awt.Color fc = faceBase;
+                        if (solid && !style.faceOrientation) {
                             Vec3 wn = model.transformVector(f.normal).normalized();
-                            fc = shadeColorLit(base, wn);
+                            fc = shadeColorLit(faceBase, wn);
                         }
                         g.setColor(fc);
                         int[] xs = {(int) Math.round(a.x), (int) Math.round(b.x), (int) Math.round(c.x)};
@@ -298,6 +334,30 @@ public final class WireframeRenderer implements Renderer {
                 if (edit && vsel) g.setColor(new Color(255, 220, 0));
                 else g.setColor(sel ? style.vertexSelected : style.vertexColor);
                 g.fillRect((int) Math.round(p.x) - r, (int) Math.round(p.y) - r, r * 2, r * 2);
+            }
+        }
+
+        if (style.showNormals && (pass == 0 || pass == 2)) {
+            g.setColor(new Color(0x80, 0xD0, 0xFF));
+            double len = 0.3;
+            for (Face f : mesh.faces()) {
+                int[] vIds = f.verts;
+                if (vIds.length < 3) continue;
+                Vec3 p0 = mesh.vertex(vIds[0]).position;
+                Vec3 p1 = mesh.vertex(vIds[1]).position;
+                Vec3 p2 = mesh.vertex(vIds[2]).position;
+                Vec3 nrm = p1.sub(p0).cross(p2.sub(p0));
+                double nl = Math.sqrt(nrm.x*nrm.x+nrm.y*nrm.y+nrm.z*nrm.z);
+                if (nl < 1e-9) continue;
+                nrm = nrm.mul(1.0/nl);
+                Vec3 center = Vec3.ZERO;
+                for (int vi : vIds) center = center.add(mesh.vertex(vi).position);
+                center = center.mul(1.0 / vIds.length);
+                Vec3 tip = center.add(nrm.mul(len));
+                ScreenPoint sc = vp.projectToScreen(center, viewProj, model);
+                ScreenPoint st = vp.projectToScreen(tip, viewProj, model);
+                if (sc.behindCamera || st.behindCamera) continue;
+                g.drawLine((int)Math.round(sc.x),(int)Math.round(sc.y),(int)Math.round(st.x),(int)Math.round(st.y));
             }
         }
     }

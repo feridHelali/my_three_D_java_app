@@ -179,7 +179,7 @@ public final class McpServer {
         tools.add(tool("separate_loose_parts", "Separate object into loose connected parts", schema(Map.of("object", prop("string","optional object name")))));
         tools.add(tool("set_render_mode", "Set render mode WIREFRAME/SOLID/EDIT", schema(Map.of("mode", prop("string", "WIREFRAME|SOLID|EDIT")))));
         tools.add(tool("get_view_settings", "Get viewport/render overlay settings", schema(Map.of())));
-        tools.add(tool("set_view_overlay", "Set viewport overlay settings (solid wire overlay/grid/axes/shadows/backfaceCulling)", schema(Map.of("solidWireOverlay", prop("string","OFF|LIGHT|DARK|SELECTED_ONLY"), "grid", prop("boolean",""), "axes", prop("boolean",""), "shadows", prop("boolean",""), "backfaceCulling", prop("boolean","")))));
+        tools.add(tool("set_view_overlay", "Set viewport overlay settings (solid wire overlay/grid/axes/shadows/backfaceCulling/origins/cursor/normals/faceOrientation)", schema(Map.of("solidWireOverlay", prop("string","OFF|LIGHT|DARK|SELECTED_ONLY"), "grid", prop("boolean",""), "axes", prop("boolean",""), "shadows", prop("boolean",""), "backfaceCulling", prop("boolean",""), "showOrigins", prop("boolean",""), "show3dCursor", prop("boolean",""), "showNormals", prop("boolean",""), "faceOrientation", prop("boolean","")))));
         tools.add(tool("transform_object", "Set object transform", schema(Map.of("object", prop("string", ""), "px", prop("number",""), "py", prop("number",""), "pz", prop("number",""), "rx", prop("number",""), "ry", prop("number",""), "rz", prop("number",""), "sx", prop("number",""), "sy", prop("number",""), "sz", prop("number","")))));
         tools.add(tool("add_keyframe", "Insert keyframe for object at frame", schema(Map.of("object", prop("string", ""), "frame", prop("integer", "")))));
         tools.add(tool("set_frame", "Set current animation frame", schema(Map.of("frame", prop("integer", "")))));
@@ -331,7 +331,7 @@ public final class McpServer {
                     yield textContent("ok parts=" + parts.size() + " created=" + made);
                 }
                 case "set_render_mode" -> { renderMode = a.getString("mode","WIREFRAME").toUpperCase(); yield textContent("ok " + renderMode); }
-                case "get_view_settings" -> textContent("renderMode=" + renderMode + " solidWireOverlay=" + renderStyle.solidWireOverlay + " grid=" + renderStyle.grid + " axes=" + renderStyle.axes + " shadows=" + renderStyle.shadows + " backfaceCulling=" + renderStyle.backfaceCulling);
+                case "get_view_settings" -> textContent("renderMode=" + renderMode + " solidWireOverlay=" + renderStyle.solidWireOverlay + " grid=" + renderStyle.grid + " axes=" + renderStyle.axes + " shadows=" + renderStyle.shadows + " backfaceCulling=" + renderStyle.backfaceCulling + " showOrigins=" + renderStyle.showOrigins + " show3dCursor=" + renderStyle.show3dCursor + " showNormals=" + renderStyle.showNormals + " faceOrientation=" + renderStyle.faceOrientation);
                 case "set_view_overlay" -> {
                     String sw = a.getString("solidWireOverlay", "");
                     if (!sw.isEmpty()) { try { renderStyle.solidWireOverlay = com.threedjava.render.RenderStyle.SolidWireOverlay.valueOf(sw.toUpperCase()); } catch (Exception ignored) {} }
@@ -339,8 +339,12 @@ public final class McpServer {
                     if (a.get("axes") instanceof Json.Bool b) renderStyle.axes = b.value();
                     if (a.get("shadows") instanceof Json.Bool b) renderStyle.shadows = b.value();
                     if (a.get("backfaceCulling") instanceof Json.Bool b) renderStyle.backfaceCulling = b.value();
+                    if (a.get("showOrigins") instanceof Json.Bool b) renderStyle.showOrigins = b.value();
+                    if (a.get("show3dCursor") instanceof Json.Bool b) renderStyle.show3dCursor = b.value();
+                    if (a.get("showNormals") instanceof Json.Bool b) renderStyle.showNormals = b.value();
+                    if (a.get("faceOrientation") instanceof Json.Bool b) renderStyle.faceOrientation = b.value();
                     onChange.run();
-                    yield textContent("ok " + renderStyle.solidWireOverlay);
+                    yield textContent("ok solidWireOverlay=" + renderStyle.solidWireOverlay + " showOrigins=" + renderStyle.showOrigins + " show3dCursor=" + renderStyle.show3dCursor + " showNormals=" + renderStyle.showNormals + " faceOrientation=" + renderStyle.faceOrientation);
                 }
                 case "transform_object" -> { SceneObject o = find(a.getString("object","")); if (o==null) yield toolError("object not found"); if (a.get("px")!=null||a.get("py")!=null||a.get("pz")!=null) o.transform.position = new com.threedjava.math.Vec3(a.getNumber("px",o.transform.position.x),a.getNumber("py",o.transform.position.y),a.getNumber("pz",o.transform.position.z)); if (a.get("rx")!=null||a.get("ry")!=null||a.get("rz")!=null) o.transform.rotation = new com.threedjava.math.Vec3(a.getNumber("rx",o.transform.rotation.x),a.getNumber("ry",o.transform.rotation.y),a.getNumber("rz",o.transform.rotation.z)); if (a.get("sx")!=null||a.get("sy")!=null||a.get("sz")!=null) o.transform.scale = new com.threedjava.math.Vec3(a.getNumber("sx",o.transform.scale.x),a.getNumber("sy",o.transform.scale.y),a.getNumber("sz",o.transform.scale.z)); yield textContent("ok"); }
                 case "add_keyframe" -> { SceneObject o = find(a.getString("object","")); if (o==null) yield toolError("object not found"); animation.insertKeyframe(o.name, (int)a.getNumber("frame", animation.currentFrame), o.transform); yield textContent("ok"); }

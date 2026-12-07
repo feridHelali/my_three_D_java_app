@@ -13,6 +13,10 @@ public final class RenderStyle {
     public boolean axes = true;
     public boolean vertices = true;
     public boolean antialias = true;
+    public boolean showOrigins = false;
+    public boolean show3dCursor = true;
+    public boolean showNormals = false;
+    public boolean faceOrientation = false;
 
     public enum SolidWireOverlay { OFF, LIGHT, DARK, SELECTED_ONLY }
     public SolidWireOverlay solidWireOverlay = SolidWireOverlay.OFF; // Blender-like solid default

@@ -520,6 +520,10 @@ public final class MainFrame extends JFrame {
         viewDisplay.add(item("Toggle Flat Fill (unlit)", 0, 0, e -> { viewportPanel.renderer().style.flatFill = !viewportPanel.renderer().style.flatFill; viewportPanel.repaint(); }));
         viewDisplay.add(item("Toggle Shadows (S11)", 0, 0, e -> { viewportPanel.renderer().style.shadows = !viewportPanel.renderer().style.shadows; viewportPanel.repaint(); }));
         viewDisplay.add(item("Show/Hide Orbit Lines", 0, 0, e -> { toggleOrbitLines(); viewportPanel.repaint(); }));
+        viewDisplay.add(item("Toggle Origins", 0, 0, e -> { viewportPanel.renderer().style.showOrigins = !viewportPanel.renderer().style.showOrigins; viewportPanel.repaint(); }));
+        viewDisplay.add(item("Toggle 3D Cursor", 0, 0, e -> { viewportPanel.renderer().style.show3dCursor = !viewportPanel.renderer().style.show3dCursor; viewportPanel.repaint(); }));
+        viewDisplay.add(item("Toggle Face Normals", 0, 0, e -> { viewportPanel.renderer().style.showNormals = !viewportPanel.renderer().style.showNormals; viewportPanel.repaint(); }));
+        viewDisplay.add(item("Toggle Face Orientation", 0, 0, e -> { viewportPanel.renderer().style.faceOrientation = !viewportPanel.renderer().style.faceOrientation; viewportPanel.repaint(); }));
         JMenu solidWire = new JMenu("Solid Wire Overlay");
         solidWire.add(item("Off (Blender-like)", 0, 0, e -> { viewportPanel.renderer().style.solidWireOverlay = com.threedjava.render.RenderStyle.SolidWireOverlay.OFF; viewportPanel.repaint(); updateStatusBar(); }));
         solidWire.add(item("Light Gray", 0, 0, e -> { viewportPanel.renderer().style.solidWireOverlay = com.threedjava.render.RenderStyle.SolidWireOverlay.LIGHT; viewportPanel.repaint(); updateStatusBar(); }));
@@ -1867,7 +1871,15 @@ public final class MainFrame extends JFrame {
         shadows.addActionListener(e -> { viewportPanel.renderer().style.shadows = shadows.isSelected(); viewportPanel.repaint(); });
         javax.swing.JCheckBox cull = new javax.swing.JCheckBox("Backface culling", viewportPanel.renderer().style.backfaceCulling);
         cull.addActionListener(e -> { viewportPanel.renderer().style.backfaceCulling = cull.isSelected(); viewportPanel.repaint(); });
-        p.add(grid); p.add(axes); p.add(shadows); p.add(cull);
+        javax.swing.JCheckBox origins = new javax.swing.JCheckBox("Origins", viewportPanel.renderer().style.showOrigins);
+        origins.addActionListener(e -> { viewportPanel.renderer().style.showOrigins = origins.isSelected(); viewportPanel.repaint(); });
+        javax.swing.JCheckBox cursor = new javax.swing.JCheckBox("3D Cursor", viewportPanel.renderer().style.show3dCursor);
+        cursor.addActionListener(e -> { viewportPanel.renderer().style.show3dCursor = cursor.isSelected(); viewportPanel.repaint(); });
+        javax.swing.JCheckBox normals = new javax.swing.JCheckBox("Face Normals", viewportPanel.renderer().style.showNormals);
+        normals.addActionListener(e -> { viewportPanel.renderer().style.showNormals = normals.isSelected(); viewportPanel.repaint(); });
+        javax.swing.JCheckBox orient = new javax.swing.JCheckBox("Face Orientation", viewportPanel.renderer().style.faceOrientation);
+        orient.addActionListener(e -> { viewportPanel.renderer().style.faceOrientation = orient.isSelected(); viewportPanel.repaint(); });
+        p.add(grid); p.add(axes); p.add(shadows); p.add(cull); p.add(origins); p.add(cursor); p.add(normals); p.add(orient);
         p.add(javax.swing.Box.createVerticalGlue());
         return p;
     }
