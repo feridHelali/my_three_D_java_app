@@ -432,6 +432,7 @@ public final class MainFrame extends JFrame {
         meshUtil.add(uv);
         meshUtil.addSeparator();
         meshUtil.add(item("Separate Selected Faces", 0, 0, e -> separateSelected()));
+        meshUtil.add(item("Separate by Loose Parts", 0, 0, e -> separateLooseParts()));
         mesh.add(meshUtil);
 
         JMenu meshMods = new JMenu("Modifiers");
@@ -1163,6 +1164,25 @@ public final class MainFrame extends JFrame {
                 for (SceneObject o : others) if (!scene.objects().contains(o)) scene.add(o);
             }
             @Override public String name() { return "Join"; }
+        });
+        refreshOutliner(); viewportPanel.repaint();
+    }
+
+    private void separateLooseParts() {
+        SceneObject obj = scene.active();
+        if (obj == null) return;
+        final com.threedjava.mesh.Mesh before = obj.mesh.copy();
+        java.util.List<com.threedjava.mesh.Mesh> parts = com.threedjava.mesh.MeshOps.separateLooseParts(obj.mesh);
+        if (parts.size() <= 1) { obj.mesh = before; return; }
+        obj.mesh = parts.get(0);
+        final java.util.List<SceneObject> added = new java.util.ArrayList<>();
+        for (int i=1;i<parts.size();i++) added.add(scene.addMesh(obj.name + "_part" + i, parts.get(i)));
+        final com.threedjava.mesh.Mesh afterMain = obj.mesh.copy();
+        commandStack.execute(new com.threedjava.edit.Command() {
+            private boolean first=true;
+            @Override public void execute() { if(first){first=false; return;} obj.mesh=afterMain.copy(); for(SceneObject o:added) if(!scene.objects().contains(o)) scene.add(o); refreshOutliner(); viewportPanel.repaint(); }
+            @Override public void undo() { obj.mesh=before.copy(); for(SceneObject o:added) scene.remove(o); refreshOutliner(); viewportPanel.repaint(); }
+            @Override public String name() { return "Separate Loose Parts"; }
         });
         refreshOutliner(); viewportPanel.repaint();
     }
