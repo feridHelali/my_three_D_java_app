@@ -516,10 +516,10 @@ public final class MainFrame extends JFrame {
         viewDisplay.add(item("Toggle Shadows (S11)", 0, 0, e -> { viewportPanel.renderer().style.shadows = !viewportPanel.renderer().style.shadows; viewportPanel.repaint(); }));
         viewDisplay.add(item("Show/Hide Orbit Lines", 0, 0, e -> { toggleOrbitLines(); viewportPanel.repaint(); }));
         JMenu solidWire = new JMenu("Solid Wire Overlay");
-        solidWire.add(item("Off (Blender-like)", 0, 0, e -> { viewportPanel.renderer().style.solidWireOverlay = com.threedjava.render.RenderStyle.SolidWireOverlay.OFF; viewportPanel.repaint(); }));
-        solidWire.add(item("Light Gray", 0, 0, e -> { viewportPanel.renderer().style.solidWireOverlay = com.threedjava.render.RenderStyle.SolidWireOverlay.LIGHT; viewportPanel.repaint(); }));
-        solidWire.add(item("Dark", 0, 0, e -> { viewportPanel.renderer().style.solidWireOverlay = com.threedjava.render.RenderStyle.SolidWireOverlay.DARK; viewportPanel.repaint(); }));
-        solidWire.add(item("Selected Edges Only", 0, 0, e -> { viewportPanel.renderer().style.solidWireOverlay = com.threedjava.render.RenderStyle.SolidWireOverlay.SELECTED_ONLY; viewportPanel.repaint(); }));
+        solidWire.add(item("Off (Blender-like)", 0, 0, e -> { viewportPanel.renderer().style.solidWireOverlay = com.threedjava.render.RenderStyle.SolidWireOverlay.OFF; viewportPanel.repaint(); updateStatusBar(); }));
+        solidWire.add(item("Light Gray", 0, 0, e -> { viewportPanel.renderer().style.solidWireOverlay = com.threedjava.render.RenderStyle.SolidWireOverlay.LIGHT; viewportPanel.repaint(); updateStatusBar(); }));
+        solidWire.add(item("Dark", 0, 0, e -> { viewportPanel.renderer().style.solidWireOverlay = com.threedjava.render.RenderStyle.SolidWireOverlay.DARK; viewportPanel.repaint(); updateStatusBar(); }));
+        solidWire.add(item("Selected Edges Only", 0, 0, e -> { viewportPanel.renderer().style.solidWireOverlay = com.threedjava.render.RenderStyle.SolidWireOverlay.SELECTED_ONLY; viewportPanel.repaint(); updateStatusBar(); }));
         viewDisplay.add(solidWire);
         view.add(viewDisplay);
 
@@ -562,10 +562,10 @@ public final class MainFrame extends JFrame {
         }
         viewMode.add(elem);
         JMenu renderModeMenu = new JMenu("Render Mode");
-        renderModeMenu.add(item("Wireframe", 0, 0, e -> { viewportPanel.renderer().renderMode = com.threedjava.render.RenderMode.WIREFRAME; viewportPanel.renderer().style.flatFill = false; viewportPanel.repaint(); }));
-        renderModeMenu.add(item("Solid", 0, 0, e -> { viewportPanel.renderer().renderMode = com.threedjava.render.RenderMode.SOLID; viewportPanel.renderer().style.flatFill = true; viewportPanel.repaint(); }));
-        renderModeMenu.add(item("Solid (shaded)", 0, 0, e -> { viewportPanel.renderer().renderMode = com.threedjava.render.RenderMode.SOLID; viewportPanel.renderer().style.flatFill = true; viewportPanel.repaint(); }));
-        renderModeMenu.add(item("Edit", 0, 0, e -> { viewportPanel.renderer().renderMode = com.threedjava.render.RenderMode.EDIT; viewportPanel.renderer().style.flatFill = false; scene.setEditMode(EditMode.EDIT); viewportPanel.repaint(); }));
+        renderModeMenu.add(item("Wireframe", 0, 0, e -> { viewportPanel.renderer().renderMode = com.threedjava.render.RenderMode.WIREFRAME; viewportPanel.renderer().style.flatFill = false; viewportPanel.repaint(); updateStatusBar(); }));
+        renderModeMenu.add(item("Solid", 0, 0, e -> { viewportPanel.renderer().renderMode = com.threedjava.render.RenderMode.SOLID; viewportPanel.renderer().style.flatFill = true; viewportPanel.repaint(); updateStatusBar(); }));
+        renderModeMenu.add(item("Solid (shaded)", 0, 0, e -> { viewportPanel.renderer().renderMode = com.threedjava.render.RenderMode.SOLID; viewportPanel.renderer().style.flatFill = true; viewportPanel.repaint(); updateStatusBar(); }));
+        renderModeMenu.add(item("Edit", 0, 0, e -> { viewportPanel.renderer().renderMode = com.threedjava.render.RenderMode.EDIT; viewportPanel.renderer().style.flatFill = false; scene.setEditMode(EditMode.EDIT); viewportPanel.repaint(); updateStatusBar(); }));
         viewMode.add(renderModeMenu);
         view.add(viewMode);
 
