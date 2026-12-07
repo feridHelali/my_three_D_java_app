@@ -447,7 +447,7 @@ public final class McpServer {
                 case "list_capabilities" -> textContent(String.join("\n",
                         "three_d_java MCP capabilities:",
                         "- primitives: add_primitive, add_two_atoms, add_solar_system",
-                        "- scene: new_scene, list_objects, scene_info, object_info, select, duplicate_object, delete_object, transform_object, set_material, set_texture, add_modifier, apply_modifiers, clear_modifiers, list_modifiers, apply_transform, set_object_visible, set_object_display, set_shading, set_camera",
+                        "- scene: new_scene, list_objects, scene_info, object_info, select, duplicate_object, delete_object, transform_object, set_transform_orientation, set_transform_pivot, set_material, set_texture, add_modifier, apply_modifiers, clear_modifiers, list_modifiers, apply_transform, set_object_visible, set_object_display, set_shading, set_camera",
                         "- mesh: mesh_info, extrude_face, subdivide, catmull_clark, triangulate, flip_normals, recalculate_normals, merge_by_distance, merge_selected_vertices, delete_selected_elements, loop_cut, knife_plane, bridge_selected_faces, delete_loose, poke_faces, select_linked, select_boundary, select_non_manifold, select_sharp_edges, select_edge_loop, select_random, smooth_vertices, shrink_fatten, decimate, edge_slide, uv_project, fill_hole, make_face",
                         "- edit/selection: set_edit_mode, set_element_mode, select_element",
                         "- render/anim: set_render_mode, get_view_settings, set_view_overlay, set_frame, add_keyframe, bake_solar_system, animation_save, animation_load, set_animation, render_png, viewport_screenshot, render_png_sequence, render_mp4",
