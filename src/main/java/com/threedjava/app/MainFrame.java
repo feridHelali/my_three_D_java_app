@@ -108,6 +108,20 @@ public final class MainFrame extends JFrame {
         split.setDividerLocation(220);
         split.setResizeWeight(0.0);
         outliner.setBorder(BorderFactory.createTitledBorder("Outliner"));
+        outliner.setCellRenderer(new javax.swing.tree.DefaultTreeCellRenderer() {
+            @Override public java.awt.Component getTreeCellRendererComponent(javax.swing.JTree tree, Object value, boolean sel, boolean expanded, boolean leaf, int row, boolean hasFocus) {
+                super.getTreeCellRendererComponent(tree, value, sel, expanded, leaf, row, hasFocus);
+                if (value instanceof javax.swing.tree.DefaultMutableTreeNode n) {
+                    Object u = n.getUserObject();
+                    if (u instanceof SceneObject o) {
+                        String eye = o.visible ? "👁" : "🚫";
+                        String wire = o.showWire ? " W" : "";
+                        setText(eye + wire + " " + o.name);
+                    }
+                }
+                return this;
+            }
+        });
         installOutlinerContextMenu();
 
         setJMenuBar(buildMenuBar());
@@ -138,7 +152,7 @@ public final class MainFrame extends JFrame {
         south.add(statusBar, BorderLayout.SOUTH);
         add(south, BorderLayout.SOUTH);
 
-        applyTheme(Theme.best());
+        applyTheme(Theme.MACOS_X); // default: macOS Aqua
         refreshOutliner();
         installViewportKeyBindings();
         viewportPanel.setOnChange(() -> { updateStatusBar(); });

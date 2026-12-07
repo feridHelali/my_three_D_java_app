@@ -15,12 +15,12 @@ import java.awt.Font;
  */
 public final class ThemeManager {
 
-    private Theme current = Theme.best();
+    private Theme current = Theme.MACOS_X; // default: macOS Aqua
 
     public Theme current() { return current; }
 
     public void apply(Theme theme, Component root) {
-        this.current = theme == null ? Theme.best() : theme;
+        this.current = theme == null ? Theme.MACOS_X : theme;
         installLookAndFeel(current);
         applySwingColors(current);
         if (root != null) { root.repaint(); }
