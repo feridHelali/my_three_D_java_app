@@ -1895,6 +1895,7 @@ public final class MainFrame extends JFrame {
         // expand
         for (int i = 0; i < outliner.getRowCount(); i++) outliner.expandRow(i);
         refreshProps();
+        updateStatusBar();
     }
 
     // keep AbstractAction referenced (scaffold convenience)

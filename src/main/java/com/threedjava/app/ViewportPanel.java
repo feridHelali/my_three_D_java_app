@@ -67,9 +67,9 @@ public final class ViewportPanel extends JPanel {
     private TransformSession transforming;
     private boolean snapBase;
     private double snapGrid = 1.0;
-    public void toggleSnap() { this.snapBase = !this.snapBase; }
+    public void toggleSnap() { this.snapBase = !this.snapBase; onChange.run(); }
     public boolean isSnapEnabled() { return snapBase; }
-    public void setSnapGrid(double g) { this.snapGrid = Math.max(1e-6, g); }
+    public void setSnapGrid(double g) { this.snapGrid = Math.max(1e-6, g); onChange.run(); }
     public double snapGrid() { return snapGrid; }
     // box select
     private boolean boxSelecting;
