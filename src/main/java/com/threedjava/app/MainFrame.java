@@ -229,6 +229,23 @@ public final class MainFrame extends JFrame {
         outliner.addMouseListener(new java.awt.event.MouseAdapter() {
             @Override public void mousePressed(java.awt.event.MouseEvent e) { maybe(e); }
             @Override public void mouseReleased(java.awt.event.MouseEvent e) { maybe(e); }
+            @Override public void mouseClicked(java.awt.event.MouseEvent e) {
+                if (e.isPopupTrigger() || javax.swing.SwingUtilities.isRightMouseButton(e)) return;
+                javax.swing.tree.TreePath p = outliner.getPathForLocation(e.getX(), e.getY());
+                if (p == null) return;
+                java.awt.Rectangle bounds = outliner.getPathBounds(p);
+                if (bounds == null) return;
+                // click near left icon/label start toggles visibility
+                if (e.getX() <= bounds.x + 20) {
+                    Object node = ((javax.swing.tree.DefaultMutableTreeNode) p.getLastPathComponent()).getUserObject();
+                    if (node instanceof SceneObject o) {
+                        o.visible = !o.visible;
+                        refreshOutliner();
+                        viewportPanel.repaint();
+                        refreshProps();
+                    }
+                }
+            }
             private void maybe(java.awt.event.MouseEvent e) {
                 if (!e.isPopupTrigger()) return;
                 javax.swing.tree.TreePath p = outliner.getPathForLocation(e.getX(), e.getY());
