@@ -1991,9 +1991,10 @@ public final class MainFrame extends JFrame {
         String name = a == null ? "(none)" : a.name;
         String mode = scene.editMode().name();
         String em = scene.editMode() == com.threedjava.scene.EditMode.EDIT ? " / " + scene.elementMode().name() : "";
-        String snap = viewportPanel.isSnapEnabled() ? "ON" : "OFF";
+        String snap = viewportPanel.isSnapEnabled() ? "ON(" + viewportPanel.snapGrid() + ")" : "OFF";
         String overlay = viewportPanel.renderer().style.solidWireOverlay.name();
-        statusBar.setText("Mode: " + mode + em + " | Active: " + name + " | Snap: " + snap + " | SolidWire: " + overlay + " | LMB: select/drag  RMB: orbit  MMB: pan  G/R/S: transform");
+        String hint = viewportPanel.statusHint();
+        statusBar.setText("Mode: " + mode + em + " | Active: " + name + " | Snap: " + snap + " | SolidWire: " + overlay + " | " + hint + " | LMB: select  RMB: orbit  MMB: pan  G/R/S: transform");
     }
 
     void refreshOutliner() {

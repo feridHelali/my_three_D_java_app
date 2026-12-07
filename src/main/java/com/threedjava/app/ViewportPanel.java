@@ -919,6 +919,17 @@ public final class ViewportPanel extends JPanel {
     public WireframeRenderer renderer() { return renderer; }
     public void setOnChange(Runnable r) { this.onChange = r == null ? () -> { } : r; }
 
+    public String statusHint() {
+        String tool = toolManager.activeTool() == null ? "None" : toolManager.activeTool().name();
+        StringBuilder sb = new StringBuilder();
+        sb.append("Tool: ").append(tool);
+        if (transforming != null) sb.append(" | TRANSFORM");
+        if (knifeMode) sb.append(" | KNIFE").append(knifeAxis == null ? "" : " axis=" + knifeAxis);
+        if (sliding) sb.append(" | SLIDE");
+        if (numericInput.length() > 0) sb.append(" | num=").append(numericInput);
+        return sb.toString();
+    }
+
     public void frameAll() { scene.frameAll(); repaint(); onChange.run(); }
     public void frameSelected() {
         com.threedjava.math.Bounds b = new com.threedjava.math.Bounds();

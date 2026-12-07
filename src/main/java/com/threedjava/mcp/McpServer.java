@@ -206,6 +206,7 @@ public final class McpServer {
         tools.add(tool("origin_to_cursor", "Move object origin to scene cursor (keeps world position)", schema(Map.of("object", prop("string","")))));
         tools.add(tool("bake_solar_system", "Bake solar system demo motion into per-object keyframes", schema(Map.of("step", prop("integer","frame step (default auto)")))));
         tools.add(tool("render_png", "Render current frame to PNG file", schema(Map.of("path", prop("string", "output png path"), "width", prop("integer",""), "height", prop("integer","")))));
+        tools.add(tool("viewport_screenshot", "Render current viewport frame to PNG (alias of render_png; defaults to /tmp/opencode/viewport.png)", schema(Map.of("path", prop("string", "output png path"), "width", prop("integer",""), "height", prop("integer","")))));
         tools.add(tool("render_png_sequence", "Render scene frames to PNG sequence folder", schema(Map.of("path", prop("string", "output dir"), "start", prop("integer",""), "end", prop("integer",""), "width", prop("integer",""), "height", prop("integer","")))));
         tools.add(tool("render_mp4", "Render scene to MP4 via ffmpeg (fallback: PNGs)", schema(Map.of("path", prop("string", "output mp4"), "start", prop("integer",""), "end", prop("integer",""), "width", prop("integer",""), "height", prop("integer","")))));
         tools.add(tool("set_camera", "Set camera (distance/yaw/pitch/target)", schema(Map.of("distance", prop("number",""), "yaw", prop("number",""), "pitch", prop("number",""), "tx", prop("number",""), "ty", prop("number",""), "tz", prop("number","")))));
@@ -448,7 +449,7 @@ public final class McpServer {
                         "- scene: new_scene, list_objects, scene_info, select, duplicate_object, delete_object, transform_object, set_material, set_texture, add_modifier, apply_modifiers, apply_transform, set_object_visible, set_shading, set_camera",
                         "- mesh: mesh_info, extrude_face, subdivide, catmull_clark, triangulate, flip_normals, recalculate_normals, merge_by_distance, merge_selected_vertices, delete_selected_elements, loop_cut, knife_plane, bridge_selected_faces, delete_loose, poke_faces, select_linked, select_boundary, select_non_manifold, select_sharp_edges, select_edge_loop, select_random, smooth_vertices, shrink_fatten, decimate, edge_slide, uv_project, fill_hole, make_face",
                         "- edit/selection: set_edit_mode, set_element_mode, select_element",
-                        "- render/anim: set_render_mode, set_frame, add_keyframe, bake_solar_system, animation_save, animation_load, set_animation, render_png, render_png_sequence, render_mp4",
+                        "- render/anim: set_render_mode, get_view_settings, set_view_overlay, set_frame, add_keyframe, bake_solar_system, animation_save, animation_load, set_animation, render_png, viewport_screenshot, render_png_sequence, render_mp4",
                         "- io: import_obj, import_stl, import_gltf(.gltf/.glb), export_obj, export_stl, export_gltf, export_glb, export_gltf_scene, export_glb_scene, scene_save, scene_load, animation_save, animation_load",
                         "- control: run app with --mcp-tcp <port> to control live UI session; stdio mode also supported",
                         "- notes: solar system demo creates sun/planets/moon + orbit lines + textures + animation; bake_solar_system converts to keyframes"));
@@ -495,8 +496,9 @@ public final class McpServer {
                     onChange.run();
                     yield textContent("created solar system: " + solarBodies.size() + " bodies, frames=" + frames + ", orbits=" + orbits + ". Use set_frame/render_png_sequence to animate.");
                 }
-                case "render_png" -> {
-                    java.nio.file.Path outP = java.nio.file.Path.of(a.getString("path", "/tmp/opencode/frame.png"));
+                case "viewport_screenshot", "render_png" -> {
+                    String def = "viewport_screenshot".equals(name) ? "/tmp/opencode/viewport.png" : "/tmp/opencode/frame.png";
+                    java.nio.file.Path outP = java.nio.file.Path.of(a.getString("path", def));
                     int w=evenDim((int)a.getNumber("width",320)), h=evenDim((int)a.getNumber("height",240));
                     com.threedjava.render.WireframeRenderer r = new com.threedjava.render.WireframeRenderer();
                     r.style.solidWireOverlay = renderStyle.solidWireOverlay;
@@ -504,6 +506,10 @@ public final class McpServer {
                     r.style.backfaceCulling = renderStyle.backfaceCulling;
                     r.style.grid = renderStyle.grid;
                     r.style.axes = renderStyle.axes;
+                    r.style.showOrigins = renderStyle.showOrigins;
+                    r.style.show3dCursor = renderStyle.show3dCursor;
+                    r.style.showNormals = renderStyle.showNormals;
+                    r.style.faceOrientation = renderStyle.faceOrientation;
                     if ("SOLID".equals(renderMode)) { r.renderMode = com.threedjava.render.RenderMode.SOLID; r.style.flatFill=true; }
                     else if ("EDIT".equals(renderMode)) { r.renderMode = com.threedjava.render.RenderMode.EDIT; }
                     if (!solarBodies.isEmpty()) com.threedjava.demo.SolarSystemDemo.applyFrame(solarBodies, animation.currentFrame, animation.frameCount);
@@ -524,6 +530,10 @@ public final class McpServer {
                     r.style.backfaceCulling = renderStyle.backfaceCulling;
                     r.style.grid = renderStyle.grid;
                     r.style.axes = renderStyle.axes;
+                    r.style.showOrigins = renderStyle.showOrigins;
+                    r.style.show3dCursor = renderStyle.show3dCursor;
+                    r.style.showNormals = renderStyle.showNormals;
+                    r.style.faceOrientation = renderStyle.faceOrientation;
                     if ("SOLID".equals(renderMode)) { r.renderMode = com.threedjava.render.RenderMode.SOLID; r.style.flatFill=true; }
                     else if ("EDIT".equals(renderMode)) { r.renderMode = com.threedjava.render.RenderMode.EDIT; }
                     java.nio.file.Files.createDirectories(dir);
@@ -541,6 +551,10 @@ public final class McpServer {
                     r.style.backfaceCulling = renderStyle.backfaceCulling;
                     r.style.grid = renderStyle.grid;
                     r.style.axes = renderStyle.axes;
+                    r.style.showOrigins = renderStyle.showOrigins;
+                    r.style.show3dCursor = renderStyle.show3dCursor;
+                    r.style.showNormals = renderStyle.showNormals;
+                    r.style.faceOrientation = renderStyle.faceOrientation;
                     if ("SOLID".equals(renderMode)) { r.renderMode = com.threedjava.render.RenderMode.SOLID; r.style.flatFill=true; }
                     else if ("EDIT".equals(renderMode)) { r.renderMode = com.threedjava.render.RenderMode.EDIT; }
                     for (int f=start; f<=end; f++) { animation.setCurrentFrame(f); if (!solarBodies.isEmpty()) com.threedjava.demo.SolarSystemDemo.applyFrame(solarBodies, f, animation.frameCount); animation.applyCurrentToScene(scene); SceneObject act=scene.active(); if(act!=null && !animation.hasTrack(act.name) && !animation.keyframes().isEmpty()) animation.applyCurrentTo(act); java.awt.image.BufferedImage img = com.threedjava.render.FrameRenderer.render(scene, r, w, h); javax.imageio.ImageIO.write(img, "png", dir.resolve(String.format("frame_%05d.png", f)).toFile()); }
