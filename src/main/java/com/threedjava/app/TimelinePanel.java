@@ -106,9 +106,11 @@ public final class TimelinePanel extends JPanel {
         prevMarker.addActionListener(e -> jumpMarker(-1));
         JButton nextMarker = iconBtn("⚑▶", "Next marker");
         nextMarker.addActionListener(e -> jumpMarker(1));
+        JButton markersBtn = iconBtn("Markers", "List/jump to markers");
+        markersBtn.addActionListener(e -> showMarkers());
         JButton tracksBtn = iconBtn("Tracks", "Show keyed object tracks");
         tracksBtn.addActionListener(e -> showTracks());
-        controls.add(markerBtn); controls.add(delMarkerBtn); controls.add(prevMarker); controls.add(nextMarker);
+        controls.add(markerBtn); controls.add(delMarkerBtn); controls.add(prevMarker); controls.add(nextMarker); controls.add(markersBtn);
         controls.add(tracksBtn);
         controls.add(label);
 
@@ -179,6 +181,25 @@ public final class TimelinePanel extends JPanel {
             best = animation.markers().get(dir > 0 ? 0 : animation.markers().size()-1);
         }
         scrub(best.frame);
+    }
+
+    private void showMarkers() {
+        if (animation.markers().isEmpty()) {
+            javax.swing.JOptionPane.showMessageDialog(this, "No markers.");
+            return;
+        }
+        String[] items = new String[animation.markers().size()];
+        for (int i=0;i<items.length;i++) {
+            com.threedjava.animation.Animation.Marker m = animation.markers().get(i);
+            items[i] = m.frame + ": " + m.name;
+        }
+        String sel = (String) javax.swing.JOptionPane.showInputDialog(this, "Jump to marker:", "Markers",
+                javax.swing.JOptionPane.PLAIN_MESSAGE, null, items, items[0]);
+        if (sel == null) return;
+        try {
+            int frame = Integer.parseInt(sel.substring(0, sel.indexOf(':')).trim());
+            scrub(frame);
+        } catch (Exception ignored) {}
     }
 
     private void showTracks() {
