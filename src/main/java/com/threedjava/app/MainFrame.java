@@ -2017,7 +2017,7 @@ public final class MainFrame extends JFrame {
         String snap = viewportPanel.isSnapEnabled() ? "ON(" + viewportPanel.snapGrid() + ")" : "OFF";
         String overlay = viewportPanel.renderer().style.solidWireOverlay.name();
         String hint = viewportPanel.statusHint();
-        statusBar.setText("Mode: " + mode + em + " | Active: " + name + " | Snap: " + snap + " | SolidWire: " + overlay + " | " + hint + " | LMB: select  RMB: orbit  MMB: pan  G/R/S: transform");
+        statusBar.setText("Mode: " + mode + em + " | Orient: " + scene.orientation().label() + " | Pivot: " + scene.pivot() + " | Active: " + name + " | Snap: " + snap + " | Wire: " + overlay + " | " + hint);
     }
 
     void refreshOutliner() {
