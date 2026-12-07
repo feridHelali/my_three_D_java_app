@@ -167,6 +167,7 @@ public final class MainFrame extends JFrame {
         bind(im, am, "quickAdd", java.awt.event.KeyEvent.VK_A, java.awt.event.InputEvent.SHIFT_DOWN_MASK, () -> showQuickAddMenu());
         bind(im, am, "joinObjects", java.awt.event.KeyEvent.VK_J, java.awt.event.InputEvent.CTRL_DOWN_MASK, () -> joinSelectedObjects());
         bind(im, am, "helpHotkeys", java.awt.event.KeyEvent.VK_F1, 0, () -> showHotkeys());
+        bind(im, am, "commandSearch", java.awt.event.KeyEvent.VK_F3, 0, () -> showCommandSearch());
         bind(im, am, "zoomIn", java.awt.event.KeyEvent.VK_ADD, 0, () -> { scene.camera().zoom(1.0/1.1); viewportPanel.repaint(); });
         bind(im, am, "zoomOut", java.awt.event.KeyEvent.VK_SUBTRACT, 0, () -> { scene.camera().zoom(1.1); viewportPanel.repaint(); });
         bind(im, am, "toggleWireframe", java.awt.event.KeyEvent.VK_Z, java.awt.event.InputEvent.SHIFT_DOWN_MASK, () -> {
@@ -660,10 +661,66 @@ public final class MainFrame extends JFrame {
         bar.add(select);
 
         JMenu help = new JMenu("Help");
+        help.add(item("Command Search (F3)...", 0, 0, e -> showCommandSearch()));
         help.add(item("Hotkeys...", 0, 0, e -> showHotkeys()));
         bar.add(help);
 
         return bar;
+    }
+
+    private void showCommandSearch() {
+        java.util.LinkedHashMap<String, Runnable> actions = new java.util.LinkedHashMap<>();
+        actions.put("Add: Cube", () -> addPrimitive(PrimitiveType.CUBE));
+        actions.put("Add: UV Sphere", () -> addPrimitive(PrimitiveType.UV_SPHERE));
+        actions.put("Add: Cylinder", () -> addPrimitive(PrimitiveType.CYLINDER));
+        actions.put("Add: Plane", () -> addPrimitive(PrimitiveType.PLANE));
+        actions.put("Object: Duplicate", this::duplicateSelected);
+        actions.put("Object: Delete", this::deleteSelected);
+        actions.put("Object: Join Selected", this::joinSelected);
+        actions.put("Object: Shade Smooth", () -> { SceneObject o=scene.active(); if(o!=null){o.smoothShading=true; viewportPanel.repaint(); refreshOutliner();}});
+        actions.put("Object: Shade Flat", () -> { SceneObject o=scene.active(); if(o!=null){o.smoothShading=false; viewportPanel.repaint(); refreshOutliner();}});
+        actions.put("Mesh: Subdivide", () -> applyMeshOp("Subdivide", MeshOps::subdivideSelectedFaces));
+        actions.put("Mesh: Triangulate", () -> applyMeshOp("Triangulate", MeshOps::triangulate));
+        actions.put("Mesh: Recalculate Normals", () -> applyMeshOp("Recalculate Normals", MeshOps::recalculateNormals));
+        actions.put("Mesh: Flip Normals", () -> applyMeshOp("Flip Normals", MeshOps::flipNormals));
+        actions.put("Mesh: Merge by Distance", () -> applyMeshOp("Merge by Distance", m -> MeshOps.mergeVerticesByDistance(m, 1e-4)));
+        actions.put("Mesh: Separate Loose Parts", this::separateLooseParts);
+        actions.put("Mesh: Boolean Union (MVP)", () -> booleanOp(com.threedjava.mesh.MeshOps.BooleanOp.UNION));
+        actions.put("Mesh: Boolean Difference (MVP)", () -> booleanOp(com.threedjava.mesh.MeshOps.BooleanOp.DIFFERENCE));
+        actions.put("View: Frame All", () -> viewportPanel.frameAll());
+        actions.put("View: Frame Selected", () -> viewportPanel.frameSelected());
+        actions.put("View: Wireframe", () -> { viewportPanel.renderer().renderMode = com.threedjava.render.RenderMode.WIREFRAME; viewportPanel.renderer().style.flatFill=false; viewportPanel.repaint(); updateStatusBar(); });
+        actions.put("View: Solid", () -> { viewportPanel.renderer().renderMode = com.threedjava.render.RenderMode.SOLID; viewportPanel.renderer().style.flatFill=true; viewportPanel.repaint(); updateStatusBar(); });
+        actions.put("View: Solid Wire Overlay Off", () -> { viewportPanel.renderer().style.solidWireOverlay = com.threedjava.render.RenderStyle.SolidWireOverlay.OFF; viewportPanel.repaint(); updateStatusBar(); });
+        actions.put("View: Solid Wire Overlay Light", () -> { viewportPanel.renderer().style.solidWireOverlay = com.threedjava.render.RenderStyle.SolidWireOverlay.LIGHT; viewportPanel.repaint(); updateStatusBar(); });
+        actions.put("Render: Current Frame PNG", this::renderCurrentFramePng);
+        actions.put("Render: PNG Sequence", this::renderPngSequence);
+        actions.put("Render: MP4", this::renderMp4);
+        actions.put("File: Save Scene", this::saveScene);
+        actions.put("File: Open Scene", this::openScene);
+
+        javax.swing.JTextField filter = new javax.swing.JTextField();
+        javax.swing.DefaultListModel<String> model = new javax.swing.DefaultListModel<>();
+        for (String k : actions.keySet()) model.addElement(k);
+        javax.swing.JList<String> list = new javax.swing.JList<>(model);
+        list.setSelectionMode(javax.swing.ListSelectionModel.SINGLE_SELECTION);
+        if (!model.isEmpty()) list.setSelectedIndex(0);
+        filter.getDocument().addDocumentListener(new javax.swing.event.DocumentListener() {
+            void upd() { String q = filter.getText().toLowerCase(); model.clear(); for (String k : actions.keySet()) if (q.isEmpty() || k.toLowerCase().contains(q)) model.addElement(k); if (!model.isEmpty()) list.setSelectedIndex(0); }
+            public void insertUpdate(javax.swing.event.DocumentEvent e) { upd(); }
+            public void removeUpdate(javax.swing.event.DocumentEvent e) { upd(); }
+            public void changedUpdate(javax.swing.event.DocumentEvent e) { upd(); }
+        });
+        javax.swing.JPanel panel = new javax.swing.JPanel(new java.awt.BorderLayout(4,4));
+        panel.add(new javax.swing.JLabel("Search command (F3):"), java.awt.BorderLayout.NORTH);
+        panel.add(filter, java.awt.BorderLayout.CENTER);
+        panel.add(new javax.swing.JScrollPane(list), java.awt.BorderLayout.SOUTH);
+        panel.setPreferredSize(new java.awt.Dimension(520, 360));
+        int r = JOptionPane.showConfirmDialog(this, panel, "Command Search", JOptionPane.OK_CANCEL_OPTION, JOptionPane.PLAIN_MESSAGE);
+        if (r == JOptionPane.OK_OPTION) {
+            String sel = list.getSelectedValue();
+            if (sel != null) { Runnable run = actions.get(sel); if (run != null) run.run(); }
+        }
     }
 
     private void showHotkeys() {
@@ -674,7 +731,7 @@ public final class MainFrame extends JFrame {
             "Edit: Tab edit mode, 1/2/3 Vertex/Edge/Face, A select toggle, Alt+A deselect, Ctrl+I invert, Ctrl+L select linked, Alt+L edge loop, Alt+click face/edge loop",
             "Mesh: E extrude, I inset, Ctrl+B bevel, Ctrl+R loop cut, K knife, M merge, P separate, Alt+F make face, Ctrl+Shift+N normals, Ctrl+F face menu, W specials",
             "Objects: Shift+A add, Shift+D duplicate, X/Delete delete, H hide, Alt+H unhide, Shift+H hide unselected, Ctrl+J join, F2 rename",
-            "UI: N properties panel, Shift+Z wireframe/solid toggle, F1 hotkeys",
+            "UI: N properties panel, Shift+Z wireframe/solid toggle, F1 hotkeys, F3 command search",
             "MCP: run with --mcp-tcp <port> --log <file>"
         );
         javax.swing.JTextArea ta = new javax.swing.JTextArea(msg, 12, 70);
