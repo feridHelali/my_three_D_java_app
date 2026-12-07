@@ -155,9 +155,9 @@ public final class MainFrame extends JFrame {
 
         applyTheme(Theme.MACOS_X); // default: macOS Aqua
         refreshOutliner();
+        try { keymap.load(keymap.defaultFile()); } catch (Exception ignored) {}
         installViewportKeyBindings();
         viewportPanel.setOnChange(() -> { updateStatusBar(); });
-        try { keymap.load(keymap.defaultFile()); } catch (Exception ignored) {}
         updateStatusBar();
     }
 
@@ -258,9 +258,17 @@ public final class MainFrame extends JFrame {
     }
 
     private void bind(javax.swing.InputMap im, javax.swing.ActionMap am, String name, int key, int mod, Runnable r) {
-        javax.swing.KeyStroke ks = javax.swing.KeyStroke.getKeyStroke(key, mod);
-        im.put(ks, name);
+        bind(im, am, name, javax.swing.KeyStroke.getKeyStroke(key, mod), r);
+    }
+
+    private void bind(javax.swing.InputMap im, javax.swing.ActionMap am, String name, javax.swing.KeyStroke ks, Runnable r) {
+        if (ks != null) im.put(ks, name);
         am.put(name, new javax.swing.AbstractAction() { @Override public void actionPerformed(java.awt.event.ActionEvent e) { r.run(); } });
+    }
+
+    private void bindKeymap(javax.swing.InputMap im, javax.swing.ActionMap am, String keymapAction, String name, Runnable r) {
+        javax.swing.KeyStroke ks = keymap.keyFor(keymapAction);
+        bind(im, am, name, ks, r);
     }
 
     // ---------------------------------------------------------------- menus
