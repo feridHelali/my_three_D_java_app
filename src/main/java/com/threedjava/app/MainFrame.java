@@ -173,6 +173,7 @@ public final class MainFrame extends JFrame {
         bind(im, am, "viewBottom", java.awt.event.KeyEvent.VK_NUMPAD7, java.awt.event.InputEvent.CTRL_DOWN_MASK, () -> { scene.camera().applyViewPreset(com.threedjava.scene.ViewPreset.BOTTOM); scene.camera().orthographic=true; viewportPanel.repaint(); });
         bind(im, am, "togglePersp", java.awt.event.KeyEvent.VK_NUMPAD5, 0, () -> { scene.camera().orthographic=!scene.camera().orthographic; viewportPanel.repaint(); });
         bind(im, am, "frameSelected", java.awt.event.KeyEvent.VK_NUMPAD0, 0, () -> viewportPanel.frameSelected());
+        bindKeymap(im, am, "frame", "kmFrame", () -> viewportPanel.frameSelected());
         bind(im, am, "frameAll", java.awt.event.KeyEvent.VK_HOME, 0, () -> viewportPanel.frameAll());
         bind(im, am, "focusDot", java.awt.event.KeyEvent.VK_PERIOD, 0, () -> viewportPanel.frameSelected());
         bind(im, am, "renameObj", java.awt.event.KeyEvent.VK_F2, 0, () -> renameSelected());
@@ -180,10 +181,14 @@ public final class MainFrame extends JFrame {
         bind(im, am, "unhideAll", java.awt.event.KeyEvent.VK_H, java.awt.event.InputEvent.ALT_DOWN_MASK, () -> unhideAll());
         bind(im, am, "hideUnsel", java.awt.event.KeyEvent.VK_H, java.awt.event.InputEvent.SHIFT_DOWN_MASK, () -> hideUnselected());
         bind(im, am, "toggleProps", java.awt.event.KeyEvent.VK_N, 0, () -> { propsPanel.setVisible(!propsPanel.isVisible()); revalidate(); repaint(); });
+        bindKeymap(im, am, "add", "kmAdd", () -> showQuickAddMenu());
         bind(im, am, "quickAdd", java.awt.event.KeyEvent.VK_A, java.awt.event.InputEvent.SHIFT_DOWN_MASK, () -> showQuickAddMenu());
         bind(im, am, "joinObjects", java.awt.event.KeyEvent.VK_J, java.awt.event.InputEvent.CTRL_DOWN_MASK, () -> joinSelectedObjects());
         bind(im, am, "helpHotkeys", java.awt.event.KeyEvent.VK_F1, 0, () -> showHotkeys());
         bind(im, am, "commandSearch", java.awt.event.KeyEvent.VK_F3, 0, () -> showCommandSearch());
+        bindKeymap(im, am, "save", "kmSave", () -> saveScene());
+        bindKeymap(im, am, "editMode", "kmEditMode", () -> { scene.setEditMode(scene.editMode() == com.threedjava.scene.EditMode.OBJECT ? com.threedjava.scene.EditMode.EDIT : com.threedjava.scene.EditMode.OBJECT); refreshOutliner(); viewportPanel.repaint(); });
+        bindKeymap(im, am, "delete", "kmDelete", () -> deleteSelected());
         bind(im, am, "zoomIn", java.awt.event.KeyEvent.VK_ADD, 0, () -> { scene.camera().zoom(1.0/1.1); viewportPanel.repaint(); });
         bind(im, am, "zoomOut", java.awt.event.KeyEvent.VK_SUBTRACT, 0, () -> { scene.camera().zoom(1.1); viewportPanel.repaint(); });
         bind(im, am, "toggleWireframe", java.awt.event.KeyEvent.VK_Z, java.awt.event.InputEvent.SHIFT_DOWN_MASK, () -> {
