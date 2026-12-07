@@ -22,8 +22,23 @@ public final class Animation {
 
     private final List<Keyframe> keyframes = new ArrayList<>(); // legacy single-track
     private final java.util.Map<String, List<Keyframe>> tracks = new java.util.LinkedHashMap<>();
+    private final java.util.List<Marker> markers = new java.util.ArrayList<>();
 
     public Interpolation interpolation = Interpolation.LINEAR;
+
+    public static final class Marker {
+        public int frame;
+        public String name;
+        public Marker(int frame, String name) { this.frame = Math.max(0, frame); this.name = name == null ? "Marker" : name; }
+    }
+
+    public java.util.List<Marker> markers() { return markers; }
+    public void addMarker(int frame, String name) {
+        markers.removeIf(m -> m.frame == frame);
+        markers.add(new Marker(frame, name));
+        markers.sort(java.util.Comparator.comparingInt(m -> m.frame));
+    }
+    public void removeMarker(int frame) { markers.removeIf(m -> m.frame == frame); }
 
     public void insertKeyframe(int frame, Transform transform) {
         keyframes.removeIf(k -> k.frame == frame);

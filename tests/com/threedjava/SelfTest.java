@@ -96,9 +96,14 @@ public final class SelfTest {
             o.material.roughness = 0.25;
             o.showWire = true;
             o.mesh.vertex(0).u = 0.25; o.mesh.vertex(0).v = 0.75;
+            com.threedjava.animation.Animation anim = new com.threedjava.animation.Animation();
+            anim.interpolation = com.threedjava.animation.Interpolation.EASE_IN_OUT;
+            anim.addMarker(10, "Start");
+            anim.addMarker(50, "Hit");
             java.nio.file.Path p = java.nio.file.Files.createTempFile("tdj", ".scn");
-            com.threedjava.io.SceneIO.save(scene, p);
-            com.threedjava.scene.Scene loaded = com.threedjava.io.SceneIO.load(p);
+            com.threedjava.io.SceneIO.save(scene, anim, p);
+            com.threedjava.animation.Animation loadedAnim = new com.threedjava.animation.Animation();
+            com.threedjava.scene.Scene loaded = com.threedjava.io.SceneIO.load(p, loadedAnim);
             check(loaded.objects().size() == 1, "scene io object count");
             com.threedjava.math.Vec3 a = loaded.objects().get(0).material.albedo;
             check(Math.abs(a.x-0.1)<1e-6 && Math.abs(a.y-0.2)<1e-6 && Math.abs(a.z-0.3)<1e-6, "scene io material albedo");
@@ -108,6 +113,9 @@ public final class SelfTest {
             check(Math.abs(loaded.objects().get(0).mesh.vertex(0).u - 0.25) < 1e-6, "scene io uv u");
             check(Math.abs(loaded.objects().get(0).mesh.vertex(0).v - 0.75) < 1e-6, "scene io uv v");
             check(loaded.objects().get(0).showWire, "scene io showWire persisted");
+            check(loadedAnim.interpolation == com.threedjava.animation.Interpolation.EASE_IN_OUT, "scene io anim interpolation persisted");
+            check(loadedAnim.markers().size() == 2, "scene io anim markers persisted");
+            check(loadedAnim.markers().get(0).frame == 10 && "Start".equals(loadedAnim.markers().get(0).name), "scene io marker data persisted");
             java.nio.file.Files.deleteIfExists(p);
         } catch (Exception e) {
             check(false, "scene io material: " + e);

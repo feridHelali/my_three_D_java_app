@@ -74,7 +74,10 @@ public final class SceneIO {
                 w.write("end\n");
             }
             if (anim != null) {
-                w.write("anim " + anim.frameCount + " " + anim.fps + " " + anim.currentFrame + "\n");
+                w.write("anim " + anim.frameCount + " " + anim.fps + " " + anim.currentFrame + " " + anim.interpolation.name() + "\n");
+                for (com.threedjava.animation.Animation.Marker mk : anim.markers()) {
+                    w.write("marker " + mk.frame + " " + safe(mk.name) + "\n");
+                }
                 for (Map.Entry<String, List<Keyframe>> en : anim.tracks().entrySet()) {
                     w.write("track " + safe(en.getKey()) + "\n");
                     for (Keyframe k : en.getValue()) {
@@ -198,6 +201,14 @@ public final class SceneIO {
                         anim.frameCount = Integer.parseInt(t[1]);
                         anim.fps = Integer.parseInt(t[2]);
                         anim.setCurrentFrame(Integer.parseInt(t[3]));
+                        if (t.length >= 5) {
+                            try { anim.interpolation = com.threedjava.animation.Interpolation.valueOf(t[4]); } catch (Exception ignored) {}
+                        }
+                    }
+                }
+                case "marker" -> {
+                    if (anim != null && t.length >= 3) {
+                        anim.addMarker(Integer.parseInt(t[1]), t[2].replace('_', ' '));
                     }
                 }
                 case "track" -> { currentTrack = t.length > 1 ? t[1].replace('_', ' ') : "track"; }
