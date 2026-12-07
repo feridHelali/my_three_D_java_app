@@ -637,23 +637,59 @@ public final class ViewportPanel extends JPanel {
             double v = Double.parseDouble(numericInput.toString());
             com.threedjava.edit.TransformSession.Mode mode = transforming.mode();
             com.threedjava.mesh.Axis axis = transforming.axis();
-            // numeric input: object mode full; element mode supports axis-constrained GRAB (MVP)
+            // numeric input: object mode full; element mode supports axis-constrained GRAB/SCALE/ROTATE (MVP)
             if (transforming.elementMode()) {
-                if (mode != com.threedjava.edit.TransformSession.Mode.GRAB || axis == null) { numericInput.setLength(0); return; }
-                com.threedjava.math.Vec3 d = com.threedjava.math.Vec3.ZERO;
-                if (axis == com.threedjava.mesh.Axis.X) d = new com.threedjava.math.Vec3(v,0,0);
-                else if (axis == com.threedjava.mesh.Axis.Y) d = new com.threedjava.math.Vec3(0,v,0);
-                else if (axis == com.threedjava.mesh.Axis.Z) d = new com.threedjava.math.Vec3(0,0,v);
                 SceneObject tobj = transforming.object();
-                transforming.cancel();
-                transforming = null;
-                numericInput.setLength(0);
-                setCursor(Cursor.getDefaultCursor());
-                final com.threedjava.math.Vec3 dd = d;
-                execute(new com.threedjava.edit.MeshEditCommand(tobj, "Move (Numeric)", m -> {
-                    for (com.threedjava.mesh.Vertex vert : m.vertices()) if (vert.selected) vert.position = vert.position.add(dd);
-                }));
-                return;
+                if (mode == com.threedjava.edit.TransformSession.Mode.GRAB) {
+                    if (axis == null) { numericInput.setLength(0); return; }
+                    com.threedjava.math.Vec3 d = com.threedjava.math.Vec3.ZERO;
+                    if (axis == com.threedjava.mesh.Axis.X) d = new com.threedjava.math.Vec3(v,0,0);
+                    else if (axis == com.threedjava.mesh.Axis.Y) d = new com.threedjava.math.Vec3(0,v,0);
+                    else if (axis == com.threedjava.mesh.Axis.Z) d = new com.threedjava.math.Vec3(0,0,v);
+                    transforming.cancel(); transforming = null; numericInput.setLength(0); setCursor(Cursor.getDefaultCursor());
+                    final com.threedjava.math.Vec3 dd = d;
+                    execute(new com.threedjava.edit.MeshEditCommand(tobj, "Move (Numeric)", m -> {
+                        for (com.threedjava.mesh.Vertex vert : m.vertices()) if (vert.selected) vert.position = vert.position.add(dd);
+                    }));
+                    return;
+                } else if (mode == com.threedjava.edit.TransformSession.Mode.SCALE) {
+                    com.threedjava.math.Vec3 s = new com.threedjava.math.Vec3(v,v,v);
+                    if (axis == com.threedjava.mesh.Axis.X) s = new com.threedjava.math.Vec3(v,1,1);
+                    else if (axis == com.threedjava.mesh.Axis.Y) s = new com.threedjava.math.Vec3(1,v,1);
+                    else if (axis == com.threedjava.mesh.Axis.Z) s = new com.threedjava.math.Vec3(1,1,v);
+                    transforming.cancel(); transforming = null; numericInput.setLength(0); setCursor(Cursor.getDefaultCursor());
+                    final com.threedjava.math.Vec3 ss = s;
+                    execute(new com.threedjava.edit.MeshEditCommand(tobj, "Scale (Numeric)", m -> {
+                        com.threedjava.math.Vec3 c = com.threedjava.math.Vec3.ZERO; int n=0;
+                        for (com.threedjava.mesh.Vertex vert : m.vertices()) if (vert.selected) { c = c.add(vert.position); n++; }
+                        if (n==0) return; c = c.mul(1.0/n);
+                        for (com.threedjava.mesh.Vertex vert : m.vertices()) if (vert.selected) {
+                            com.threedjava.math.Vec3 p = vert.position.sub(c);
+                            vert.position = c.add(new com.threedjava.math.Vec3(p.x*ss.x, p.y*ss.y, p.z*ss.z));
+                        }
+                    }));
+                    return;
+                } else if (mode == com.threedjava.edit.TransformSession.Mode.ROTATE) {
+                    final double ang = Math.toRadians(v);
+                    final com.threedjava.mesh.Axis ax = axis;
+                    transforming.cancel(); transforming = null; numericInput.setLength(0); setCursor(Cursor.getDefaultCursor());
+                    execute(new com.threedjava.edit.MeshEditCommand(tobj, "Rotate (Numeric)", m -> {
+                        com.threedjava.math.Vec3 c = com.threedjava.math.Vec3.ZERO; int n=0;
+                        for (com.threedjava.mesh.Vertex vert : m.vertices()) if (vert.selected) { c = c.add(vert.position); n++; }
+                        if (n==0) return; c = c.mul(1.0/n);
+                        double ca=Math.cos(ang), sa=Math.sin(ang);
+                        for (com.threedjava.mesh.Vertex vert : m.vertices()) if (vert.selected) {
+                            com.threedjava.math.Vec3 p = vert.position.sub(c);
+                            double x=p.x,y=p.y,z=p.z;
+                            if (ax == com.threedjava.mesh.Axis.X) { y = p.y*ca - p.z*sa; z = p.y*sa + p.z*ca; }
+                            else if (ax == com.threedjava.mesh.Axis.Y) { x = p.x*ca + p.z*sa; z = -p.x*sa + p.z*ca; }
+                            else { x = p.x*ca - p.y*sa; y = p.x*sa + p.y*ca; } // Z or free defaults to Z
+                            vert.position = c.add(new com.threedjava.math.Vec3(x,y,z));
+                        }
+                    }));
+                    return;
+                }
+                numericInput.setLength(0); return;
             }
             if (mode == com.threedjava.edit.TransformSession.Mode.GRAB) {
                 com.threedjava.math.Vec3 d = com.threedjava.math.Vec3.ZERO;
