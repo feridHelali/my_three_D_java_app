@@ -706,7 +706,7 @@ public final class ViewportPanel extends JPanel {
         if (obj != null && before != null) {
             commandStack.execute(new com.threedjava.edit.Command() {
                 private boolean first = true;
-                public String name() { return "Edge Slide"; }
+                public String name() { return "Edge/Vertex Slide"; }
                 public void execute() { if (first) { first=false; obj.mesh = after.copy(); obj.mesh.rebuild(); return; } obj.mesh = after.copy(); obj.mesh.rebuild(); }
                 public void undo() { obj.mesh = before.copy(); obj.mesh.rebuild(); }
             });
@@ -966,7 +966,7 @@ public final class ViewportPanel extends JPanel {
             if (sliding) {
                 g2.setColor(new java.awt.Color(120, 220, 255));
                 String val = numericInput.length() > 0 ? " " + numericInput : String.format(" %.3f", slideFactor);
-                g2.drawString("EDGE SLIDE" + val + "  (LMB/Enter confirm, RMB/Esc cancel)", 10, getHeight() - 10);
+                g2.drawString("EDGE/VERTEX SLIDE" + val + "  (LMB/Enter confirm, RMB/Esc cancel, Shift finer)", 10, getHeight() - 10);
             }
             gizmo.render(g2, w, h, scene.camera());
             if (boxSelecting) {
