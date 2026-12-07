@@ -256,6 +256,11 @@ public final class ViewportPanel extends JPanel {
             transforming = null; numericInput.setLength(0);
             setCursor(Cursor.getDefaultCursor()); repaint(); onChange.run();
         });
+        bind(root, "BACK_SPACE", () -> {
+            if (transforming == null || numericInput.length() == 0) return;
+            numericInput.setLength(numericInput.length() - 1);
+            repaint();
+        });
         bind(root, "ESCAPE", this::cancelTransform);
         // edit mode / element modes
         bind(root, "TAB", () -> { scene.setEditMode(scene.editMode() == com.threedjava.scene.EditMode.OBJECT ? com.threedjava.scene.EditMode.EDIT : com.threedjava.scene.EditMode.OBJECT); repaint(); onChange.run(); });
