@@ -188,7 +188,8 @@ public final class ViewportPanel extends JPanel {
                     return;
                 }
                 if (sliding) {
-                    slideFactor = (e.getX() - slideStartX) * 0.01;
+                    double speed = e.isShiftDown() ? 0.002 : 0.01;
+                    slideFactor = (e.getX() - slideStartX) * speed;
                     if (slideObject != null && slideBefore != null) {
                         slideObject.mesh = slideBefore.copy();
                         final double f = slideFactor;
