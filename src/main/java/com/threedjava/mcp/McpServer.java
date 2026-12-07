@@ -355,6 +355,17 @@ public final class McpServer {
                 case "add_marker" -> { animation.addMarker((int)a.getNumber("frame", animation.currentFrame), a.getString("name","Marker")); yield textContent("ok"); }
                 case "remove_marker" -> { animation.removeMarker((int)a.getNumber("frame", animation.currentFrame)); yield textContent("ok"); }
                 case "list_markers" -> { StringBuilder sb=new StringBuilder(); for (com.threedjava.animation.Animation.Marker m : animation.markers()) { if(sb.length()>0) sb.append("\n"); sb.append(m.frame).append(": ").append(m.name); } yield textContent(sb.toString()); }
+                case "animation_info" -> {
+                    StringBuilder sb=new StringBuilder();
+                    sb.append("frame=").append(animation.currentFrame).append("/").append(animation.frameCount);
+                    sb.append(" fps=").append(animation.fps);
+                    sb.append(" interpolation=").append(animation.interpolation);
+                    sb.append("\ntracks=").append(animation.tracks().size());
+                    for (var en : animation.tracks().entrySet()) sb.append("\n - ").append(en.getKey()).append(" keys=").append(en.getValue().size());
+                    sb.append("\nmarkers=").append(animation.markers().size());
+                    for (var m : animation.markers()) sb.append("\n - ").append(m.frame).append(": ").append(m.name);
+                    yield textContent(sb.toString());
+                }
                 case "export_obj" -> { SceneObject o = find(a.getString("object", "")); if (o != null) { com.threedjava.io.ObjExporter.export(o.mesh, java.nio.file.Path.of(a.getString("path", "mesh.obj")), o.name); } yield textContent("ok"); }
                 case "import_obj" -> {
                     java.nio.file.Path objPath = java.nio.file.Path.of(a.getString("path", ""));
