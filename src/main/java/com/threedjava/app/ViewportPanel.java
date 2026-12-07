@@ -248,7 +248,14 @@ public final class ViewportPanel extends JPanel {
         bind(root, "Z", () -> setAxisKey(Axis.Z));
         // snap toggle
         bind(root, "shift S", () -> { snapBase = !snapBase; });
-        // cancel
+        // confirm/cancel
+        bind(root, "ENTER", () -> {
+            if (transforming == null) return;
+            if (numericInput.length() > 0) { applyNumericTransform(); return; }
+            transforming.commit(commandStack);
+            transforming = null; numericInput.setLength(0);
+            setCursor(Cursor.getDefaultCursor()); repaint(); onChange.run();
+        });
         bind(root, "ESCAPE", this::cancelTransform);
         // edit mode / element modes
         bind(root, "TAB", () -> { scene.setEditMode(scene.editMode() == com.threedjava.scene.EditMode.OBJECT ? com.threedjava.scene.EditMode.EDIT : com.threedjava.scene.EditMode.OBJECT); repaint(); onChange.run(); });
