@@ -324,6 +324,11 @@ public final class MainFrame extends JFrame {
         objShade.add(item("Smooth", 0, 0, e -> { SceneObject o=scene.active(); if(o!=null){ o.smoothShading=true; viewportPanel.repaint(); refreshProps(); } }));
         objShade.add(item("Flat", 0, 0, e -> { SceneObject o=scene.active(); if(o!=null){ o.smoothShading=false; viewportPanel.repaint(); refreshProps(); } }));
         objectMenu.add(objShade);
+        JMenu objVis = new JMenu("Visibility");
+        objVis.add(item("Hide Selected (H)", 0, 0, e -> hideSelected()));
+        objVis.add(item("Unhide All (Alt+H)", 0, 0, e -> unhideAll()));
+        objVis.add(item("Hide Unselected (Shift+H)", 0, 0, e -> hideUnselected()));
+        objectMenu.add(objVis);
         objectMenu.addSeparator();
         objectMenu.add(item("Join Selected Objects", 0, 0, e -> joinSelected()));
         bar.add(objectMenu);
