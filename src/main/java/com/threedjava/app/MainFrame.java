@@ -43,6 +43,7 @@ public final class MainFrame extends JFrame {
     final Scene scene = new Scene();
     private final CommandStack commandStack = new CommandStack();
     private final ViewportPanel viewportPanel = new ViewportPanel(scene, commandStack);
+    private final javax.swing.JLabel statusBar = new javax.swing.JLabel("Ready");
     private final ThemeManager themeManager = new ThemeManager();
     private TimelinePanel timelinePanel;
     private final javax.swing.tree.DefaultMutableTreeNode outlinerRoot = new javax.swing.tree.DefaultMutableTreeNode("Scene");
@@ -127,11 +128,17 @@ public final class MainFrame extends JFrame {
             else timelinePanel.animation.removeKeyframe(timelinePanel.animation.currentFrame);
             refreshOutliner(); timelinePanel.dopeSheet.repaint(); if (timelinePanel.graphEditor!=null) timelinePanel.graphEditor.repaint();
         };
-        add(timelinePanel, BorderLayout.SOUTH);
+        statusBar.setBorder(BorderFactory.createEmptyBorder(4,8,4,8));
+        javax.swing.JPanel south = new javax.swing.JPanel(new BorderLayout());
+        south.add(timelinePanel, BorderLayout.CENTER);
+        south.add(statusBar, BorderLayout.SOUTH);
+        add(south, BorderLayout.SOUTH);
 
         applyTheme(Theme.best());
         refreshOutliner();
         installViewportKeyBindings();
+        viewportPanel.setOnChange(() -> { updateStatusBar(); });
+        updateStatusBar();
     }
 
     private void installViewportKeyBindings() {
@@ -1862,6 +1869,16 @@ public final class MainFrame extends JFrame {
         if (o.modifiers.isEmpty()) mods.append("(none)");
         else for (int i=0;i<o.modifiers.size();i++) { if(i>0) mods.append(", "); mods.append(o.modifiers.get(i).name()); }
         propMods.setText(mods.toString());
+    }
+
+    private void updateStatusBar() {
+        SceneObject a = scene.active();
+        String name = a == null ? "(none)" : a.name;
+        String mode = scene.editMode().name();
+        String em = scene.editMode() == com.threedjava.scene.EditMode.EDIT ? " / " + scene.elementMode().name() : "";
+        String snap = viewportPanel.isSnapEnabled() ? "ON" : "OFF";
+        String overlay = viewportPanel.renderer().style.solidWireOverlay.name();
+        statusBar.setText("Mode: " + mode + em + " | Active: " + name + " | Snap: " + snap + " | SolidWire: " + overlay + " | LMB: select/drag  RMB: orbit  MMB: pan  G/R/S: transform");
     }
 
     void refreshOutliner() {
