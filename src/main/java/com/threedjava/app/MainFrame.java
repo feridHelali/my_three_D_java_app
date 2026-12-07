@@ -1817,6 +1817,8 @@ public final class MainFrame extends JFrame {
         com.threedjava.mcp.McpServer server = new com.threedjava.mcp.McpServer(scene, timelinePanel.animation);
         server.setRenderStyle(viewportPanel.renderer().style);
         server.setOnSolarBodies(list -> { solarBodies.clear(); solarBodies.addAll(list); });
+        server.setUndoRedo(() -> javax.swing.SwingUtilities.invokeLater(() -> { viewportPanel.undo(); refreshOutliner(); viewportPanel.repaint(); }),
+                           () -> javax.swing.SwingUtilities.invokeLater(() -> { viewportPanel.redo(); refreshOutliner(); viewportPanel.repaint(); }));
         server.setOnChange(() -> javax.swing.SwingUtilities.invokeLater(() -> {
             refreshOutliner();
             timelinePanel.syncUi();

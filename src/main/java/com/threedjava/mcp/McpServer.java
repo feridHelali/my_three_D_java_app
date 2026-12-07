@@ -33,6 +33,8 @@ public final class McpServer {
     private com.threedjava.render.RenderStyle renderStyle = new com.threedjava.render.RenderStyle();
     private java.util.List<com.threedjava.demo.SolarSystemDemo.Body> solarBodies = new java.util.ArrayList<>();
     private Runnable onChange = () -> {};
+    private Runnable onUndo = () -> {};
+    private Runnable onRedo = () -> {};
     private java.util.function.Consumer<java.util.List<com.threedjava.demo.SolarSystemDemo.Body>> onSolarBodies = l -> {};
 
     public McpServer() {
@@ -43,6 +45,7 @@ public final class McpServer {
         this.animation = animation;
     }
     public void setOnChange(Runnable onChange) { this.onChange = onChange == null ? () -> {} : onChange; }
+    public void setUndoRedo(Runnable undo, Runnable redo) { this.onUndo = undo == null ? () -> {} : undo; this.onRedo = redo == null ? () -> {} : redo; }
     public void setOnSolarBodies(java.util.function.Consumer<java.util.List<com.threedjava.demo.SolarSystemDemo.Body>> c) { this.onSolarBodies = c == null ? l -> {} : c; }
 
     public void setRenderStyle(com.threedjava.render.RenderStyle style) { if (style != null) this.renderStyle = style; }
@@ -224,6 +227,8 @@ public final class McpServer {
         tools.add(tool("set_shading", "Set object shading smooth/flat", schema(Map.of("object", prop("string",""), "smooth", prop("boolean","true=smooth, false=flat")))));
         tools.add(tool("list_capabilities", "List MCP/server capabilities and supported features", schema(Map.of())));
         tools.add(tool("add_solar_system", "Create a solar system demo (sun/planets/moon), materials/textures, orbit animation keyframes", schema(Map.of("frames", prop("integer", "animation frames (default 1200)"), "includeOrbits", prop("boolean", "add orbit line objects")))));
+        tools.add(tool("undo", "Undo last command in the live app session", schema(Map.of())));
+        tools.add(tool("redo", "Redo last undone command in the live app session", schema(Map.of())));
         tools.add(tool("submit_feedback", "Report issue", schema(Map.of("summary", prop("string", ""), "details", prop("string", "")))));
         return new Json.Obj(Map.of("tools", new Json.Arr(tools)));
     }
@@ -462,6 +467,8 @@ public final class McpServer {
                 case "origin_to_geometry" -> { SceneObject o=find(a.getString("object","")); if(o==null) yield toolError("object not found"); com.threedjava.math.Vec3 c=o.mesh.bounds().center(); com.threedjava.mesh.MeshOps.originToGeometry(o.mesh); o.transform.position = o.transform.position.add(new com.threedjava.scene.Transform(com.threedjava.math.Vec3.ZERO,o.transform.rotation,o.transform.scale).toMatrix().transformPoint(c)); onChange.run(); yield textContent("ok"); }
                 case "origin_to_cursor" -> { SceneObject o=find(a.getString("object","")); if(o==null) yield toolError("object not found"); com.threedjava.math.Vec3 local=o.modelMatrix().inverse().transformPoint(scene.cursor().position); com.threedjava.mesh.MeshOps.originToPoint(o.mesh, local); o.transform.position = o.transform.position.add(new com.threedjava.scene.Transform(com.threedjava.math.Vec3.ZERO,o.transform.rotation,o.transform.scale).toMatrix().transformPoint(local)); onChange.run(); yield textContent("ok"); }
                 case "bake_solar_system" -> { if (solarBodies.isEmpty()) yield toolError("no solar system demo loaded"); int step = (int)a.getNumber("step", Math.max(1, animation.frameCount/120)); for (int f=0; f<=animation.frameCount; f+=step) { com.threedjava.demo.SolarSystemDemo.applyFrame(solarBodies, f, animation.frameCount); for (com.threedjava.demo.SolarSystemDemo.Body b: solarBodies) if (b.object!=null) animation.insertKeyframe(b.object.name, f, b.object.transform); } com.threedjava.demo.SolarSystemDemo.applyFrame(solarBodies, animation.currentFrame, animation.frameCount); onChange.run(); yield textContent("baked solar system step="+step); }
+                case "undo" -> { onUndo.run(); onChange.run(); yield textContent("ok undo"); }
+                case "redo" -> { onRedo.run(); onChange.run(); yield textContent("ok redo"); }
                 case "list_capabilities" -> textContent(String.join("\n",
                         "three_d_java MCP capabilities:",
                         "- primitives: add_primitive, add_two_atoms, add_solar_system",
@@ -470,7 +477,7 @@ public final class McpServer {
                         "- edit/selection: set_edit_mode, set_element_mode, select_element",
                         "- render/anim: set_render_mode, get_view_settings, set_view_overlay, set_frame, add_keyframe, bake_solar_system, animation_save, animation_load, set_animation, render_png, viewport_screenshot, render_png_sequence, render_mp4",
                         "- io: import_obj, import_stl, import_gltf(.gltf/.glb), export_obj, export_stl, export_gltf, export_glb, export_gltf_scene, export_glb_scene, scene_save, scene_load, animation_save, animation_load",
-                        "- control: run app with --mcp-tcp <port> to control live UI session; stdio mode also supported",
+                        "- control: run app with --mcp-tcp <port> to control live UI session; stdio mode also supported; undo/redo available in live session",
                         "- notes: solar system demo creates sun/planets/moon + orbit lines + textures + animation; bake_solar_system converts to keyframes"));
                 case "set_camera" -> {
                     if (a.get("distance") instanceof Json.Num n) scene.camera().distance = n.value();
