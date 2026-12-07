@@ -94,6 +94,7 @@ public final class SelfTest {
             o.material.albedo = new com.threedjava.math.Vec3(0.1, 0.2, 0.3);
             o.material.metallic = 0.8;
             o.material.roughness = 0.25;
+            o.showWire = true;
             o.mesh.vertex(0).u = 0.25; o.mesh.vertex(0).v = 0.75;
             java.nio.file.Path p = java.nio.file.Files.createTempFile("tdj", ".scn");
             com.threedjava.io.SceneIO.save(scene, p);
@@ -106,6 +107,7 @@ public final class SelfTest {
             check(loaded.objects().get(0).mesh.vertex(0).hasUv(), "scene io uv persisted");
             check(Math.abs(loaded.objects().get(0).mesh.vertex(0).u - 0.25) < 1e-6, "scene io uv u");
             check(Math.abs(loaded.objects().get(0).mesh.vertex(0).v - 0.75) < 1e-6, "scene io uv v");
+            check(loaded.objects().get(0).showWire, "scene io showWire persisted");
             java.nio.file.Files.deleteIfExists(p);
         } catch (Exception e) {
             check(false, "scene io material: " + e);

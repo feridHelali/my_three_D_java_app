@@ -298,7 +298,7 @@ public final class WireframeRenderer implements Renderer {
         }
 
         // edges (wireframe/edit always; solid uses overlay mode)
-        boolean drawEdges = !solid || style.solidWireOverlay != RenderStyle.SolidWireOverlay.OFF;
+        boolean drawEdges = !solid || style.solidWireOverlay != RenderStyle.SolidWireOverlay.OFF || obj.showWire;
         if (drawEdges) {
             g.setStroke(new BasicStroke(edit ? 1.5f : 1.0f));
             for (Edge e : mesh.edges()) {
@@ -306,12 +306,13 @@ public final class WireframeRenderer implements Renderer {
                 ScreenPoint b = pts[e.b];
                 if (a.behindCamera || b.behindCamera) continue;
                 boolean selectedEdge = edit && e.selected;
-                if (solid && !edit && style.solidWireOverlay == RenderStyle.SolidWireOverlay.SELECTED_ONLY && !selectedEdge) continue;
+                if (solid && !edit && !obj.showWire && style.solidWireOverlay == RenderStyle.SolidWireOverlay.SELECTED_ONLY && !selectedEdge) continue;
                 Color c;
                 if (selectedEdge) {
                     c = new Color(255, 140, 0);
                 } else if (solid && !edit) {
-                    if (style.solidWireOverlay == RenderStyle.SolidWireOverlay.LIGHT) c = new Color(150, 150, 150);
+                    if (obj.showWire && style.solidWireOverlay == RenderStyle.SolidWireOverlay.OFF) c = new Color(150, 150, 150);
+                    else if (style.solidWireOverlay == RenderStyle.SolidWireOverlay.LIGHT) c = new Color(150, 150, 150);
                     else if (style.solidWireOverlay == RenderStyle.SolidWireOverlay.DARK) c = style.edge;
                     else if (style.solidWireOverlay == RenderStyle.SolidWireOverlay.SELECTED_ONLY) c = new Color(255, 160, 64);
                     else c = new Color(150, 150, 150);

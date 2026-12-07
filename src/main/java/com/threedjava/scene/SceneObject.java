@@ -19,6 +19,7 @@ public final class SceneObject {
     public boolean selected;
     public com.threedjava.rendering.Material material = new com.threedjava.rendering.Material();
     public boolean smoothShading = true;
+    public boolean showWire = false; // per-object wire overlay in Solid mode
     public final List<Modifier> modifiers = new ArrayList<>();
 
     public SceneObject(int id, String name, Mesh mesh) {

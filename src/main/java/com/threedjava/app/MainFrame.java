@@ -1879,7 +1879,9 @@ public final class MainFrame extends JFrame {
         normals.addActionListener(e -> { viewportPanel.renderer().style.showNormals = normals.isSelected(); viewportPanel.repaint(); });
         javax.swing.JCheckBox orient = new javax.swing.JCheckBox("Face Orientation", viewportPanel.renderer().style.faceOrientation);
         orient.addActionListener(e -> { viewportPanel.renderer().style.faceOrientation = orient.isSelected(); viewportPanel.repaint(); });
-        p.add(grid); p.add(axes); p.add(shadows); p.add(cull); p.add(origins); p.add(cursor); p.add(normals); p.add(orient);
+        javax.swing.JCheckBox objWire = new javax.swing.JCheckBox("Active object wire overlay");
+        objWire.addActionListener(e -> { SceneObject o = scene.active(); if (o != null) { o.showWire = objWire.isSelected(); viewportPanel.repaint(); refreshOutliner(); } });
+        p.add(grid); p.add(axes); p.add(shadows); p.add(cull); p.add(origins); p.add(cursor); p.add(normals); p.add(orient); p.add(objWire);
         p.add(javax.swing.Box.createVerticalGlue());
         return p;
     }

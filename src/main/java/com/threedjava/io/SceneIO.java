@@ -43,6 +43,7 @@ public final class SceneIO {
                         + " " + o.transform.scale.x + " " + o.transform.scale.y + " " + o.transform.scale.z + "\n");
                 w.write("shading " + (o.smoothShading ? "smooth" : "flat") + "\n");
                 w.write("visible " + (o.visible ? "1" : "0") + "\n");
+                w.write("showWire " + (o.showWire ? "1" : "0") + "\n");
                 for (com.threedjava.mesh.Modifier mod : o.modifiers) {
                     if (mod instanceof com.threedjava.mesh.MirrorModifier mm) w.write("modifier mirror " + mm.axis + " " + mm.mergeSeam + " " + mm.enabled + "\n");
                     else if (mod instanceof com.threedjava.mesh.SubdivisionModifier sm) w.write("modifier subdiv " + sm.levels + " " + sm.enabled + " " + sm.catmullClark + "\n");
@@ -123,6 +124,7 @@ public final class SceneIO {
                 }
                 case "shading" -> { if (current != null && t.length >= 2) current.smoothShading = "smooth".equalsIgnoreCase(t[1]); }
                 case "visible" -> { if (current != null && t.length >= 2) current.visible = !"0".equals(t[1]); }
+                case "showWire" -> { if (current != null && t.length >= 2) current.showWire = "1".equals(t[1]) || "true".equalsIgnoreCase(t[1]); }
                 case "modifier" -> {
                     if (current != null && t.length >= 2) {
                         String kind = t[1];
