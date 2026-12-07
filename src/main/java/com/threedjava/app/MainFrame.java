@@ -45,6 +45,7 @@ public final class MainFrame extends JFrame {
     private final ViewportPanel viewportPanel = new ViewportPanel(scene, commandStack);
     private final javax.swing.JLabel statusBar = new javax.swing.JLabel("Ready");
     private final ThemeManager themeManager = new ThemeManager();
+    private final Keymap keymap = new Keymap();
     private TimelinePanel timelinePanel;
     private final javax.swing.tree.DefaultMutableTreeNode outlinerRoot = new javax.swing.tree.DefaultMutableTreeNode("Scene");
     private final javax.swing.tree.DefaultTreeModel outlinerTreeModel = new javax.swing.tree.DefaultTreeModel(outlinerRoot);
@@ -156,6 +157,7 @@ public final class MainFrame extends JFrame {
         refreshOutliner();
         installViewportKeyBindings();
         viewportPanel.setOnChange(() -> { updateStatusBar(); });
+        try { keymap.load(keymap.defaultFile()); } catch (Exception ignored) {}
         updateStatusBar();
     }
 
@@ -697,6 +699,7 @@ public final class MainFrame extends JFrame {
 
         JMenu help = new JMenu("Help");
         help.add(item("Command Search (F3)...", 0, 0, e -> showCommandSearch()));
+        help.add(item("Keymap...", 0, 0, e -> showKeymapDialog()));
         help.add(item("Hotkeys...", 0, 0, e -> showHotkeys()));
         bar.add(help);
 
@@ -766,6 +769,28 @@ public final class MainFrame extends JFrame {
             String sel = list.getSelectedValue();
             if (sel != null) { Runnable run = actions.get(sel); if (run != null) run.run(); }
         }
+    }
+
+    private void showKeymapDialog() {
+        try { keymap.load(keymap.defaultFile()); } catch (Exception ignored) {}
+        java.util.List<String> actions = new java.util.ArrayList<>(keymap.bindings().keySet());
+        java.util.Collections.sort(actions);
+        String[] cols = {"Action", "Binding"};
+        Object[][] data = new Object[actions.size()][2];
+        for (int i=0;i<actions.size();i++) { String a = actions.get(i); data[i][0]=a; data[i][1]=String.valueOf(keymap.keyFor(a)); }
+        javax.swing.table.DefaultTableModel model = new javax.swing.table.DefaultTableModel(data, cols) { public boolean isCellEditable(int r,int c){ return c==1; } };
+        javax.swing.JTable table = new javax.swing.JTable(model);
+        int r = JOptionPane.showConfirmDialog(this, new javax.swing.JScrollPane(table), "Keymap (MVP - edit binding text, e.g. control G)", JOptionPane.OK_CANCEL_OPTION, JOptionPane.PLAIN_MESSAGE);
+        if (r != JOptionPane.OK_OPTION) return;
+        for (int i=0;i<model.getRowCount();i++) {
+            String action = String.valueOf(model.getValueAt(i,0));
+            String bind = String.valueOf(model.getValueAt(i,1)).trim();
+            if (bind.isEmpty() || "null".equals(bind)) continue;
+            javax.swing.KeyStroke ks = javax.swing.KeyStroke.getKeyStroke(bind);
+            if (ks != null) keymap.bind(action, ks);
+        }
+        try { keymap.save(keymap.defaultFile()); JOptionPane.showMessageDialog(this, "Saved keymap to " + keymap.defaultFile()); }
+        catch (Exception ex) { JOptionPane.showMessageDialog(this, "Could not save keymap: " + ex.getMessage(), "Keymap", JOptionPane.WARNING_MESSAGE); }
     }
 
     private void showHotkeys() {
