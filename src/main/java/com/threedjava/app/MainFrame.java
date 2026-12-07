@@ -235,15 +235,15 @@ public final class MainFrame extends JFrame {
                 if (p == null) return;
                 java.awt.Rectangle bounds = outliner.getPathBounds(p);
                 if (bounds == null) return;
-                // click near left icon/label start toggles visibility
+                Object node = ((javax.swing.tree.DefaultMutableTreeNode) p.getLastPathComponent()).getUserObject();
+                if (!(node instanceof SceneObject o)) return;
+                // click near left icon/label start toggles visibility; Alt-click toggles wire overlay
                 if (e.getX() <= bounds.x + 20) {
-                    Object node = ((javax.swing.tree.DefaultMutableTreeNode) p.getLastPathComponent()).getUserObject();
-                    if (node instanceof SceneObject o) {
-                        o.visible = !o.visible;
-                        refreshOutliner();
-                        viewportPanel.repaint();
-                        refreshProps();
-                    }
+                    o.visible = !o.visible;
+                    refreshOutliner(); viewportPanel.repaint(); refreshProps();
+                } else if (e.isAltDown()) {
+                    o.showWire = !o.showWire;
+                    refreshOutliner(); viewportPanel.repaint(); refreshProps();
                 }
             }
             private void maybe(java.awt.event.MouseEvent e) {
