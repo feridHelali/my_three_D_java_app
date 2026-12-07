@@ -222,7 +222,19 @@ public final class McpServer {
                 case "add_primitive" -> { SceneObject o = scene.addPrimitive(PrimitiveType.valueOf(a.getString("type", "CUBE")), a.getString("name", "object")); yield textContent("added " + o.name); }
                 case "list_objects" -> { StringBuilder sb = new StringBuilder(); for (SceneObject o : scene.objects()) sb.append(o.name).append(" (").append(o.mesh.vertexCount()).append("v/").append(o.mesh.faceCount()).append("f, vis=").append(o.visible).append(", sel=").append(o.selected).append(", mods=").append(o.modifiers.size()).append(")\n"); yield textContent(sb.toString().trim()); }
                 case "scene_info" -> textContent("objects=" + scene.objects().size() + " editMode=" + scene.editMode() + " elementMode=" + scene.elementMode() + " renderMode=" + renderMode + " frame=" + animation.currentFrame + "/" + animation.frameCount);
-                case "mesh_info" -> { SceneObject o = find(a.getString("object", "")); yield o == null ? toolError("object not found") : textContent("verts=" + o.mesh.vertexCount() + " faces=" + o.mesh.faceCount() + " edges=" + o.mesh.edgeCount()); }
+                case "mesh_info" -> {
+                    SceneObject o = find(a.getString("object", ""));
+                    if (o == null) yield toolError("object not found");
+                    int sv=0,se=0,sf=0;
+                    for (var v:o.mesh.vertices()) if(v.selected) sv++;
+                    for (var e:o.mesh.edges()) if(e.selected) se++;
+                    for (var f:o.mesh.faces()) if(f.selected) sf++;
+                    com.threedjava.math.Bounds b = o.mesh.bounds();
+                    yield textContent("verts=" + o.mesh.vertexCount() + " faces=" + o.mesh.faceCount() + " edges=" + o.mesh.edgeCount()
+                        + " selected(v/e/f)=" + sv + "/" + se + "/" + sf
+                        + " boundsMin=" + b.min().x + "," + b.min().y + "," + b.min().z
+                        + " boundsMax=" + b.max().x + "," + b.max().y + "," + b.max().z);
+                }
                 case "object_info" -> { SceneObject o = a.getString("object","").isEmpty() ? scene.active() : find(a.getString("object","")); if(o==null) yield toolError("object not found"); StringBuilder sb=new StringBuilder(); sb.append("name=").append(o.name).append("\nvisible=").append(o.visible).append("\nselected=").append(o.selected).append("\nsmooth=").append(o.smoothShading); sb.append("\npos=").append(o.transform.position.x).append(",").append(o.transform.position.y).append(",").append(o.transform.position.z); sb.append("\nrot=").append(o.transform.rotation.x).append(",").append(o.transform.rotation.y).append(",").append(o.transform.rotation.z); sb.append("\nscale=").append(o.transform.scale.x).append(",").append(o.transform.scale.y).append(",").append(o.transform.scale.z); sb.append("\nalbedo=").append(o.material.albedo.x).append(",").append(o.material.albedo.y).append(",").append(o.material.albedo.z); sb.append("\nmetallic=").append(o.material.metallic).append("\nroughness=").append(o.material.roughness); sb.append("\ntexture=").append(o.material.texturePath==null?"":o.material.texturePath); sb.append("\nmesh=").append(o.mesh.vertexCount()).append("v/").append(o.mesh.edgeCount()).append("e/").append(o.mesh.faceCount()).append("f"); sb.append("\nmodifiers=").append(o.modifiers.size()); for(var m:o.modifiers) sb.append("\n - ").append(m.name()); yield textContent(sb.toString()); }
                 case "extrude_face" -> { SceneObject o = find(a.getString("object", "")); if (o != null) { MeshOps.extrudeFace(o.mesh, (int) a.getNumber("face", 0), a.getNumber("distance", 0.25)); } yield textContent("ok"); }
                 case "subdivide" -> { SceneObject o = find(a.getString("object", "")); if (o != null) MeshOps.subdivideSelectedFaces(o.mesh); yield textContent("ok"); }
