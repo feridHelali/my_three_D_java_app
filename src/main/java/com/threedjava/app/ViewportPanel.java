@@ -840,7 +840,8 @@ public final class ViewportPanel extends JPanel {
                     sel = " | Sel V:" + sv + " E:" + se + " F:" + sf;
                 }
                 int y = (transforming != null) ? getHeight() - 24 : getHeight() - 10;
-                g2.drawString(ao.name + " | " + rm + " | " + mode + em + snapLabel + " | V:" + ao.mesh.vertexCount() + " E:" + ao.mesh.edgeCount() + " F:" + ao.mesh.faceCount() + sel + " | Objects:" + scene.objects().size(), 10, y);
+                String mod = ao.modifiers.isEmpty() ? "" : " | Mods:" + ao.modifiers.size();
+                g2.drawString(ao.name + " | " + rm + " | " + mode + em + snapLabel + " | V:" + ao.mesh.vertexCount() + " E:" + ao.mesh.edgeCount() + " F:" + ao.mesh.faceCount() + sel + mod + " | Objects:" + scene.objects().size(), 10, y);
             }
             gizmo.render(g2, w, h, scene.camera());
             if (boxSelecting) {
