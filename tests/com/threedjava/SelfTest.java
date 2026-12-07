@@ -53,6 +53,7 @@ public final class SelfTest {
         testUndoRedo();
         testProjection();
         testPicking();
+        testSolidOverlayDefault();
         testCopy();
         testContextualMouseButton();
         testRotationController();
@@ -436,6 +437,11 @@ public final class SelfTest {
         check(!center.behindCamera(), "origin not behind camera");
         check(approx(center.x, 100, 1.0) && approx(center.y, 100, 1.0),
                 "origin projects to center (got " + center.x + "," + center.y + ")");
+    }
+
+    private static void testSolidOverlayDefault() {
+        com.threedjava.render.RenderStyle st = new com.threedjava.render.RenderStyle();
+        check(st.solidWireOverlay == com.threedjava.render.RenderStyle.SolidWireOverlay.OFF, "solid wire overlay default OFF");
     }
 
     private static void testPicking() {

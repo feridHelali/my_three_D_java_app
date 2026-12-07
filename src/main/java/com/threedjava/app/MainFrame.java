@@ -508,6 +508,12 @@ public final class MainFrame extends JFrame {
         viewDisplay.add(item("Toggle Flat Fill (unlit)", 0, 0, e -> { viewportPanel.renderer().style.flatFill = !viewportPanel.renderer().style.flatFill; viewportPanel.repaint(); }));
         viewDisplay.add(item("Toggle Shadows (S11)", 0, 0, e -> { viewportPanel.renderer().style.shadows = !viewportPanel.renderer().style.shadows; viewportPanel.repaint(); }));
         viewDisplay.add(item("Show/Hide Orbit Lines", 0, 0, e -> { toggleOrbitLines(); viewportPanel.repaint(); }));
+        JMenu solidWire = new JMenu("Solid Wire Overlay");
+        solidWire.add(item("Off (Blender-like)", 0, 0, e -> { viewportPanel.renderer().style.solidWireOverlay = com.threedjava.render.RenderStyle.SolidWireOverlay.OFF; viewportPanel.repaint(); }));
+        solidWire.add(item("Light Gray", 0, 0, e -> { viewportPanel.renderer().style.solidWireOverlay = com.threedjava.render.RenderStyle.SolidWireOverlay.LIGHT; viewportPanel.repaint(); }));
+        solidWire.add(item("Dark", 0, 0, e -> { viewportPanel.renderer().style.solidWireOverlay = com.threedjava.render.RenderStyle.SolidWireOverlay.DARK; viewportPanel.repaint(); }));
+        solidWire.add(item("Selected Edges Only", 0, 0, e -> { viewportPanel.renderer().style.solidWireOverlay = com.threedjava.render.RenderStyle.SolidWireOverlay.SELECTED_ONLY; viewportPanel.repaint(); }));
+        viewDisplay.add(solidWire);
         view.add(viewDisplay);
 
         JMenu viewSnap = new JMenu("Snap");
@@ -1696,6 +1702,7 @@ public final class MainFrame extends JFrame {
 
     void startMcpTcp(int port) {
         com.threedjava.mcp.McpServer server = new com.threedjava.mcp.McpServer(scene, timelinePanel.animation);
+        server.setRenderStyle(viewportPanel.renderer().style);
         server.setOnSolarBodies(list -> { solarBodies.clear(); solarBodies.addAll(list); });
         server.setOnChange(() -> javax.swing.SwingUtilities.invokeLater(() -> {
             refreshOutliner();

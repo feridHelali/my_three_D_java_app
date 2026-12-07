@@ -14,6 +14,9 @@ public final class RenderStyle {
     public boolean vertices = true;
     public boolean antialias = true;
 
+    public enum SolidWireOverlay { OFF, LIGHT, DARK, SELECTED_ONLY }
+    public SolidWireOverlay solidWireOverlay = SolidWireOverlay.OFF; // Blender-like solid default
+
     public Color background = new Color(0x30, 0x30, 0x30);   // Blender-ish dark
     public Color edge = new Color(0xD0, 0xD0, 0xD0);
     public Color edgeSelected = new Color(0xFF, 0x9E, 0x3D); // orange

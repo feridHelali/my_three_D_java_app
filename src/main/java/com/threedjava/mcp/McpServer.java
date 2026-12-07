@@ -30,6 +30,7 @@ public final class McpServer {
     private final Scene scene;
     private final com.threedjava.animation.Animation animation;
     private String renderMode = "WIREFRAME";
+    private com.threedjava.render.RenderStyle renderStyle = new com.threedjava.render.RenderStyle();
     private java.util.List<com.threedjava.demo.SolarSystemDemo.Body> solarBodies = new java.util.ArrayList<>();
     private Runnable onChange = () -> {};
     private java.util.function.Consumer<java.util.List<com.threedjava.demo.SolarSystemDemo.Body>> onSolarBodies = l -> {};
@@ -43,6 +44,15 @@ public final class McpServer {
     }
     public void setOnChange(Runnable onChange) { this.onChange = onChange == null ? () -> {} : onChange; }
     public void setOnSolarBodies(java.util.function.Consumer<java.util.List<com.threedjava.demo.SolarSystemDemo.Body>> c) { this.onSolarBodies = c == null ? l -> {} : c; }
+
+    public void setRenderStyle(com.threedjava.render.RenderStyle style) { if (style != null) this.renderStyle = style; }
+    public com.threedjava.render.RenderStyle getRenderStyle() { return renderStyle; }
+
+    private com.threedjava.render.RenderStyle renderStyleForRender() {
+        com.threedjava.render.RenderStyle rs = renderStyle;
+        // keep live style but ensure mode matches MCP renderMode
+        return rs;
+    }
     public java.util.List<com.threedjava.demo.SolarSystemDemo.Body> solarBodies() { return solarBodies; }
 
     public static void main(String[] args) throws Exception {
@@ -168,6 +178,8 @@ public final class McpServer {
         tools.add(tool("separate_selected", "Separate selected faces of active/object into new object", schema(Map.of("object", prop("string","optional object name")))));
         tools.add(tool("separate_loose_parts", "Separate object into loose connected parts", schema(Map.of("object", prop("string","optional object name")))));
         tools.add(tool("set_render_mode", "Set render mode WIREFRAME/SOLID/EDIT", schema(Map.of("mode", prop("string", "WIREFRAME|SOLID|EDIT")))));
+        tools.add(tool("get_view_settings", "Get viewport/render overlay settings", schema(Map.of())));
+        tools.add(tool("set_view_overlay", "Set viewport overlay settings (solid wire overlay/grid/axes/shadows/backfaceCulling)", schema(Map.of("solidWireOverlay", prop("string","OFF|LIGHT|DARK|SELECTED_ONLY"), "grid", prop("boolean",""), "axes", prop("boolean",""), "shadows", prop("boolean",""), "backfaceCulling", prop("boolean","")))));
         tools.add(tool("transform_object", "Set object transform", schema(Map.of("object", prop("string", ""), "px", prop("number",""), "py", prop("number",""), "pz", prop("number",""), "rx", prop("number",""), "ry", prop("number",""), "rz", prop("number",""), "sx", prop("number",""), "sy", prop("number",""), "sz", prop("number","")))));
         tools.add(tool("add_keyframe", "Insert keyframe for object at frame", schema(Map.of("object", prop("string", ""), "frame", prop("integer", "")))));
         tools.add(tool("set_frame", "Set current animation frame", schema(Map.of("frame", prop("integer", "")))));
@@ -319,6 +331,17 @@ public final class McpServer {
                     yield textContent("ok parts=" + parts.size() + " created=" + made);
                 }
                 case "set_render_mode" -> { renderMode = a.getString("mode","WIREFRAME").toUpperCase(); yield textContent("ok " + renderMode); }
+                case "get_view_settings" -> textContent("renderMode=" + renderMode + " solidWireOverlay=" + renderStyle.solidWireOverlay + " grid=" + renderStyle.grid + " axes=" + renderStyle.axes + " shadows=" + renderStyle.shadows + " backfaceCulling=" + renderStyle.backfaceCulling);
+                case "set_view_overlay" -> {
+                    String sw = a.getString("solidWireOverlay", "");
+                    if (!sw.isEmpty()) { try { renderStyle.solidWireOverlay = com.threedjava.render.RenderStyle.SolidWireOverlay.valueOf(sw.toUpperCase()); } catch (Exception ignored) {} }
+                    if (a.get("grid") instanceof Json.Bool b) renderStyle.grid = b.value();
+                    if (a.get("axes") instanceof Json.Bool b) renderStyle.axes = b.value();
+                    if (a.get("shadows") instanceof Json.Bool b) renderStyle.shadows = b.value();
+                    if (a.get("backfaceCulling") instanceof Json.Bool b) renderStyle.backfaceCulling = b.value();
+                    onChange.run();
+                    yield textContent("ok " + renderStyle.solidWireOverlay);
+                }
                 case "transform_object" -> { SceneObject o = find(a.getString("object","")); if (o==null) yield toolError("object not found"); if (a.get("px")!=null||a.get("py")!=null||a.get("pz")!=null) o.transform.position = new com.threedjava.math.Vec3(a.getNumber("px",o.transform.position.x),a.getNumber("py",o.transform.position.y),a.getNumber("pz",o.transform.position.z)); if (a.get("rx")!=null||a.get("ry")!=null||a.get("rz")!=null) o.transform.rotation = new com.threedjava.math.Vec3(a.getNumber("rx",o.transform.rotation.x),a.getNumber("ry",o.transform.rotation.y),a.getNumber("rz",o.transform.rotation.z)); if (a.get("sx")!=null||a.get("sy")!=null||a.get("sz")!=null) o.transform.scale = new com.threedjava.math.Vec3(a.getNumber("sx",o.transform.scale.x),a.getNumber("sy",o.transform.scale.y),a.getNumber("sz",o.transform.scale.z)); yield textContent("ok"); }
                 case "add_keyframe" -> { SceneObject o = find(a.getString("object","")); if (o==null) yield toolError("object not found"); animation.insertKeyframe(o.name, (int)a.getNumber("frame", animation.currentFrame), o.transform); yield textContent("ok"); }
                 case "set_frame" -> { animation.setCurrentFrame((int)a.getNumber("frame",0)); if (!solarBodies.isEmpty()) com.threedjava.demo.SolarSystemDemo.applyFrame(solarBodies, animation.currentFrame, animation.frameCount); animation.applyCurrentToScene(scene); SceneObject act=scene.active(); if(act!=null && !animation.hasTrack(act.name) && !animation.keyframes().isEmpty()) animation.applyCurrentTo(act); yield textContent("frame=" + animation.currentFrame); }
@@ -472,6 +495,11 @@ public final class McpServer {
                     java.nio.file.Path outP = java.nio.file.Path.of(a.getString("path", "/tmp/opencode/frame.png"));
                     int w=evenDim((int)a.getNumber("width",320)), h=evenDim((int)a.getNumber("height",240));
                     com.threedjava.render.WireframeRenderer r = new com.threedjava.render.WireframeRenderer();
+                    r.style.solidWireOverlay = renderStyle.solidWireOverlay;
+                    r.style.shadows = renderStyle.shadows;
+                    r.style.backfaceCulling = renderStyle.backfaceCulling;
+                    r.style.grid = renderStyle.grid;
+                    r.style.axes = renderStyle.axes;
                     if ("SOLID".equals(renderMode)) { r.renderMode = com.threedjava.render.RenderMode.SOLID; r.style.flatFill=true; }
                     else if ("EDIT".equals(renderMode)) { r.renderMode = com.threedjava.render.RenderMode.EDIT; }
                     if (!solarBodies.isEmpty()) com.threedjava.demo.SolarSystemDemo.applyFrame(solarBodies, animation.currentFrame, animation.frameCount);
@@ -487,6 +515,11 @@ public final class McpServer {
                     int start=(int)a.getNumber("start",0), end=(int)a.getNumber("end", Math.min(animation.frameCount, start+30));
                     int w=evenDim((int)a.getNumber("width",320)), h=evenDim((int)a.getNumber("height",240));
                     com.threedjava.render.WireframeRenderer r = new com.threedjava.render.WireframeRenderer();
+                    r.style.solidWireOverlay = renderStyle.solidWireOverlay;
+                    r.style.shadows = renderStyle.shadows;
+                    r.style.backfaceCulling = renderStyle.backfaceCulling;
+                    r.style.grid = renderStyle.grid;
+                    r.style.axes = renderStyle.axes;
                     if ("SOLID".equals(renderMode)) { r.renderMode = com.threedjava.render.RenderMode.SOLID; r.style.flatFill=true; }
                     else if ("EDIT".equals(renderMode)) { r.renderMode = com.threedjava.render.RenderMode.EDIT; }
                     java.nio.file.Files.createDirectories(dir);
@@ -499,6 +532,11 @@ public final class McpServer {
                     int w=evenDim((int)a.getNumber("width",320)), h=evenDim((int)a.getNumber("height",240));
                     java.nio.file.Path dir = java.nio.file.Files.createTempDirectory("tdj_mcp_render");
                     com.threedjava.render.WireframeRenderer r = new com.threedjava.render.WireframeRenderer();
+                    r.style.solidWireOverlay = renderStyle.solidWireOverlay;
+                    r.style.shadows = renderStyle.shadows;
+                    r.style.backfaceCulling = renderStyle.backfaceCulling;
+                    r.style.grid = renderStyle.grid;
+                    r.style.axes = renderStyle.axes;
                     if ("SOLID".equals(renderMode)) { r.renderMode = com.threedjava.render.RenderMode.SOLID; r.style.flatFill=true; }
                     else if ("EDIT".equals(renderMode)) { r.renderMode = com.threedjava.render.RenderMode.EDIT; }
                     for (int f=start; f<=end; f++) { animation.setCurrentFrame(f); if (!solarBodies.isEmpty()) com.threedjava.demo.SolarSystemDemo.applyFrame(solarBodies, f, animation.frameCount); animation.applyCurrentToScene(scene); SceneObject act=scene.active(); if(act!=null && !animation.hasTrack(act.name) && !animation.keyframes().isEmpty()) animation.applyCurrentTo(act); java.awt.image.BufferedImage img = com.threedjava.render.FrameRenderer.render(scene, r, w, h); javax.imageio.ImageIO.write(img, "png", dir.resolve(String.format("frame_%05d.png", f)).toFile()); }

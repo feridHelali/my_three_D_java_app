@@ -261,20 +261,30 @@ public final class WireframeRenderer implements Renderer {
             }
         }
 
-        // edges (wireframe + edit; solid keeps outline too)
-        g.setStroke(new BasicStroke(edit ? 1.5f : 1.0f));
-        for (Edge e : mesh.edges()) {
-            ScreenPoint a = pts[e.a];
-            ScreenPoint b = pts[e.b];
-            if (a.behindCamera || b.behindCamera) continue;
-            Color c;
-            if (edit && e.selected) {
-                c = new Color(255, 140, 0);
-            } else {
-                c = sel ? style.edgeSelected : (e.isBoundary() ? style.boundaryEdge : style.edge);
+        // edges (wireframe/edit always; solid uses overlay mode)
+        boolean drawEdges = !solid || style.solidWireOverlay != RenderStyle.SolidWireOverlay.OFF;
+        if (drawEdges) {
+            g.setStroke(new BasicStroke(edit ? 1.5f : 1.0f));
+            for (Edge e : mesh.edges()) {
+                ScreenPoint a = pts[e.a];
+                ScreenPoint b = pts[e.b];
+                if (a.behindCamera || b.behindCamera) continue;
+                boolean selectedEdge = edit && e.selected;
+                if (solid && !edit && style.solidWireOverlay == RenderStyle.SolidWireOverlay.SELECTED_ONLY && !selectedEdge) continue;
+                Color c;
+                if (selectedEdge) {
+                    c = new Color(255, 140, 0);
+                } else if (solid && !edit) {
+                    if (style.solidWireOverlay == RenderStyle.SolidWireOverlay.LIGHT) c = new Color(150, 150, 150);
+                    else if (style.solidWireOverlay == RenderStyle.SolidWireOverlay.DARK) c = style.edge;
+                    else if (style.solidWireOverlay == RenderStyle.SolidWireOverlay.SELECTED_ONLY) c = new Color(255, 160, 64);
+                    else c = new Color(150, 150, 150);
+                } else {
+                    c = sel ? style.edgeSelected : (e.isBoundary() ? style.boundaryEdge : style.edge);
+                }
+                g.setColor(c);
+                g.drawLine((int) Math.round(a.x), (int) Math.round(a.y), (int) Math.round(b.x), (int) Math.round(b.y));
             }
-            g.setColor(c);
-            g.drawLine((int) Math.round(a.x), (int) Math.round(a.y), (int) Math.round(b.x), (int) Math.round(b.y));
         }
 
         // vertices: show in wireframe/edit; hide in SOLID/shaded view unless editing elements
