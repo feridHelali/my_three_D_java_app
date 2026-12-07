@@ -1937,6 +1937,13 @@ public final class MainFrame extends JFrame {
             });
         });
         p.add(texBtn); p.add(clearTex);
+        javax.swing.JButton visBtn = new javax.swing.JButton("Toggle Visible");
+        visBtn.addActionListener(e -> { SceneObject o=scene.active(); if(o==null) return; o.visible=!o.visible; refreshOutliner(); viewportPanel.repaint(); refreshProps(); });
+        javax.swing.JButton wireBtn = new javax.swing.JButton("Toggle Wire Overlay");
+        wireBtn.addActionListener(e -> { SceneObject o=scene.active(); if(o==null) return; o.showWire=!o.showWire; viewportPanel.repaint(); refreshProps(); });
+        javax.swing.JButton renameBtn = new javax.swing.JButton("Rename...");
+        renameBtn.addActionListener(e -> { SceneObject o=scene.active(); if(o==null) return; String n = JOptionPane.showInputDialog(this, "Name:", o.name); if(n!=null && !n.trim().isEmpty()){ o.name=n.trim(); refreshOutliner(); refreshProps(); }});
+        p.add(visBtn); p.add(wireBtn); p.add(renameBtn);
         javax.swing.JButton modBtn = new javax.swing.JButton("Manage Modifiers...");
         modBtn.addActionListener(e -> manageModifiers());
         javax.swing.JButton applyMods = new javax.swing.JButton("Apply Modifiers");
@@ -1981,7 +1988,7 @@ public final class MainFrame extends JFrame {
         com.threedjava.math.Vec3 a = o.material.albedo;
         propMat.setText(String.format("Material RGB: %.2f %.2f %.2f  M:%.2f R:%.2f", a.x, a.y, a.z, o.material.metallic, o.material.roughness));
         propTex.setText("Texture: " + (o.material.texturePath == null ? "(none)" : o.material.texturePath));
-        propShade.setText("Shading: " + (o.smoothShading ? "Smooth" : "Flat") + "  Visible: " + o.visible);
+        propShade.setText("Shading: " + (o.smoothShading ? "Smooth" : "Flat") + "  Visible: " + o.visible + "  Wire: " + o.showWire);
         StringBuilder mods = new StringBuilder("Modifiers: ");
         if (o.modifiers.isEmpty()) mods.append("(none)");
         else for (int i=0;i<o.modifiers.size();i++) { if(i>0) mods.append(", "); mods.append(o.modifiers.get(i).name()); }
