@@ -986,6 +986,13 @@ public final class SelfTest {
         check(com.threedjava.mesh.MeshOps.makeFaceFromSelected(mk), "make face from selected vertices");
         check(mk.faceCount() == 1, "make face creates one face");
         checkNoDegenerate(mk, "make face result");
+
+        Mesh lpA = com.threedjava.mesh.PrimitiveFactory.cube(1.0);
+        Mesh lpB = com.threedjava.mesh.PrimitiveFactory.cube(1.0);
+        com.threedjava.mesh.MeshOps.applyTransform(lpB, com.threedjava.math.Mat4.translation(new com.threedjava.math.Vec3(5,0,0)));
+        com.threedjava.mesh.MeshOps.merge(lpA, lpB);
+        java.util.List<Mesh> parts = com.threedjava.mesh.MeshOps.separateLooseParts(lpA);
+        check(parts.size() == 2, "separate loose parts finds 2 components");
     }
 
     private static void checkNoDegenerate(Mesh m, String label) {

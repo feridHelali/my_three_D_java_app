@@ -1497,6 +1497,47 @@ public final class MeshOps {
         return out;
     }
 
+
+    /** Separate mesh into loose connected components (by shared vertices). */
+    public static java.util.List<Mesh> separateLooseParts(Mesh mesh) {
+        mesh.rebuild();
+        int fn = mesh.faceCount();
+        java.util.List<Mesh> out = new java.util.ArrayList<>();
+        if (fn == 0) { out.add(mesh.copy()); return out; }
+        java.util.Map<Integer, java.util.List<Integer>> vf = new java.util.HashMap<>();
+        for (int fi=0; fi<fn; fi++) for (int vid : mesh.face(fi).verts) vf.computeIfAbsent(vid,k->new java.util.ArrayList<>()).add(fi);
+        boolean[] seen = new boolean[fn];
+        for (int i=0;i<fn;i++) {
+            if (seen[i]) continue;
+            java.util.ArrayDeque<Integer> q = new java.util.ArrayDeque<>();
+            q.add(i); seen[i]=true;
+            java.util.List<Integer> faces = new java.util.ArrayList<>();
+            while(!q.isEmpty()) {
+                int cur=q.removeFirst(); faces.add(cur);
+                for (int vid : mesh.face(cur).verts) {
+                    java.util.List<Integer> adj = vf.get(vid);
+                    if (adj==null) continue;
+                    for (int ni : adj) if(!seen[ni]) { seen[ni]=true; q.addLast(ni); }
+                }
+            }
+            Mesh m = new Mesh();
+            java.util.Map<Integer,Integer> remap = new java.util.HashMap<>();
+            for (int fi : faces) {
+                Face f = mesh.face(fi);
+                int[] nv = new int[f.verts.length];
+                for (int k=0;k<f.verts.length;k++) {
+                    int oldV = f.verts[k];
+                    Integer neu = remap.get(oldV);
+                    if (neu == null) { Vertex ov = mesh.vertex(oldV); int ni2 = m.addVertex(ov.position); Vertex nvx=m.vertex(ni2); nvx.normal=ov.normal; nvx.u=ov.u; nvx.v=ov.v; remap.put(oldV, ni2); neu = ni2; }
+                    nv[k]=neu;
+                }
+                m.addFace(nv);
+            }
+            m.rebuild();
+            out.add(m);
+        }
+        return out;
+    }
     /** Bake a transform matrix into vertex positions. */
     public static void applyTransform(Mesh mesh, com.threedjava.math.Mat4 m) {
         for (Vertex v : mesh.vertices()) v.position = m.transformPoint(v.position);
