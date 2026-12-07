@@ -49,7 +49,7 @@ public final class MainFrame extends JFrame {
     private final javax.swing.tree.DefaultMutableTreeNode outlinerRoot = new javax.swing.tree.DefaultMutableTreeNode("Scene");
     private final javax.swing.tree.DefaultTreeModel outlinerTreeModel = new javax.swing.tree.DefaultTreeModel(outlinerRoot);
     private final javax.swing.JTree outliner = new javax.swing.JTree(outlinerTreeModel);
-    private javax.swing.JPanel propsPanel;
+    private javax.swing.JComponent propsPanel;
     private javax.swing.JLabel propName = new javax.swing.JLabel("Name: -");
     private javax.swing.JLabel propVerts = new javax.swing.JLabel("Verts: -");
     private javax.swing.JLabel propMat = new javax.swing.JLabel("Material: -");
@@ -95,7 +95,11 @@ public final class MainFrame extends JFrame {
         });
 
         // outliner on the LEFT (Blender-like), properties on RIGHT
-        propsPanel = buildPropsPanel();
+        javax.swing.JTabbedPane propsTabs = new javax.swing.JTabbedPane();
+        propsTabs.addTab("Object", buildPropsPanel());
+        propsTabs.addTab("Render", buildRenderPropsPanel());
+        propsTabs.addTab("Modifiers", buildModifierPropsPanel());
+        propsPanel = propsTabs;
         JSplitPane rightSplit = new JSplitPane(JSplitPane.HORIZONTAL_SPLIT, viewportPanel, propsPanel);
         rightSplit.setDividerLocation(900);
         rightSplit.setResizeWeight(1.0);
@@ -1786,6 +1790,48 @@ public final class MainFrame extends JFrame {
     public ThemeManager themeManager() { return themeManager; }
 
     // ---------------------------------------------------------------- outliner
+
+    private javax.swing.JPanel buildRenderPropsPanel() {
+        javax.swing.JPanel p = new javax.swing.JPanel();
+        p.setLayout(new javax.swing.BoxLayout(p, javax.swing.BoxLayout.Y_AXIS));
+        p.setBorder(BorderFactory.createEmptyBorder(8,8,8,8));
+        p.add(new javax.swing.JLabel("Viewport / Render"));
+        p.add(javax.swing.Box.createVerticalStrut(8));
+        javax.swing.JComboBox<String> overlay = new javax.swing.JComboBox<>(new String[]{"OFF","LIGHT","DARK","SELECTED_ONLY"});
+        overlay.addActionListener(e -> { String v = (String) overlay.getSelectedItem(); if (v!=null) { try { viewportPanel.renderer().style.solidWireOverlay = com.threedjava.render.RenderStyle.SolidWireOverlay.valueOf(v); viewportPanel.repaint(); updateStatusBar(); } catch(Exception ignored){} } });
+        p.add(new javax.swing.JLabel("Solid wire overlay:"));
+        p.add(overlay);
+        p.add(javax.swing.Box.createVerticalStrut(8));
+        javax.swing.JCheckBox grid = new javax.swing.JCheckBox("Grid", viewportPanel.renderer().style.grid);
+        grid.addActionListener(e -> { viewportPanel.renderer().style.grid = grid.isSelected(); viewportPanel.repaint(); });
+        javax.swing.JCheckBox axes = new javax.swing.JCheckBox("Axes", viewportPanel.renderer().style.axes);
+        axes.addActionListener(e -> { viewportPanel.renderer().style.axes = axes.isSelected(); viewportPanel.repaint(); });
+        javax.swing.JCheckBox shadows = new javax.swing.JCheckBox("Shadows", viewportPanel.renderer().style.shadows);
+        shadows.addActionListener(e -> { viewportPanel.renderer().style.shadows = shadows.isSelected(); viewportPanel.repaint(); });
+        javax.swing.JCheckBox cull = new javax.swing.JCheckBox("Backface culling", viewportPanel.renderer().style.backfaceCulling);
+        cull.addActionListener(e -> { viewportPanel.renderer().style.backfaceCulling = cull.isSelected(); viewportPanel.repaint(); });
+        p.add(grid); p.add(axes); p.add(shadows); p.add(cull);
+        p.add(javax.swing.Box.createVerticalGlue());
+        return p;
+    }
+
+    private javax.swing.JPanel buildModifierPropsPanel() {
+        javax.swing.JPanel p = new javax.swing.JPanel(new java.awt.BorderLayout());
+        p.setBorder(BorderFactory.createEmptyBorder(8,8,8,8));
+        javax.swing.DefaultListModel<String> model = new javax.swing.DefaultListModel<>();
+        javax.swing.JList<String> list = new javax.swing.JList<>(model);
+        p.add(new javax.swing.JLabel("Modifiers (active object)"), java.awt.BorderLayout.NORTH);
+        p.add(new javax.swing.JScrollPane(list), java.awt.BorderLayout.CENTER);
+        javax.swing.JButton refresh = new javax.swing.JButton("Refresh");
+        refresh.addActionListener(e -> { model.clear(); SceneObject o = scene.active(); if (o!=null) for (com.threedjava.mesh.Modifier m : o.modifiers) model.addElement(m.name()); });
+        javax.swing.JPanel btns = new javax.swing.JPanel();
+        btns.add(refresh);
+        javax.swing.JButton manage = new javax.swing.JButton("Manage...");
+        manage.addActionListener(e -> manageModifiers());
+        btns.add(manage);
+        p.add(btns, java.awt.BorderLayout.SOUTH);
+        return p;
+    }
 
     private javax.swing.JPanel buildPropsPanel() {
         javax.swing.JPanel p = new javax.swing.JPanel();
