@@ -737,6 +737,16 @@ public final class MainFrame extends JFrame {
         animMenu.add(item("Insert Keyframe (I)", 0, 0, e -> { if (timelinePanel.onInsertKeyframe!=null) timelinePanel.onInsertKeyframe.run(); }));
         animMenu.add(item("Delete Keyframe", 0, 0, e -> { if (timelinePanel.onDeleteKeyframe!=null) timelinePanel.onDeleteKeyframe.run(); }));
         animMenu.add(item("Go to Frame...", 0, 0, e -> { String v = JOptionPane.showInputDialog(this, "Frame:", String.valueOf(timelinePanel.animation.currentFrame)); if(v!=null){ try { timelinePanel.clock.scrub(Integer.parseInt(v.trim())); timelinePanel.syncUi(); timelinePanel.onFrame.run(); } catch(Exception ignored){} } }));
+        animMenu.add(item("Play/Pause", 0, 0, e -> { timelinePanel.togglePlay(); }));
+        animMenu.addSeparator();
+        animMenu.add(item("Set Frame Range...", 0, 0, e -> {
+            String v = JOptionPane.showInputDialog(this, "Frame count (end frame):", String.valueOf(timelinePanel.animation.frameCount));
+            if (v!=null) { try { timelinePanel.animation.frameCount = Math.max(1, Integer.parseInt(v.trim())); timelinePanel.syncUi(); } catch(Exception ignored){} }
+        }));
+        animMenu.add(item("Set FPS...", 0, 0, e -> {
+            String v = JOptionPane.showInputDialog(this, "FPS:", String.valueOf(timelinePanel.animation.fps));
+            if (v!=null) { try { timelinePanel.animation.fps = Math.max(1, Integer.parseInt(v.trim())); timelinePanel.syncUi(); } catch(Exception ignored){} }
+        }));
         animMenu.addSeparator();
         animMenu.add(item("Add Marker", 0, 0, e -> { String name = JOptionPane.showInputDialog(this, "Marker name:", "Marker"); if(name!=null){ timelinePanel.animation.addMarker(timelinePanel.animation.currentFrame, name.trim().isEmpty()?"Marker":name.trim()); timelinePanel.syncUi(); } }));
         animMenu.add(item("Delete Marker at Frame", 0, 0, e -> { timelinePanel.animation.removeMarker(timelinePanel.animation.currentFrame); timelinePanel.syncUi(); }));
