@@ -187,10 +187,25 @@ public final class TransformSession {
         if (snap) angle = Math.toRadians(Math.round(Math.toDegrees(angle) / snapIncrementDeg) * snapIncrementDeg);
         Vec3 ax = axis == null ? Vec3.UNIT_Z : switch (axis) { case X -> Vec3.UNIT_X; case Y -> Vec3.UNIT_Y; case Z -> Vec3.UNIT_Z; };
         Vec3 pivotPt = pivotLocal();
-        for (int i = 0; i < affectedVerts.length; i++) {
-            Vec3 p = beforeLocalPos[i].sub(pivotPt);
-            Vec3 r = rotateAroundAxis(p, ax, angle);
-            object.mesh.vertex(affectedVerts[i]).position = pivotPt.add(r);
+        if (proportional) {
+            java.util.HashSet<Integer> selected = new java.util.HashSet<>();
+            for (int v : affectedVerts) selected.add(v);
+            double r = proportionalRadius;
+            for (int i = 0; i < object.mesh.vertexCount(); i++) {
+                Vec3 beforeP = allBeforeLocal[i];
+                double w;
+                if (selected.contains(i)) w = 1.0;
+                else { double d = beforeP.distance(elementCenterLocal); if (d >= r) continue; double t = 1.0 - (d / r); w = t*t*(3-2*t); }
+                Vec3 p = beforeP.sub(pivotPt);
+                Vec3 rr = rotateAroundAxis(p, ax, angle * w);
+                object.mesh.vertex(i).position = pivotPt.add(rr);
+            }
+        } else {
+            for (int i = 0; i < affectedVerts.length; i++) {
+                Vec3 p = beforeLocalPos[i].sub(pivotPt);
+                Vec3 rr = rotateAroundAxis(p, ax, angle);
+                object.mesh.vertex(affectedVerts[i]).position = pivotPt.add(rr);
+            }
         }
         object.mesh.rebuild();
     }
@@ -216,16 +231,32 @@ public final class TransformSession {
     private void scaleElements(double dx, double dy) {
         double factor = Math.max(0.01, 1.0 + (dx - dy) * 0.005);
         Vec3 pivotPt = pivotLocal();
-        for (int i = 0; i < affectedVerts.length; i++) {
-            Vec3 p = beforeLocalPos[i].sub(pivotPt);
-            Vec3 s;
-            if (axis == null) s = p.mul(factor);
-            else s = switch (axis) {
-                case X -> new Vec3(p.x * factor, p.y, p.z);
-                case Y -> new Vec3(p.x, p.y * factor, p.z);
-                case Z -> new Vec3(p.x, p.y, p.z * factor);
+        java.util.function.BiFunction<Vec3, Double, Vec3> scaled = (p, f) -> {
+            if (axis == null) return p.mul(f);
+            return switch (axis) {
+                case X -> new Vec3(p.x * f, p.y, p.z);
+                case Y -> new Vec3(p.x, p.y * f, p.z);
+                case Z -> new Vec3(p.x, p.y, p.z * f);
             };
-            object.mesh.vertex(affectedVerts[i]).position = pivotPt.add(s);
+        };
+        if (proportional) {
+            java.util.HashSet<Integer> selected = new java.util.HashSet<>();
+            for (int v : affectedVerts) selected.add(v);
+            double r = proportionalRadius;
+            for (int i = 0; i < object.mesh.vertexCount(); i++) {
+                Vec3 beforeP = allBeforeLocal[i];
+                double w;
+                if (selected.contains(i)) w = 1.0;
+                else { double d = beforeP.distance(elementCenterLocal); if (d >= r) continue; double t = 1.0 - (d / r); w = t*t*(3-2*t); }
+                Vec3 p = beforeP.sub(pivotPt);
+                double fw = 1.0 + (factor - 1.0) * w;
+                object.mesh.vertex(i).position = pivotPt.add(scaled.apply(p, fw));
+            }
+        } else {
+            for (int i = 0; i < affectedVerts.length; i++) {
+                Vec3 p = beforeLocalPos[i].sub(pivotPt);
+                object.mesh.vertex(affectedVerts[i]).position = pivotPt.add(scaled.apply(p, factor));
+            }
         }
         object.mesh.rebuild();
     }
@@ -292,7 +323,7 @@ public final class TransformSession {
     public void commit(CommandStack stack) {
         if (stack == null) return;
         if (elementMode) {
-            if (proportional && mode == Mode.GRAB) {
+            if (proportional && elementMode) {
                 java.util.ArrayList<Integer> ids = new java.util.ArrayList<>();
                 java.util.ArrayList<Vec3> befores = new java.util.ArrayList<>();
                 java.util.ArrayList<Vec3> afters = new java.util.ArrayList<>();
@@ -323,7 +354,7 @@ public final class TransformSession {
 
     public void cancel() {
         if (elementMode) {
-            if (proportional && mode == Mode.GRAB) {
+            if (proportional && elementMode) {
                 for (int i = 0; i < object.mesh.vertexCount() && i < allBeforeLocal.length; i++) object.mesh.vertex(i).position = allBeforeLocal[i];
                 object.mesh.rebuild();
                 return;
