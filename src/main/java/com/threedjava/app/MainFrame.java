@@ -101,7 +101,10 @@ public final class MainFrame extends JFrame {
         propsTabs.addTab("Render", buildRenderPropsPanel());
         propsTabs.addTab("Modifiers", buildModifierPropsPanel());
         propsPanel = propsTabs;
-        JSplitPane rightSplit = new JSplitPane(JSplitPane.HORIZONTAL_SPLIT, viewportPanel, propsPanel);
+        javax.swing.JPanel viewportWrap = new javax.swing.JPanel(new BorderLayout());
+        viewportWrap.add(buildViewportHeader(), BorderLayout.NORTH);
+        viewportWrap.add(viewportPanel, BorderLayout.CENTER);
+        JSplitPane rightSplit = new JSplitPane(JSplitPane.HORIZONTAL_SPLIT, viewportWrap, propsPanel);
         rightSplit.setDividerLocation(900);
         rightSplit.setResizeWeight(1.0);
         JSplitPane split = new JSplitPane(JSplitPane.HORIZONTAL_SPLIT,
@@ -849,6 +852,38 @@ public final class MainFrame extends JFrame {
     }
 
     // ---------------------------------------------------------------- toolbar
+
+    private javax.swing.JComponent buildViewportHeader() {
+        javax.swing.JToolBar bar = new javax.swing.JToolBar();
+        bar.setFloatable(false);
+        bar.add(new javax.swing.JLabel(" Orientation: "));
+        javax.swing.JComboBox<com.threedjava.scene.TransformOrientation> orient = new javax.swing.JComboBox<>(com.threedjava.scene.TransformOrientation.values());
+        orient.setSelectedItem(scene.orientation());
+        orient.addActionListener(e -> { Object v = orient.getSelectedItem(); if (v instanceof com.threedjava.scene.TransformOrientation o) { scene.setOrientation(o); updateStatusBar(); viewportPanel.repaint(); } });
+        bar.add(orient);
+        bar.addSeparator();
+        bar.add(new javax.swing.JLabel(" Pivot: "));
+        javax.swing.JComboBox<com.threedjava.scene.Pivot> pivot = new javax.swing.JComboBox<>(com.threedjava.scene.Pivot.values());
+        pivot.setSelectedItem(scene.pivot());
+        pivot.addActionListener(e -> { Object v = pivot.getSelectedItem(); if (v instanceof com.threedjava.scene.Pivot p) { scene.setPivot(p); updateStatusBar(); viewportPanel.repaint(); } });
+        bar.add(pivot);
+        bar.addSeparator();
+        bar.add(new javax.swing.JLabel(" Shading: "));
+        javax.swing.JComboBox<String> shade = new javax.swing.JComboBox<>(new String[]{"Wireframe","Solid","Solid+Wire"});
+        shade.addActionListener(e -> {
+            String v = String.valueOf(shade.getSelectedItem());
+            if ("Wireframe".equals(v)) { viewportPanel.renderer().renderMode = com.threedjava.render.RenderMode.WIREFRAME; viewportPanel.renderer().style.flatFill=false; viewportPanel.renderer().style.solidWireOverlay = com.threedjava.render.RenderStyle.SolidWireOverlay.OFF; }
+            else if ("Solid".equals(v)) { viewportPanel.renderer().renderMode = com.threedjava.render.RenderMode.SOLID; viewportPanel.renderer().style.flatFill=true; viewportPanel.renderer().style.solidWireOverlay = com.threedjava.render.RenderStyle.SolidWireOverlay.OFF; }
+            else { viewportPanel.renderer().renderMode = com.threedjava.render.RenderMode.SOLID; viewportPanel.renderer().style.flatFill=true; viewportPanel.renderer().style.solidWireOverlay = com.threedjava.render.RenderStyle.SolidWireOverlay.LIGHT; }
+            viewportPanel.repaint(); updateStatusBar();
+        });
+        bar.add(shade);
+        bar.addSeparator();
+        javax.swing.JCheckBox snap = new javax.swing.JCheckBox("Snap");
+        snap.addActionListener(e -> { viewportPanel.setSnapGrid(viewportPanel.snapGrid()); if (snap.isSelected() != viewportPanel.isSnapEnabled()) viewportPanel.toggleSnap(); viewportPanel.repaint(); updateStatusBar(); });
+        bar.add(snap);
+        return bar;
+    }
 
     private JToolBar buildToolBar() {
         JToolBar bar = new JToolBar("Tools");
