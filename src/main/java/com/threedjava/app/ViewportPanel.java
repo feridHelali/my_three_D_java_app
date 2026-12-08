@@ -219,6 +219,14 @@ public final class ViewportPanel extends JPanel {
                 repaint(); onChange.run();
             }
             @Override public void mouseWheelMoved(MouseWheelEvent e) {
+                if (transforming != null && scene.proportionalEdit()) {
+                    double factor = e.getWheelRotation() < 0 ? 1.1 : 0.9;
+                    scene.setProportionalRadius(scene.proportionalRadius() * factor);
+                    transforming.setProportional(true, scene.proportionalRadius());
+                    // re-apply with current mouse position approximation by forcing repaint; actual delta reapplies on next drag
+                    repaint(); onChange.run();
+                    return;
+                }
                 double factor = e.getWheelRotation() < 0 ? 1.0 / 1.1 : 1.1;
                 scene.camera().zoom(factor);
                 repaint(); onChange.run();
