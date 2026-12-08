@@ -100,6 +100,8 @@ public final class SelfTest {
             anim.interpolation = com.threedjava.animation.Interpolation.EASE_IN_OUT;
             anim.addMarker(10, "Start");
             anim.addMarker(50, "Hit");
+            scene.setProportionalEdit(true);
+            scene.setProportionalRadius(2.5);
             java.nio.file.Path p = java.nio.file.Files.createTempFile("tdj", ".scn");
             com.threedjava.io.SceneIO.save(scene, anim, p);
             com.threedjava.animation.Animation loadedAnim = new com.threedjava.animation.Animation();
@@ -116,6 +118,8 @@ public final class SelfTest {
             check(loadedAnim.interpolation == com.threedjava.animation.Interpolation.EASE_IN_OUT, "scene io anim interpolation persisted");
             check(loadedAnim.markers().size() == 2, "scene io anim markers persisted");
             check(loadedAnim.markers().get(0).frame == 10 && "Start".equals(loadedAnim.markers().get(0).name), "scene io marker data persisted");
+            check(loaded.proportionalEdit(), "scene io proportional edit persisted");
+            check(Math.abs(loaded.proportionalRadius() - 2.5) < 1e-6, "scene io proportional radius persisted");
             java.nio.file.Files.deleteIfExists(p);
         } catch (Exception e) {
             check(false, "scene io material: " + e);
