@@ -65,6 +65,10 @@ public final class ViewportPanel extends JPanel {
     private final Gizmo gizmo = new Gizmo();
     /** Active interactive Grab/Rotate/Scale session, or null. */
     private TransformSession transforming;
+    private int lastDragDx, lastDragDy;
+    private double lastDragWpp = 0.01;
+    private com.threedjava.math.Vec3 lastDragRight = com.threedjava.math.Vec3.UNIT_X;
+    private com.threedjava.math.Vec3 lastDragUp = com.threedjava.math.Vec3.UNIT_Y;
     private boolean snapBase;
     private double snapGrid = 1.0;
     public void toggleSnap() { this.snapBase = !this.snapBase; onChange.run(); }
@@ -223,7 +227,7 @@ public final class ViewportPanel extends JPanel {
                     double factor = e.getWheelRotation() < 0 ? 1.1 : 0.9;
                     scene.setProportionalRadius(scene.proportionalRadius() * factor);
                     transforming.setProportional(true, scene.proportionalRadius());
-                    // re-apply with current mouse position approximation by forcing repaint; actual delta reapplies on next drag
+                    transforming.drag(lastDragDx, lastDragDy, lastDragWpp, lastDragRight, lastDragUp);
                     repaint(); onChange.run();
                     return;
                 }
@@ -496,6 +500,7 @@ public final class ViewportPanel extends JPanel {
         double worldPerPixel = Math.max(0.0001, cam.distance) * 0.002;
         boolean snapInvert = (e.getModifiersEx() & InputEvent.SHIFT_DOWN_MASK) != 0;
         transforming.setSnap(snapBase != snapInvert);
+        lastDragDx = dx; lastDragDy = dy; lastDragWpp = worldPerPixel; lastDragRight = right; lastDragUp = upv;
         transforming.drag(dx, dy, worldPerPixel, right, upv);
     }
 
