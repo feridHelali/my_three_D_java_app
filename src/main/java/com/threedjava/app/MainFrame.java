@@ -691,6 +691,13 @@ public final class MainFrame extends JFrame {
             }
         }));
         viewTransformUi.add(pivotMenu);
+        JMenu peMenu = new JMenu("Proportional Edit");
+        peMenu.add(item("Toggle (O)", 0, 0, e -> { scene.setProportionalEdit(!scene.proportionalEdit()); updateStatusBar(); viewportPanel.repaint(); }));
+        peMenu.add(item("Set Radius...", 0, 0, e -> { String v = JOptionPane.showInputDialog(this, "Proportional radius:", String.valueOf(scene.proportionalRadius())); if(v!=null){ try{ scene.setProportionalRadius(Double.parseDouble(v.trim())); updateStatusBar(); } catch(Exception ignored){} } }));
+        peMenu.add(item("Radius 0.5", 0, 0, e -> { scene.setProportionalRadius(0.5); updateStatusBar(); }));
+        peMenu.add(item("Radius 1.0", 0, 0, e -> { scene.setProportionalRadius(1.0); updateStatusBar(); }));
+        peMenu.add(item("Radius 2.0", 0, 0, e -> { scene.setProportionalRadius(2.0); updateStatusBar(); }));
+        viewTransformUi.add(peMenu);
         JMenu gizmoMenu = new JMenu("Gizmo");
         gizmoMenu.add(item("Move", 0, 0, e -> { viewportPanel.gizmo().setMode(com.threedjava.render.Gizmo.Mode.MOVE); viewportPanel.repaint(); }));
         gizmoMenu.add(item("Rotate", 0, 0, e -> { viewportPanel.gizmo().setMode(com.threedjava.render.Gizmo.Mode.ROTATE); viewportPanel.repaint(); }));

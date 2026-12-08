@@ -253,7 +253,9 @@ public final class McpServer {
                         + " frame=" + animation.currentFrame + "/" + animation.frameCount
                         + " fps=" + animation.fps
                         + " cameraDist=" + scene.camera().distance
-                        + " cameraOrtho=" + scene.camera().orthographic);
+                        + " cameraOrtho=" + scene.camera().orthographic
+                        + " proportionalEdit=" + scene.proportionalEdit()
+                        + " proportionalRadius=" + scene.proportionalRadius());
                 }
                 case "selection_info" -> {
                     SceneObject o = a.getString("object","").isEmpty() ? scene.active() : find(a.getString("object",""));
