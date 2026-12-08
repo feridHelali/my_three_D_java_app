@@ -46,6 +46,11 @@ public final class MainFrame extends JFrame {
     private final javax.swing.JLabel statusBar = new javax.swing.JLabel("Ready");
     private final ThemeManager themeManager = new ThemeManager();
     private final Keymap keymap = new Keymap();
+    private javax.swing.JComboBox<com.threedjava.scene.TransformOrientation> orientationCombo;
+    private javax.swing.JComboBox<com.threedjava.scene.Pivot> pivotCombo;
+    private javax.swing.JComboBox<String> shadingCombo;
+    private javax.swing.JCheckBox snapCheck;
+    private boolean syncingUi;
     private TimelinePanel timelinePanel;
     private final javax.swing.tree.DefaultMutableTreeNode outlinerRoot = new javax.swing.tree.DefaultMutableTreeNode("Scene");
     private final javax.swing.tree.DefaultTreeModel outlinerTreeModel = new javax.swing.tree.DefaultTreeModel(outlinerRoot);
@@ -857,31 +862,32 @@ public final class MainFrame extends JFrame {
         javax.swing.JToolBar bar = new javax.swing.JToolBar();
         bar.setFloatable(false);
         bar.add(new javax.swing.JLabel(" Orientation: "));
-        javax.swing.JComboBox<com.threedjava.scene.TransformOrientation> orient = new javax.swing.JComboBox<>(com.threedjava.scene.TransformOrientation.values());
-        orient.setSelectedItem(scene.orientation());
-        orient.addActionListener(e -> { Object v = orient.getSelectedItem(); if (v instanceof com.threedjava.scene.TransformOrientation o) { scene.setOrientation(o); updateStatusBar(); viewportPanel.repaint(); } });
-        bar.add(orient);
+        orientationCombo = new javax.swing.JComboBox<>(com.threedjava.scene.TransformOrientation.values());
+        orientationCombo.setSelectedItem(scene.orientation());
+        orientationCombo.addActionListener(e -> { if (syncingUi) return; Object v = orientationCombo.getSelectedItem(); if (v instanceof com.threedjava.scene.TransformOrientation o) { scene.setOrientation(o); updateStatusBar(); viewportPanel.repaint(); } });
+        bar.add(orientationCombo);
         bar.addSeparator();
         bar.add(new javax.swing.JLabel(" Pivot: "));
-        javax.swing.JComboBox<com.threedjava.scene.Pivot> pivot = new javax.swing.JComboBox<>(com.threedjava.scene.Pivot.values());
-        pivot.setSelectedItem(scene.pivot());
-        pivot.addActionListener(e -> { Object v = pivot.getSelectedItem(); if (v instanceof com.threedjava.scene.Pivot p) { scene.setPivot(p); updateStatusBar(); viewportPanel.repaint(); } });
-        bar.add(pivot);
+        pivotCombo = new javax.swing.JComboBox<>(com.threedjava.scene.Pivot.values());
+        pivotCombo.setSelectedItem(scene.pivot());
+        pivotCombo.addActionListener(e -> { if (syncingUi) return; Object v = pivotCombo.getSelectedItem(); if (v instanceof com.threedjava.scene.Pivot p) { scene.setPivot(p); updateStatusBar(); viewportPanel.repaint(); } });
+        bar.add(pivotCombo);
         bar.addSeparator();
         bar.add(new javax.swing.JLabel(" Shading: "));
-        javax.swing.JComboBox<String> shade = new javax.swing.JComboBox<>(new String[]{"Wireframe","Solid","Solid+Wire"});
-        shade.addActionListener(e -> {
-            String v = String.valueOf(shade.getSelectedItem());
+        shadingCombo = new javax.swing.JComboBox<>(new String[]{"Wireframe","Solid","Solid+Wire"});
+        shadingCombo.addActionListener(e -> {
+            if (syncingUi) return;
+            String v = String.valueOf(shadingCombo.getSelectedItem());
             if ("Wireframe".equals(v)) { viewportPanel.renderer().renderMode = com.threedjava.render.RenderMode.WIREFRAME; viewportPanel.renderer().style.flatFill=false; viewportPanel.renderer().style.solidWireOverlay = com.threedjava.render.RenderStyle.SolidWireOverlay.OFF; }
             else if ("Solid".equals(v)) { viewportPanel.renderer().renderMode = com.threedjava.render.RenderMode.SOLID; viewportPanel.renderer().style.flatFill=true; viewportPanel.renderer().style.solidWireOverlay = com.threedjava.render.RenderStyle.SolidWireOverlay.OFF; }
             else { viewportPanel.renderer().renderMode = com.threedjava.render.RenderMode.SOLID; viewportPanel.renderer().style.flatFill=true; viewportPanel.renderer().style.solidWireOverlay = com.threedjava.render.RenderStyle.SolidWireOverlay.LIGHT; }
             viewportPanel.repaint(); updateStatusBar();
         });
-        bar.add(shade);
+        bar.add(shadingCombo);
         bar.addSeparator();
-        javax.swing.JCheckBox snap = new javax.swing.JCheckBox("Snap");
-        snap.addActionListener(e -> { viewportPanel.setSnapGrid(viewportPanel.snapGrid()); if (snap.isSelected() != viewportPanel.isSnapEnabled()) viewportPanel.toggleSnap(); viewportPanel.repaint(); updateStatusBar(); });
-        bar.add(snap);
+        snapCheck = new javax.swing.JCheckBox("Snap", viewportPanel.isSnapEnabled());
+        snapCheck.addActionListener(e -> { if (syncingUi) return; if (snapCheck.isSelected() != viewportPanel.isSnapEnabled()) viewportPanel.toggleSnap(); viewportPanel.repaint(); updateStatusBar(); });
+        bar.add(snapCheck);
         return bar;
     }
 
@@ -2122,6 +2128,23 @@ public final class MainFrame extends JFrame {
         propMods.setText(mods.toString());
     }
 
+    private void syncViewportHeader() {
+        if (syncingUi) return;
+        syncingUi = true;
+        try {
+            if (orientationCombo != null && orientationCombo.getSelectedItem() != scene.orientation()) orientationCombo.setSelectedItem(scene.orientation());
+            if (pivotCombo != null && pivotCombo.getSelectedItem() != scene.pivot()) pivotCombo.setSelectedItem(scene.pivot());
+            if (snapCheck != null && snapCheck.isSelected() != viewportPanel.isSnapEnabled()) snapCheck.setSelected(viewportPanel.isSnapEnabled());
+            if (shadingCombo != null) {
+                String want = "Wireframe";
+                if (viewportPanel.renderer().renderMode == com.threedjava.render.RenderMode.SOLID) {
+                    want = (viewportPanel.renderer().style.solidWireOverlay == com.threedjava.render.RenderStyle.SolidWireOverlay.OFF) ? "Solid" : "Solid+Wire";
+                }
+                if (!want.equals(shadingCombo.getSelectedItem())) shadingCombo.setSelectedItem(want);
+            }
+        } finally { syncingUi = false; }
+    }
+
     private void updateStatusBar() {
         SceneObject a = scene.active();
         String name = a == null ? "(none)" : a.name;
@@ -2131,6 +2154,7 @@ public final class MainFrame extends JFrame {
         String overlay = viewportPanel.renderer().style.solidWireOverlay.name();
         String hint = viewportPanel.statusHint();
         statusBar.setText("Mode: " + mode + em + " | Orient: " + scene.orientation().label() + " | Pivot: " + scene.pivot() + " | Active: " + name + " | Snap: " + snap + " | Wire: " + overlay + " | " + hint);
+        syncViewportHeader();
     }
 
     void refreshOutliner() {
