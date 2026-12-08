@@ -988,6 +988,10 @@ public final class ViewportPanel extends JPanel {
                 String val = numericInput.length() > 0 ? " " + numericInput : String.format(" %.3f", slideFactor);
                 g2.drawString("EDGE/VERTEX SLIDE" + val + "  (LMB/Enter confirm, RMB/Esc cancel, Shift finer)", 10, getHeight() - 10);
             }
+            if (transforming != null && scene.proportionalEdit()) {
+                g2.setColor(new java.awt.Color(255, 200, 120));
+                g2.drawString(String.format("Proportional Edit ON  radius=%.3f  ([/]) adjust", scene.proportionalRadius()), 10, getHeight() - 10);
+            }
             gizmo.render(g2, w, h, scene.camera());
             if (boxSelecting) {
                 int minX = Math.min(boxX1, boxX2), maxX = Math.max(boxX1, boxX2);
