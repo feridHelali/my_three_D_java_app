@@ -205,6 +205,8 @@ public final class MainFrame extends JFrame {
         bind(im, am, "zoomIn", java.awt.event.KeyEvent.VK_ADD, 0, () -> { scene.camera().zoom(1.0/1.1); viewportPanel.repaint(); });
         bind(im, am, "zoomOut", java.awt.event.KeyEvent.VK_SUBTRACT, 0, () -> { scene.camera().zoom(1.1); viewportPanel.repaint(); });
         bind(im, am, "toggleProportionalEdit", java.awt.event.KeyEvent.VK_O, 0, () -> { scene.setProportionalEdit(!scene.proportionalEdit()); updateStatusBar(); viewportPanel.repaint(); });
+        bind(im, am, "peRadiusDown", java.awt.event.KeyEvent.VK_OPEN_BRACKET, 0, () -> { scene.setProportionalRadius(scene.proportionalRadius() * 0.9); updateStatusBar(); viewportPanel.repaint(); });
+        bind(im, am, "peRadiusUp", java.awt.event.KeyEvent.VK_CLOSE_BRACKET, 0, () -> { scene.setProportionalRadius(scene.proportionalRadius() * 1.1); updateStatusBar(); viewportPanel.repaint(); });
         bind(im, am, "toggleWireframe", java.awt.event.KeyEvent.VK_Z, java.awt.event.InputEvent.SHIFT_DOWN_MASK, () -> {
             if (viewportPanel.renderer().renderMode == com.threedjava.render.RenderMode.WIREFRAME) {
                 viewportPanel.renderer().renderMode = com.threedjava.render.RenderMode.SOLID;
