@@ -763,6 +763,8 @@ public final class MainFrame extends JFrame {
         actions.put("Transform: Orientation Local", () -> { scene.setOrientation(com.threedjava.scene.TransformOrientation.LOCAL); updateStatusBar(); });
         actions.put("Transform: Pivot Cursor", () -> { scene.setPivot(com.threedjava.scene.Pivot.CURSOR); updateStatusBar(); });
         actions.put("Transform: Pivot Selection Center", () -> { scene.setPivot(com.threedjava.scene.Pivot.SELECTION_CENTER); updateStatusBar(); });
+        actions.put("Transform: Toggle Proportional Edit", () -> { scene.setProportionalEdit(!scene.proportionalEdit()); updateStatusBar(); viewportPanel.repaint(); });
+        actions.put("Transform: Proportional Radius...", () -> { String v = JOptionPane.showInputDialog(this, "Proportional radius:", String.valueOf(scene.proportionalRadius())); if(v!=null){ try{ scene.setProportionalRadius(Double.parseDouble(v.trim())); updateStatusBar(); } catch(Exception ignored){} } });
         actions.put("Animation: Add Marker", () -> { String n = JOptionPane.showInputDialog(this, "Marker name:", "Marker"); if(n!=null){ timelinePanel.animation.addMarker(timelinePanel.animation.currentFrame, n.trim().isEmpty()?"Marker":n.trim()); timelinePanel.syncUi(); } });
         actions.put("Animation: Interpolation Linear", () -> { timelinePanel.animation.interpolation = com.threedjava.animation.Interpolation.LINEAR; timelinePanel.syncUi(); });
         actions.put("Animation: Interpolation Ease In Out", () -> { timelinePanel.animation.interpolation = com.threedjava.animation.Interpolation.EASE_IN_OUT; timelinePanel.syncUi(); });
@@ -2156,7 +2158,8 @@ public final class MainFrame extends JFrame {
         String snap = viewportPanel.isSnapEnabled() ? "ON(" + viewportPanel.snapGrid() + ")" : "OFF";
         String overlay = viewportPanel.renderer().style.solidWireOverlay.name();
         String hint = viewportPanel.statusHint();
-        statusBar.setText("Mode: " + mode + em + " | Orient: " + scene.orientation().label() + " | Pivot: " + scene.pivot() + " | Active: " + name + " | Snap: " + snap + " | Wire: " + overlay + " | " + hint);
+        String pe = scene.proportionalEdit() ? "ON(r=" + scene.proportionalRadius() + ")" : "OFF";
+        statusBar.setText("Mode: " + mode + em + " | Orient: " + scene.orientation().label() + " | Pivot: " + scene.pivot() + " | PE: " + pe + " | Active: " + name + " | Snap: " + snap + " | Wire: " + overlay + " | " + hint);
         syncViewportHeader();
     }
 

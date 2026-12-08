@@ -20,6 +20,8 @@ public final class Scene {
     private TransformOrientation orientation = TransformOrientation.GLOBAL;
     private final Cursor3D cursor = new Cursor3D();
     private Pivot pivot = Pivot.OBJECT_ORIGIN;
+    private boolean proportionalEdit = false;
+    private double proportionalRadius = 1.0;
 
     public Camera camera() { return camera; }
     public List<SceneObject> objects() { return objects; }
@@ -87,6 +89,10 @@ public final class Scene {
     public Cursor3D cursor() { return cursor; }
     public Pivot pivot() { return pivot; }
     public void setPivot(Pivot pivot) { this.pivot = pivot; }
+    public boolean proportionalEdit() { return proportionalEdit; }
+    public void setProportionalEdit(boolean v) { this.proportionalEdit = v; }
+    public double proportionalRadius() { return proportionalRadius; }
+    public void setProportionalRadius(double r) { this.proportionalRadius = Math.max(0.001, r); }
     public void clearSelection() { for (SceneObject o : objects) o.selected = false; }
     public void selectAll() { for (SceneObject o : objects) o.selected = true; }
     public void invertSelection() { for (SceneObject o : objects) o.selected = !o.selected; }
