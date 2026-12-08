@@ -918,6 +918,7 @@ public final class ViewportPanel extends JPanel {
     public CommandStack commandStack() { return commandStack; }
     public WireframeRenderer renderer() { return renderer; }
     public void setOnChange(Runnable r) { this.onChange = r == null ? () -> { } : r; }
+    public void setProportionalRadiusLive(double radius) { if (transforming != null) transforming.setProportional(scene.proportionalEdit(), radius); }
 
     public String statusHint() {
         String tool = toolManager.activeTool() == null ? "None" : toolManager.activeTool().name();
