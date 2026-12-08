@@ -42,6 +42,10 @@ public final class TransformSession {
     private final int[] affectedVerts;
     private final Vec3[] beforeLocalPos;
     private final Vec3 elementCenterLocal;
+    // proportional edit MVP (vertex grab only)
+    private boolean proportional;
+    private double proportionalRadius = 1.0;
+    private final Vec3[] allBeforeLocal;
 
     public TransformSession(SceneObject object, Mode mode, Axis axis, boolean snap) {
         this(object, mode, axis, snap, TransformOrientation.GLOBAL);
@@ -68,6 +72,8 @@ public final class TransformSession {
             center = center.add(p);
         }
         this.elementCenterLocal = verts.length == 0 ? Vec3.ZERO : center.mul(1.0 / verts.length);
+        this.allBeforeLocal = new Vec3[object.mesh.vertexCount()];
+        for (int i = 0; i < allBeforeLocal.length; i++) this.allBeforeLocal[i] = object.mesh.vertex(i).position;
     }
 
     private static int[] collectSelectedVerts(SceneObject obj) {
@@ -93,6 +99,7 @@ public final class TransformSession {
     public TransformOrientation orientation() { return orientation; }
     public void setOrientation(TransformOrientation o) { this.orientation = o == null ? TransformOrientation.GLOBAL : o; }
     public void setPivot(com.threedjava.scene.Pivot p, Vec3 cursorWorld) { this.pivot = p == null ? com.threedjava.scene.Pivot.OBJECT_ORIGIN : p; this.cursorWorld = cursorWorld == null ? Vec3.ZERO : cursorWorld; }
+    public void setProportional(boolean enabled, double radius) { this.proportional = enabled; this.proportionalRadius = Math.max(0.001, radius); }
     public void setAxis(Axis axis) { this.axis = axis; }
     public void clearAxis() { this.axis = null; }
     public void setSnap(boolean snap) { this.snap = snap; }
@@ -132,8 +139,28 @@ public final class TransformSession {
         Mat4 invModel = object.modelMatrix().inverse();
         Vec3 localDelta = invModel.transformVector(worldMove);
         if (snap && snapGrid > 0) localDelta = snapVec(localDelta, snapGrid);
-        for (int i = 0; i < affectedVerts.length; i++) {
-            object.mesh.vertex(affectedVerts[i]).position = beforeLocalPos[i].add(localDelta);
+
+        if (proportional && mode == Mode.GRAB) {
+            java.util.HashSet<Integer> selected = new java.util.HashSet<>();
+            for (int v : affectedVerts) selected.add(v);
+            double r = proportionalRadius;
+            for (int i = 0; i < object.mesh.vertexCount(); i++) {
+                Vec3 beforeP = allBeforeLocal[i];
+                double w;
+                if (selected.contains(i)) {
+                    w = 1.0;
+                } else {
+                    double d = beforeP.distance(elementCenterLocal);
+                    if (d >= r) continue;
+                    double t = 1.0 - (d / r);
+                    w = t * t * (3 - 2 * t); // smoothstep falloff
+                }
+                object.mesh.vertex(i).position = beforeP.add(localDelta.mul(w));
+            }
+        } else {
+            for (int i = 0; i < affectedVerts.length; i++) {
+                object.mesh.vertex(affectedVerts[i]).position = beforeLocalPos[i].add(localDelta);
+            }
         }
         object.mesh.rebuild();
     }
@@ -265,6 +292,21 @@ public final class TransformSession {
     public void commit(CommandStack stack) {
         if (stack == null) return;
         if (elementMode) {
+            if (proportional && mode == Mode.GRAB) {
+                java.util.ArrayList<Integer> ids = new java.util.ArrayList<>();
+                java.util.ArrayList<Vec3> befores = new java.util.ArrayList<>();
+                java.util.ArrayList<Vec3> afters = new java.util.ArrayList<>();
+                for (int i = 0; i < object.mesh.vertexCount(); i++) {
+                    Vec3 b = allBeforeLocal[i];
+                    Vec3 a = object.mesh.vertex(i).position;
+                    if (b.distance(a) > 1e-12) { ids.add(i); befores.add(b); afters.add(a); }
+                }
+                if (ids.isEmpty()) return;
+                int[] vIds = new int[ids.size()]; Vec3[] bpos = new Vec3[ids.size()]; Vec3[] apos = new Vec3[ids.size()];
+                for (int i=0;i<ids.size();i++) { vIds[i]=ids.get(i); bpos[i]=befores.get(i); apos[i]=afters.get(i); }
+                stack.execute(new ElementMoveCommand(object, vIds, bpos, apos, name() + " (Proportional)"));
+                return;
+            }
             Vec3[] afterPos = new Vec3[affectedVerts.length];
             for (int i = 0; i < affectedVerts.length; i++) afterPos[i] = object.mesh.vertex(affectedVerts[i]).position;
             // only commit if changed
@@ -281,6 +323,11 @@ public final class TransformSession {
 
     public void cancel() {
         if (elementMode) {
+            if (proportional && mode == Mode.GRAB) {
+                for (int i = 0; i < object.mesh.vertexCount() && i < allBeforeLocal.length; i++) object.mesh.vertex(i).position = allBeforeLocal[i];
+                object.mesh.rebuild();
+                return;
+            }
             for (int i = 0; i < affectedVerts.length; i++) object.mesh.vertex(affectedVerts[i]).position = beforeLocalPos[i];
             object.mesh.rebuild();
         } else {

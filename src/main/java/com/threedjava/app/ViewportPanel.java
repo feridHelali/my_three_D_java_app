@@ -128,7 +128,7 @@ public final class ViewportPanel extends JPanel {
                     SceneObject sel = scene.active();
                     if (h != com.threedjava.render.Gizmo.Handle.NONE && sel != null && sel.selected) {
                         gizmo.setActiveHandle(h);
-                        transforming = new TransformSession(sel, gizmoMode(), axisForHandle(h), snapBase, scene.orientation()); transforming.setPivot(scene.pivot(), scene.cursor().position); transforming.setSnapGrid(snapGrid);
+                        transforming = new TransformSession(sel, gizmoMode(), axisForHandle(h), snapBase, scene.orientation()); transforming.setPivot(scene.pivot(), scene.cursor().position); transforming.setSnapGrid(snapGrid); transforming.setProportional(scene.proportionalEdit(), scene.proportionalRadius());
                         numericInput.setLength(0);
                         transformStartX = e.getX();
                         transformStartY = e.getY();
@@ -140,7 +140,7 @@ public final class ViewportPanel extends JPanel {
                         pickAt(e.getX(), e.getY(), e.isShiftDown(), e.isAltDown());
                         sel = scene.active();
                         if (sel != null && sel.selected) {
-                            transforming = new TransformSession(sel, mode, null, snapBase, scene.orientation()); transforming.setPivot(scene.pivot(), scene.cursor().position); transforming.setSnapGrid(snapGrid);
+                            transforming = new TransformSession(sel, mode, null, snapBase, scene.orientation()); transforming.setPivot(scene.pivot(), scene.cursor().position); transforming.setSnapGrid(snapGrid); transforming.setProportional(scene.proportionalEdit(), scene.proportionalRadius()); transforming.setProportional(scene.proportionalEdit(), scene.proportionalRadius());
                             numericInput.setLength(0);
                             transformStartX = e.getX();
                             transformStartY = e.getY();
@@ -506,7 +506,7 @@ public final class ViewportPanel extends JPanel {
             transforming.commit(commandStack);
         }
         gizmo.setActiveHandle(com.threedjava.render.Gizmo.Handle.NONE);
-        transforming = new TransformSession(sel, mode, null, snapBase, scene.orientation()); transforming.setPivot(scene.pivot(), scene.cursor().position); transforming.setSnapGrid(snapGrid);
+        transforming = new TransformSession(sel, mode, null, snapBase, scene.orientation()); transforming.setPivot(scene.pivot(), scene.cursor().position); transforming.setSnapGrid(snapGrid); transforming.setProportional(scene.proportionalEdit(), scene.proportionalRadius());
         transformStartX = lastX;
         transformStartY = lastY;
         setCursor(Cursor.getPredefinedCursor(Cursor.CROSSHAIR_CURSOR));
