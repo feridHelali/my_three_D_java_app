@@ -34,6 +34,19 @@ public final class DopeSheetPanel extends JPanel {
         MouseAdapter ma = new MouseAdapter() {
             @Override public void mousePressed(MouseEvent e) {
                 dragTrack = null; dragKey = null;
+                com.threedjava.animation.Animation.Marker mk = findMarker(e.getX(), e.getY());
+                if (mk != null) {
+                    if (javax.swing.SwingUtilities.isRightMouseButton(e)) {
+                        animation.removeMarker(mk.frame);
+                    } else {
+                        String name = javax.swing.JOptionPane.showInputDialog(DopeSheetPanel.this, "Marker name:", mk.name);
+                        if (name != null && !name.trim().isEmpty()) { mk.name = name.trim(); }
+                        animation.setCurrentFrame(mk.frame);
+                    }
+                    if (onScrub != null) onScrub.run();
+                    repaint();
+                    return;
+                }
                 KeyHit hit = findKey(e.getX(), e.getY());
                 if (hit != null && javax.swing.SwingUtilities.isRightMouseButton(e)) {
                     animation.removeKeyframe(hit.track, hit.key.frame);
@@ -99,6 +112,15 @@ public final class DopeSheetPanel extends JPanel {
     }
 
     private static final class KeyHit { final String track; final Keyframe key; KeyHit(String t, Keyframe k){track=t; key=k;} }
+
+    private com.threedjava.animation.Animation.Marker findMarker(int x, int y) {
+        if (y > 28) return null;
+        for (com.threedjava.animation.Animation.Marker m : animation.markers()) {
+            int mx = xForFrame(m.frame);
+            if (Math.abs(x - mx) <= 6) return m;
+        }
+        return null;
+    }
 
     private KeyHit findKey(int x, int y) {
         int rowY = 28;
