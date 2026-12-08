@@ -50,6 +50,7 @@ public final class MainFrame extends JFrame {
     private javax.swing.JComboBox<com.threedjava.scene.Pivot> pivotCombo;
     private javax.swing.JComboBox<String> shadingCombo;
     private javax.swing.JCheckBox snapCheck;
+    private javax.swing.JCheckBox propEditCheck;
     private boolean syncingUi;
     private TimelinePanel timelinePanel;
     private final javax.swing.tree.DefaultMutableTreeNode outlinerRoot = new javax.swing.tree.DefaultMutableTreeNode("Scene");
@@ -891,6 +892,10 @@ public final class MainFrame extends JFrame {
         snapCheck = new javax.swing.JCheckBox("Snap", viewportPanel.isSnapEnabled());
         snapCheck.addActionListener(e -> { if (syncingUi) return; if (snapCheck.isSelected() != viewportPanel.isSnapEnabled()) viewportPanel.toggleSnap(); viewportPanel.repaint(); updateStatusBar(); });
         bar.add(snapCheck);
+        bar.addSeparator();
+        propEditCheck = new javax.swing.JCheckBox("Proportional", scene.proportionalEdit());
+        propEditCheck.addActionListener(e -> { if (syncingUi) return; scene.setProportionalEdit(propEditCheck.isSelected()); viewportPanel.repaint(); updateStatusBar(); });
+        bar.add(propEditCheck);
         return bar;
     }
 
@@ -2138,6 +2143,7 @@ public final class MainFrame extends JFrame {
             if (orientationCombo != null && orientationCombo.getSelectedItem() != scene.orientation()) orientationCombo.setSelectedItem(scene.orientation());
             if (pivotCombo != null && pivotCombo.getSelectedItem() != scene.pivot()) pivotCombo.setSelectedItem(scene.pivot());
             if (snapCheck != null && snapCheck.isSelected() != viewportPanel.isSnapEnabled()) snapCheck.setSelected(viewportPanel.isSnapEnabled());
+            if (propEditCheck != null && propEditCheck.isSelected() != scene.proportionalEdit()) propEditCheck.setSelected(scene.proportionalEdit());
             if (shadingCombo != null) {
                 String want = "Wireframe";
                 if (viewportPanel.renderer().renderMode == com.threedjava.render.RenderMode.SOLID) {
