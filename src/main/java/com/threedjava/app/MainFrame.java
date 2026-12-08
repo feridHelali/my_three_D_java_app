@@ -874,13 +874,14 @@ public final class MainFrame extends JFrame {
         bar.add(pivotCombo);
         bar.addSeparator();
         bar.add(new javax.swing.JLabel(" Shading: "));
-        shadingCombo = new javax.swing.JComboBox<>(new String[]{"Wireframe","Solid","Solid+Wire"});
+        shadingCombo = new javax.swing.JComboBox<>(new String[]{"Wireframe","Solid","Solid+Wire","Solid (Selected Wire)"});
         shadingCombo.addActionListener(e -> {
             if (syncingUi) return;
             String v = String.valueOf(shadingCombo.getSelectedItem());
             if ("Wireframe".equals(v)) { viewportPanel.renderer().renderMode = com.threedjava.render.RenderMode.WIREFRAME; viewportPanel.renderer().style.flatFill=false; viewportPanel.renderer().style.solidWireOverlay = com.threedjava.render.RenderStyle.SolidWireOverlay.OFF; }
             else if ("Solid".equals(v)) { viewportPanel.renderer().renderMode = com.threedjava.render.RenderMode.SOLID; viewportPanel.renderer().style.flatFill=true; viewportPanel.renderer().style.solidWireOverlay = com.threedjava.render.RenderStyle.SolidWireOverlay.OFF; }
-            else { viewportPanel.renderer().renderMode = com.threedjava.render.RenderMode.SOLID; viewportPanel.renderer().style.flatFill=true; viewportPanel.renderer().style.solidWireOverlay = com.threedjava.render.RenderStyle.SolidWireOverlay.LIGHT; }
+            else if ("Solid+Wire".equals(v)) { viewportPanel.renderer().renderMode = com.threedjava.render.RenderMode.SOLID; viewportPanel.renderer().style.flatFill=true; viewportPanel.renderer().style.solidWireOverlay = com.threedjava.render.RenderStyle.SolidWireOverlay.LIGHT; }
+            else { viewportPanel.renderer().renderMode = com.threedjava.render.RenderMode.SOLID; viewportPanel.renderer().style.flatFill=true; viewportPanel.renderer().style.solidWireOverlay = com.threedjava.render.RenderStyle.SolidWireOverlay.SELECTED_ONLY; }
             viewportPanel.repaint(); updateStatusBar();
         });
         bar.add(shadingCombo);
@@ -2138,7 +2139,9 @@ public final class MainFrame extends JFrame {
             if (shadingCombo != null) {
                 String want = "Wireframe";
                 if (viewportPanel.renderer().renderMode == com.threedjava.render.RenderMode.SOLID) {
-                    want = (viewportPanel.renderer().style.solidWireOverlay == com.threedjava.render.RenderStyle.SolidWireOverlay.OFF) ? "Solid" : "Solid+Wire";
+                    com.threedjava.render.RenderStyle.SolidWireOverlay ov = viewportPanel.renderer().style.solidWireOverlay;
+                    want = (ov == com.threedjava.render.RenderStyle.SolidWireOverlay.OFF) ? "Solid"
+                            : (ov == com.threedjava.render.RenderStyle.SolidWireOverlay.SELECTED_ONLY ? "Solid (Selected Wire)" : "Solid+Wire");
                 }
                 if (!want.equals(shadingCombo.getSelectedItem())) shadingCombo.setSelectedItem(want);
             }
