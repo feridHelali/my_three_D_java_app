@@ -733,6 +733,22 @@ public final class MainFrame extends JFrame {
         select.add(selectByTrait);
         bar.add(select);
 
+        JMenu animMenu = new JMenu("Animation");
+        animMenu.add(item("Insert Keyframe (I)", 0, 0, e -> { if (timelinePanel.onInsertKeyframe!=null) timelinePanel.onInsertKeyframe.run(); }));
+        animMenu.add(item("Delete Keyframe", 0, 0, e -> { if (timelinePanel.onDeleteKeyframe!=null) timelinePanel.onDeleteKeyframe.run(); }));
+        animMenu.add(item("Go to Frame...", 0, 0, e -> { String v = JOptionPane.showInputDialog(this, "Frame:", String.valueOf(timelinePanel.animation.currentFrame)); if(v!=null){ try { timelinePanel.clock.scrub(Integer.parseInt(v.trim())); timelinePanel.syncUi(); timelinePanel.onFrame.run(); } catch(Exception ignored){} } }));
+        animMenu.addSeparator();
+        animMenu.add(item("Add Marker", 0, 0, e -> { String name = JOptionPane.showInputDialog(this, "Marker name:", "Marker"); if(name!=null){ timelinePanel.animation.addMarker(timelinePanel.animation.currentFrame, name.trim().isEmpty()?"Marker":name.trim()); timelinePanel.syncUi(); } }));
+        animMenu.add(item("Delete Marker at Frame", 0, 0, e -> { timelinePanel.animation.removeMarker(timelinePanel.animation.currentFrame); timelinePanel.syncUi(); }));
+        animMenu.add(item("Clear Markers", 0, 0, e -> { timelinePanel.animation.markers().clear(); timelinePanel.syncUi(); }));
+        animMenu.addSeparator();
+        JMenu interpMenu = new JMenu("Interpolation");
+        for (com.threedjava.animation.Interpolation ip : com.threedjava.animation.Interpolation.values()) {
+            interpMenu.add(item(ip.name(), 0, 0, e -> { timelinePanel.animation.interpolation = ip; timelinePanel.syncUi(); }));
+        }
+        animMenu.add(interpMenu);
+        bar.add(animMenu);
+
         JMenu help = new JMenu("Help");
         help.add(item("Command Search (F3)...", 0, 0, e -> showCommandSearch()));
         help.add(item("Keymap...", 0, 0, e -> showKeymapDialog()));
