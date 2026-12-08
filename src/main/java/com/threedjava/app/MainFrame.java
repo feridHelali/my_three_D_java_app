@@ -189,6 +189,10 @@ public final class MainFrame extends JFrame {
         bindKeymap(im, am, "save", "kmSave", () -> saveScene());
         bindKeymap(im, am, "editMode", "kmEditMode", () -> { scene.setEditMode(scene.editMode() == com.threedjava.scene.EditMode.OBJECT ? com.threedjava.scene.EditMode.EDIT : com.threedjava.scene.EditMode.OBJECT); refreshOutliner(); viewportPanel.repaint(); });
         bindKeymap(im, am, "delete", "kmDelete", () -> deleteSelected());
+        bindKeymap(im, am, "selectAll", "kmSelectAll", () -> { if (scene.editMode()==com.threedjava.scene.EditMode.EDIT) { SceneObject o=scene.active(); if(o!=null){ for(var v:o.mesh.vertices()) v.selected=true; for(var e:o.mesh.edges()) e.selected=true; for(var f:o.mesh.faces()) f.selected=true; } } else { for(SceneObject o: scene.objects()) o.selected=true; } viewportPanel.repaint(); refreshOutliner(); });
+        bindKeymap(im, am, "undo", "kmUndo", () -> viewportPanel.undo());
+        bindKeymap(im, am, "redo", "kmRedo", () -> viewportPanel.redo());
+        bindKeymap(im, am, "redo2", "kmRedo2", () -> viewportPanel.redo());
         bind(im, am, "zoomIn", java.awt.event.KeyEvent.VK_ADD, 0, () -> { scene.camera().zoom(1.0/1.1); viewportPanel.repaint(); });
         bind(im, am, "zoomOut", java.awt.event.KeyEvent.VK_SUBTRACT, 0, () -> { scene.camera().zoom(1.1); viewportPanel.repaint(); });
         bind(im, am, "toggleWireframe", java.awt.event.KeyEvent.VK_Z, java.awt.event.InputEvent.SHIFT_DOWN_MASK, () -> {
@@ -795,12 +799,19 @@ public final class MainFrame extends JFrame {
         javax.swing.JTable table = new javax.swing.JTable(model);
         int r = JOptionPane.showConfirmDialog(this, new javax.swing.JScrollPane(table), "Keymap (MVP - edit binding text, e.g. control G)", JOptionPane.OK_CANCEL_OPTION, JOptionPane.PLAIN_MESSAGE);
         if (r != JOptionPane.OK_OPTION) return;
+        java.util.Map<String,String> seen = new java.util.HashMap<>();
+        StringBuilder conflicts = new StringBuilder();
         for (int i=0;i<model.getRowCount();i++) {
             String action = String.valueOf(model.getValueAt(i,0));
             String bind = String.valueOf(model.getValueAt(i,1)).trim();
             if (bind.isEmpty() || "null".equals(bind)) continue;
+            if (seen.containsKey(bind)) conflicts.append(bind).append(": ").append(seen.get(bind)).append(" / ").append(action).append("\n");
+            seen.put(bind, action);
             javax.swing.KeyStroke ks = javax.swing.KeyStroke.getKeyStroke(bind);
             if (ks != null) keymap.bind(action, ks);
+        }
+        if (conflicts.length() > 0) {
+            JOptionPane.showMessageDialog(this, "Keymap conflicts (saved anyway):\n" + conflicts, "Keymap conflicts", JOptionPane.WARNING_MESSAGE);
         }
         try { keymap.save(keymap.defaultFile()); JOptionPane.showMessageDialog(this, "Saved keymap to " + keymap.defaultFile()); }
         catch (Exception ex) { JOptionPane.showMessageDialog(this, "Could not save keymap: " + ex.getMessage(), "Keymap", JOptionPane.WARNING_MESSAGE); }
