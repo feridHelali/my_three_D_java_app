@@ -1543,6 +1543,11 @@ public final class MainFrame extends JFrame {
             scene.camera().distance = loaded.camera().distance;
             scene.camera().yaw = loaded.camera().yaw;
             scene.camera().pitch = loaded.camera().pitch;
+            scene.camera().orthographic = loaded.camera().orthographic;
+            scene.camera().orthoScale = loaded.camera().orthoScale;
+            scene.setProportionalEdit(loaded.proportionalEdit());
+            scene.setProportionalRadius(loaded.proportionalRadius());
+            scene.setAutoKey(loaded.autoKey());
             commandStack.clear();
             refreshOutliner(); timelinePanel.syncUi(); viewportPanel.repaint();
         } catch (Exception ex) {
