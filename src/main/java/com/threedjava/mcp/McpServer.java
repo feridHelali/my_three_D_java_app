@@ -552,6 +552,7 @@ public final class McpServer {
                     animation.setCurrentFrame((int) ro.getNumber("currentFrame", 0));
                     animation.tracks().clear();
                     animation.keyframes().clear();
+                    animation.markers().clear();
                     Json tracksJ = ro.get("tracks");
                     if (tracksJ instanceof Json.Arr arr) {
                         for (Json tj : arr.items()) {

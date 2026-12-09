@@ -103,7 +103,7 @@ public final class SceneIO {
         SceneObject current = null; Mesh currentMesh = null;
         String currentTrack = null;
         boolean inAnim = false;
-        if (anim != null) { anim.keyframes().clear(); anim.tracks().clear(); }
+        if (anim != null) { anim.keyframes().clear(); anim.tracks().clear(); anim.markers().clear(); anim.setCurrentFrame(0); }
         for (String raw : lines) {
             String line = raw.trim(); if (line.isEmpty()) continue;
             String[] t = line.split("\\s+");
