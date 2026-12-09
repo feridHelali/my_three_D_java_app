@@ -711,9 +711,10 @@ public final class McpServer {
         return switch (name) {
             case "add_primitive","extrude_face","subdivide","catmull_clark","triangulate","recalculate_normals","flip_normals","mirror","array",
                  "loop_cut","knife_plane","merge_selected_vertices","bridge_selected_faces","merge_by_distance","delete_selected_elements","delete_loose","poke_faces","select_linked","select_boundary","select_non_manifold","select_sharp_edges","select_edge_loop","select_random","smooth_vertices","shrink_fatten","decimate","edge_slide","uv_project","fill_hole","make_face",
-                 "select","set_edit_mode","set_element_mode","select_element","duplicate_object","delete_object","set_render_mode",
-                 "transform_object","add_keyframe","delete_keyframe","set_frame","set_animation_interpolation","add_marker","remove_marker","clear_markers","import_obj","import_stl","import_gltf","scene_save","scene_load",
-                 "add_two_atoms","new_scene","set_material","set_texture","add_modifier","apply_modifiers","apply_transform","origin_to_geometry","origin_to_cursor","bake_solar_system","add_solar_system","set_camera","set_object_visible","set_object_display","set_shading" -> true;
+                 "select","select_all","clear_selection","invert_selection","set_edit_mode","set_element_mode","select_element","duplicate_object","delete_object","rename_object","join_selected","separate_selected","separate_loose_parts","set_render_mode",
+                 "transform_object","add_keyframe","delete_keyframe","set_frame","set_animation_interpolation","add_marker","remove_marker","clear_markers","import_obj","import_stl","import_gltf","scene_save","scene_load","animation_save","animation_load",
+                 "add_two_atoms","new_scene","set_material","set_texture","add_modifier","apply_modifiers","apply_transform","origin_to_geometry","origin_to_cursor","bake_solar_system","add_solar_system","set_camera","set_object_visible","set_object_display","set_shading",
+                 "set_transform_orientation","set_transform_pivot","set_proportional_edit","set_auto_key","frame_all","frame_selected","focus_object","set_cursor","cursor_to_selected","selection_to_cursor","snap_to_grid","set_view_overlay","set_view_preset","undo","redo" -> true;
             default -> false;
         };
     }

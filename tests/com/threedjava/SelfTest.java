@@ -587,10 +587,18 @@ public final class SelfTest {
         Vec3 beforePos = obj.transform.position;
         grab.drag(10, 0, 0.01, Vec3.UNIT_X, Vec3.UNIT_Y);   // drag +x
         check(obj.transform.position.distance(beforePos) > 0.0, "grab moves object live");
-        grab.commit(stack);
+        boolean committed = grab.commit(stack);
+        check(committed, "grab commit returns true when changed");
         check(stack.canUndo(), "grab commits one undoable command");
         stack.undo();
         check(obj.transform.position.approx(beforePos, 1e-9), "grab undo restores position");
+
+        // no-op commit
+        com.threedjava.edit.TransformSession noop = new com.threedjava.edit.TransformSession(
+                obj, com.threedjava.edit.TransformSession.Mode.GRAB, null, false);
+        boolean noopCommitted = noop.commit(stack);
+        check(!noopCommitted, "noop transform commit returns false");
+        check(!stack.canUndo(), "noop transform does not push undo");
 
         // axis constraint X
         com.threedjava.edit.TransformSession ax = new com.threedjava.edit.TransformSession(
