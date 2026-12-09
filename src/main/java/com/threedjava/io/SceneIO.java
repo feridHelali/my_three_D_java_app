@@ -103,7 +103,13 @@ public final class SceneIO {
         SceneObject current = null; Mesh currentMesh = null;
         String currentTrack = null;
         boolean inAnim = false;
-        if (anim != null) { anim.keyframes().clear(); anim.tracks().clear(); anim.markers().clear(); anim.setCurrentFrame(0); }
+        if (anim != null) {
+            anim.keyframes().clear(); anim.tracks().clear(); anim.markers().clear();
+            anim.setCurrentFrame(0);
+            anim.frameCount = Animation.DEFAULT_FRAME_COUNT;
+            anim.fps = Animation.DEFAULT_FPS;
+            anim.interpolation = com.threedjava.animation.Interpolation.LINEAR;
+        }
         for (String raw : lines) {
             String line = raw.trim(); if (line.isEmpty()) continue;
             String[] t = line.split("\\s+");
