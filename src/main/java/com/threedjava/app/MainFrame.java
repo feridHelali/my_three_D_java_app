@@ -1297,6 +1297,7 @@ public final class MainFrame extends JFrame {
                 o.mesh.rebuild(); refreshOutliner(); viewportPanel.repaint();
             }
         });
+        maybeAutoKey(o);
     }
 
     private void booleanOp(com.threedjava.mesh.MeshOps.BooleanOp op) {
