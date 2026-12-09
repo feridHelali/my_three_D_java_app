@@ -214,6 +214,10 @@ public final class McpServer {
         tools.add(tool("render_mp4", "Render scene to MP4 via ffmpeg (fallback: PNGs)", schema(Map.of("path", prop("string", "output mp4"), "start", prop("integer",""), "end", prop("integer",""), "width", prop("integer",""), "height", prop("integer","")))));
         tools.add(tool("set_camera", "Set camera (distance/yaw/pitch/target)", schema(Map.of("distance", prop("number",""), "yaw", prop("number",""), "pitch", prop("number",""), "tx", prop("number",""), "ty", prop("number",""), "tz", prop("number","")))));
         tools.add(tool("set_view_preset", "Set camera view preset FRONT/BACK/RIGHT/LEFT/TOP/BOTTOM/FRONT_RIGHT_TOP_USER and projection", schema(Map.of("preset", prop("string",""), "orthographic", prop("boolean","")))));
+        tools.add(tool("set_proportional_edit", "Enable/disable proportional edit and optional radius", schema(Map.of("enabled", prop("boolean",""), "radius", prop("number","optional radius")))));
+        tools.add(tool("get_proportional_edit", "Get proportional edit settings", schema(Map.of())));
+        tools.add(tool("set_auto_key", "Enable/disable auto-key (insert keyframe on object transform commit)", schema(Map.of("enabled", prop("boolean","")))));
+        tools.add(tool("get_auto_key", "Get auto-key setting", schema(Map.of())));
         tools.add(tool("frame_all", "Frame camera to all visible objects", schema(Map.of())));
         tools.add(tool("frame_selected", "Frame camera to selected object bounds", schema(Map.of("object", prop("string","optional object name; defaults to active/selected")))));
         tools.add(tool("focus_object", "Select object and frame camera on it", schema(Map.of("object", prop("string","")))));
@@ -255,7 +259,8 @@ public final class McpServer {
                         + " cameraDist=" + scene.camera().distance
                         + " cameraOrtho=" + scene.camera().orthographic
                         + " proportionalEdit=" + scene.proportionalEdit()
-                        + " proportionalRadius=" + scene.proportionalRadius());
+                        + " proportionalRadius=" + scene.proportionalRadius()
+                        + " autoKey=" + scene.autoKey());
                 }
                 case "selection_info" -> {
                     SceneObject o = a.getString("object","").isEmpty() ? scene.active() : find(a.getString("object",""));
@@ -370,6 +375,19 @@ public final class McpServer {
                     onChange.run();
                     yield textContent("ok solidWireOverlay=" + renderStyle.solidWireOverlay + " showOrigins=" + renderStyle.showOrigins + " show3dCursor=" + renderStyle.show3dCursor + " showNormals=" + renderStyle.showNormals + " faceOrientation=" + renderStyle.faceOrientation);
                 }
+                case "set_proportional_edit" -> {
+                    if (a.get("enabled") instanceof Json.Bool b) scene.setProportionalEdit(b.value());
+                    if (a.get("radius") instanceof Json.Num n) scene.setProportionalRadius(n.value());
+                    onChange.run();
+                    yield textContent("ok proportionalEdit=" + scene.proportionalEdit() + " proportionalRadius=" + scene.proportionalRadius());
+                }
+                case "get_proportional_edit" -> textContent("proportionalEdit=" + scene.proportionalEdit() + " proportionalRadius=" + scene.proportionalRadius());
+                case "set_auto_key" -> {
+                    if (a.get("enabled") instanceof Json.Bool b) scene.setAutoKey(b.value());
+                    onChange.run();
+                    yield textContent("ok autoKey=" + scene.autoKey());
+                }
+                case "get_auto_key" -> textContent("autoKey=" + scene.autoKey());
                 case "transform_object" -> { SceneObject o = find(a.getString("object","")); if (o==null) yield toolError("object not found"); if (a.get("px")!=null||a.get("py")!=null||a.get("pz")!=null) o.transform.position = new com.threedjava.math.Vec3(a.getNumber("px",o.transform.position.x),a.getNumber("py",o.transform.position.y),a.getNumber("pz",o.transform.position.z)); if (a.get("rx")!=null||a.get("ry")!=null||a.get("rz")!=null) o.transform.rotation = new com.threedjava.math.Vec3(a.getNumber("rx",o.transform.rotation.x),a.getNumber("ry",o.transform.rotation.y),a.getNumber("rz",o.transform.rotation.z)); if (a.get("sx")!=null||a.get("sy")!=null||a.get("sz")!=null) o.transform.scale = new com.threedjava.math.Vec3(a.getNumber("sx",o.transform.scale.x),a.getNumber("sy",o.transform.scale.y),a.getNumber("sz",o.transform.scale.z)); yield textContent("ok"); }
                 case "add_keyframe" -> { SceneObject o = find(a.getString("object","")); if (o==null) yield toolError("object not found"); animation.insertKeyframe(o.name, (int)a.getNumber("frame", animation.currentFrame), o.transform); yield textContent("ok"); }
                 case "delete_keyframe" -> { SceneObject o = find(a.getString("object","")); if (o==null) yield toolError("object not found"); animation.removeKeyframe(o.name, (int)a.getNumber("frame", animation.currentFrame)); yield textContent("ok"); }
@@ -488,7 +506,7 @@ public final class McpServer {
                 case "list_capabilities" -> textContent(String.join("\n",
                         "three_d_java MCP capabilities:",
                         "- primitives: add_primitive, add_two_atoms, add_solar_system",
-                        "- scene: new_scene, list_objects, scene_info, selection_info, object_info, select, duplicate_object, delete_object, transform_object, set_transform_orientation, set_transform_pivot, set_proportional_edit/get_proportional_edit, set_material, set_texture, add_modifier, apply_modifiers, clear_modifiers, list_modifiers, apply_transform, set_object_visible, set_object_display, set_shading, set_camera, set_view_preset",
+                        "- scene: new_scene, list_objects, scene_info, selection_info, object_info, select, duplicate_object, delete_object, transform_object, set_transform_orientation, set_transform_pivot, set_proportional_edit/get_proportional_edit, set_auto_key/get_auto_key, set_material, set_texture, add_modifier, apply_modifiers, clear_modifiers, list_modifiers, apply_transform, set_object_visible, set_object_display, set_shading, set_camera, set_view_preset",
                         "- mesh: mesh_info, extrude_face, subdivide, catmull_clark, triangulate, flip_normals, recalculate_normals, merge_by_distance, merge_selected_vertices, delete_selected_elements, loop_cut, knife_plane, bridge_selected_faces, delete_loose, poke_faces, select_linked, select_boundary, select_non_manifold, select_sharp_edges, select_edge_loop, select_random, smooth_vertices, shrink_fatten, decimate, edge_slide, uv_project, fill_hole, make_face",
                         "- edit/selection: set_edit_mode, set_element_mode, select_element",
                         "- render/anim: set_render_mode, get_view_settings, set_view_overlay, set_frame, add_keyframe, bake_solar_system, animation_save, animation_load, set_animation, render_png, viewport_screenshot, render_png_sequence, render_mp4",

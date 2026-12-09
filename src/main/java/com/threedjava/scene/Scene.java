@@ -22,6 +22,7 @@ public final class Scene {
     private Pivot pivot = Pivot.OBJECT_ORIGIN;
     private boolean proportionalEdit = false;
     private double proportionalRadius = 1.0;
+    private boolean autoKey = false;
 
     public Camera camera() { return camera; }
     public List<SceneObject> objects() { return objects; }
@@ -93,6 +94,8 @@ public final class Scene {
     public void setProportionalEdit(boolean v) { this.proportionalEdit = v; }
     public double proportionalRadius() { return proportionalRadius; }
     public void setProportionalRadius(double r) { this.proportionalRadius = Math.max(0.001, r); }
+    public boolean autoKey() { return autoKey; }
+    public void setAutoKey(boolean v) { this.autoKey = v; }
     public void clearSelection() { for (SceneObject o : objects) o.selected = false; }
     public void selectAll() { for (SceneObject o : objects) o.selected = true; }
     public void invertSelection() { for (SceneObject o : objects) o.selected = !o.selected; }

@@ -320,8 +320,9 @@ public final class TransformSession {
 
     // ---------------------------------------------------------------- finish
 
-    public void commit(CommandStack stack) {
-        if (stack == null) return;
+    /** Commits the transform. Returns true when an object-transform (non-element) command was committed. */
+    public boolean commit(CommandStack stack) {
+        if (stack == null) return false;
         if (elementMode) {
             if (proportional && elementMode) {
                 java.util.ArrayList<Integer> ids = new java.util.ArrayList<>();
@@ -332,11 +333,11 @@ public final class TransformSession {
                     Vec3 a = object.mesh.vertex(i).position;
                     if (b.distance(a) > 1e-12) { ids.add(i); befores.add(b); afters.add(a); }
                 }
-                if (ids.isEmpty()) return;
+                if (ids.isEmpty()) return false;
                 int[] vIds = new int[ids.size()]; Vec3[] bpos = new Vec3[ids.size()]; Vec3[] apos = new Vec3[ids.size()];
                 for (int i=0;i<ids.size();i++) { vIds[i]=ids.get(i); bpos[i]=befores.get(i); apos[i]=afters.get(i); }
                 stack.execute(new ElementMoveCommand(object, vIds, bpos, apos, name() + " (Proportional)"));
-                return;
+                return false;
             }
             Vec3[] afterPos = new Vec3[affectedVerts.length];
             for (int i = 0; i < affectedVerts.length; i++) afterPos[i] = object.mesh.vertex(affectedVerts[i]).position;
@@ -345,10 +346,17 @@ public final class TransformSession {
             for (int i = 0; i < affectedVerts.length; i++) {
                 if (beforeLocalPos[i].distance(afterPos[i]) > 1e-12) { changed = true; break; }
             }
-            if (!changed) return;
+            if (!changed) return false;
             stack.execute(new ElementMoveCommand(object, affectedVerts, beforeLocalPos, afterPos, name()));
+            return false;
         } else {
-            stack.execute(new TransformCommand(object, before, object.transform.copy(), name()));
+            Transform after = object.transform.copy();
+            boolean changed = before.position.distance(after.position) > 1e-12
+                    || before.rotation.distance(after.rotation) > 1e-12
+                    || before.scale.distance(after.scale) > 1e-12;
+            if (!changed) return false;
+            stack.execute(new TransformCommand(object, before, after, name()));
+            return true;
         }
     }
 

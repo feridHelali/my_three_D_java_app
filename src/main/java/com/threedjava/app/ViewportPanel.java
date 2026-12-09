@@ -169,10 +169,12 @@ public final class ViewportPanel extends JPanel {
                     return;
                 }
                 if (transforming != null) {
-                    transforming.commit(commandStack);
+                    boolean committedObj = transforming.commit(commandStack);
+                    SceneObject tobj = transforming.object();
                     transforming = null;
                     numericInput.setLength(0);
                     gizmo.setActiveHandle(com.threedjava.render.Gizmo.Handle.NONE);
+                    if (committedObj) maybeAutoKey(tobj);
                     repaint(); onChange.run();
                 } else if (boxSelecting && e.getButton() == MouseEvent.BUTTON1) {
                     boxSelect(boxX1, boxY1, boxX2, boxY2, e.isShiftDown());
@@ -302,9 +304,12 @@ public final class ViewportPanel extends JPanel {
             }
             if (transforming == null) return;
             if (numericInput.length() > 0) { applyNumericTransform(); return; }
-            transforming.commit(commandStack);
+            boolean committedObj = transforming.commit(commandStack);
+            SceneObject tobj = transforming.object();
             transforming = null; numericInput.setLength(0);
-            setCursor(Cursor.getDefaultCursor()); repaint(); onChange.run();
+            setCursor(Cursor.getDefaultCursor());
+            if (committedObj) maybeAutoKey(tobj);
+            repaint(); onChange.run();
         });
         bind(root, "BACK_SPACE", () -> {
             if ((transforming == null && !sliding) || numericInput.length() == 0) return;
@@ -516,7 +521,9 @@ public final class ViewportPanel extends JPanel {
         if (sel == null || !sel.selected) return;
         if (transforming != null) {
             // confirm current transform, then start new mode
-            transforming.commit(commandStack);
+            boolean committedObj = transforming.commit(commandStack);
+            SceneObject tobj = transforming.object();
+            if (committedObj) maybeAutoKey(tobj);
         }
         gizmo.setActiveHandle(com.threedjava.render.Gizmo.Handle.NONE);
         transforming = new TransformSession(sel, mode, null, snapBase, scene.orientation()); transforming.setPivot(scene.pivot(), scene.cursor().position); transforming.setSnapGrid(snapGrid); transforming.setProportional(scene.proportionalEdit(), scene.proportionalRadius());
@@ -811,10 +818,12 @@ public final class ViewportPanel extends JPanel {
                         transforming.before().scale.y * s.y,
                         transforming.before().scale.z * s.z);
             }
-            transforming.commit(commandStack);
+            boolean committedObj = transforming.commit(commandStack);
+            SceneObject tobj = transforming.object();
             transforming = null;
             numericInput.setLength(0);
             setCursor(Cursor.getDefaultCursor());
+            if (committedObj) maybeAutoKey(tobj);
             repaint(); onChange.run();
         } catch (Exception ignored) { numericInput.setLength(0); }
     }
@@ -921,8 +930,26 @@ public final class ViewportPanel extends JPanel {
     /** Execute a command, then repaint + notify. */
     public void execute(Command command) {
         commandStack.execute(command);
+        maybeAutoKey(command);
         repaint(); onChange.run();
     }
+
+    /** MVP auto-key: record active object's transform when an object transform is committed. */
+    private void maybeAutoKey(Command command) {
+        if (!scene.autoKey() || command == null) return;
+        if (!(command instanceof com.threedjava.edit.TransformCommand)) return;
+        SceneObject a = scene.active();
+        if (a == null) return;
+        if (onAutoKey != null) onAutoKey.accept(a);
+    }
+
+    private void maybeAutoKey(SceneObject obj) {
+        if (!scene.autoKey() || obj == null) return;
+        if (onAutoKey != null) onAutoKey.accept(obj);
+    }
+
+    private java.util.function.Consumer<SceneObject> onAutoKey = o -> { };
+    public void setOnAutoKey(java.util.function.Consumer<SceneObject> r) { this.onAutoKey = r == null ? o -> { } : r; }
 
     public boolean undo() { boolean r = commandStack.undo(); repaint(); onChange.run(); return r; }
     public boolean redo() { boolean r = commandStack.redo(); repaint(); onChange.run(); return r; }

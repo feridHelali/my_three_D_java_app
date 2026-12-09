@@ -33,7 +33,7 @@ public final class SceneIO {
 
     public static void save(Scene scene, Animation anim, Path out) throws IOException {
         try (BufferedWriter w = Files.newBufferedWriter(out, StandardCharsets.UTF_8)) {
-            w.write("scene_settings " + (scene.proportionalEdit() ? 1 : 0) + " " + scene.proportionalRadius() + "\n");
+            w.write("scene_settings " + (scene.proportionalEdit() ? 1 : 0) + " " + scene.proportionalRadius() + " " + (scene.autoKey() ? 1 : 0) + "\n");
             w.write(FORMAT + " " + VERSION + "\n");
             w.write("camera " + scene.camera().target.x + " " + scene.camera().target.y + " " + scene.camera().target.z
                     + " " + scene.camera().distance + " " + scene.camera().yaw + " " + scene.camera().pitch
@@ -199,6 +199,7 @@ public final class SceneIO {
                 case "scene_settings" -> {
                     if (t.length >= 2) scene.setProportionalEdit("1".equals(t[1]) || "true".equalsIgnoreCase(t[1]));
                     if (t.length >= 3) try { scene.setProportionalRadius(parse(t[2])); } catch (Exception ignored) {}
+                    if (t.length >= 4) scene.setAutoKey("1".equals(t[3]) || "true".equalsIgnoreCase(t[3]));
                 }
                 case "anim" -> {
                     inAnim = true;

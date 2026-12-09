@@ -167,6 +167,12 @@ public final class MainFrame extends JFrame {
         try { keymap.load(keymap.defaultFile()); } catch (Exception ignored) {}
         installViewportKeyBindings();
         viewportPanel.setOnChange(() -> { updateStatusBar(); });
+        viewportPanel.setOnAutoKey(o -> {
+            if (o == null) return;
+            timelinePanel.animation.insertKeyframe(o.name, timelinePanel.animation.currentFrame, o.transform);
+            timelinePanel.syncUi();
+            updateStatusBar();
+        });
         updateStatusBar();
     }
 
@@ -747,6 +753,8 @@ public final class MainFrame extends JFrame {
             String v = JOptionPane.showInputDialog(this, "FPS:", String.valueOf(timelinePanel.animation.fps));
             if (v!=null) { try { timelinePanel.animation.fps = Math.max(1, Integer.parseInt(v.trim())); timelinePanel.syncUi(); } catch(Exception ignored){} }
         }));
+        animMenu.addSeparator();
+        animMenu.add(item("Toggle Auto Key (MVP)", 0, 0, e -> { scene.setAutoKey(!scene.autoKey()); updateStatusBar(); }));
         animMenu.addSeparator();
         animMenu.add(item("Add Marker", 0, 0, e -> { String name = JOptionPane.showInputDialog(this, "Marker name:", "Marker"); if(name!=null){ timelinePanel.animation.addMarker(timelinePanel.animation.currentFrame, name.trim().isEmpty()?"Marker":name.trim()); timelinePanel.syncUi(); } }));
         animMenu.add(item("Delete Marker at Frame", 0, 0, e -> { timelinePanel.animation.removeMarker(timelinePanel.animation.currentFrame); timelinePanel.syncUi(); }));
@@ -2201,7 +2209,8 @@ public final class MainFrame extends JFrame {
         String overlay = viewportPanel.renderer().style.solidWireOverlay.name();
         String hint = viewportPanel.statusHint();
         String pe = scene.proportionalEdit() ? "ON(r=" + scene.proportionalRadius() + ")" : "OFF";
-        statusBar.setText("Mode: " + mode + em + " | Orient: " + scene.orientation().label() + " | Pivot: " + scene.pivot() + " | PE: " + pe + " | Active: " + name + " | Snap: " + snap + " | Wire: " + overlay + " | " + hint);
+        String ak = scene.autoKey() ? "ON" : "OFF";
+        statusBar.setText("Mode: " + mode + em + " | Orient: " + scene.orientation().label() + " | Pivot: " + scene.pivot() + " | PE: " + pe + " | AutoKey: " + ak + " | Active: " + name + " | Snap: " + snap + " | Wire: " + overlay + " | " + hint);
         syncViewportHeader();
     }
 
