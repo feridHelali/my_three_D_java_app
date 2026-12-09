@@ -214,6 +214,8 @@ public final class McpServer {
         tools.add(tool("render_mp4", "Render scene to MP4 via ffmpeg (fallback: PNGs)", schema(Map.of("path", prop("string", "output mp4"), "start", prop("integer",""), "end", prop("integer",""), "width", prop("integer",""), "height", prop("integer","")))));
         tools.add(tool("set_camera", "Set camera (distance/yaw/pitch/target)", schema(Map.of("distance", prop("number",""), "yaw", prop("number",""), "pitch", prop("number",""), "tx", prop("number",""), "ty", prop("number",""), "tz", prop("number","")))));
         tools.add(tool("set_view_preset", "Set camera view preset FRONT/BACK/RIGHT/LEFT/TOP/BOTTOM/FRONT_RIGHT_TOP_USER and projection", schema(Map.of("preset", prop("string",""), "orthographic", prop("boolean","")))));
+        tools.add(tool("set_transform_orientation", "Set transform orientation GLOBAL/LOCAL/VIEW/NORMAL", schema(Map.of("orientation", prop("string","GLOBAL|LOCAL|VIEW|NORMAL")))));
+        tools.add(tool("set_transform_pivot", "Set transform pivot MEDIAN_POINT/ACTIVE_ELEMENT/INDIVIDUAL_ORIGINS/CURSOR/OBJECT_ORIGIN", schema(Map.of("pivot", prop("string","MEDIAN_POINT|ACTIVE_ELEMENT|INDIVIDUAL_ORIGINS|CURSOR|OBJECT_ORIGIN")))));
         tools.add(tool("set_proportional_edit", "Enable/disable proportional edit and optional radius", schema(Map.of("enabled", prop("boolean",""), "radius", prop("number","optional radius")))));
         tools.add(tool("get_proportional_edit", "Get proportional edit settings", schema(Map.of())));
         tools.add(tool("set_auto_key", "Enable/disable auto-key (insert keyframe on object transform commit)", schema(Map.of("enabled", prop("boolean","")))));
@@ -602,7 +604,11 @@ public final class McpServer {
                     if (o==null) yield toolError("object not found");
                     if (a.get("visible") instanceof Json.Bool b) o.visible = b.value();
                     if (a.get("showWire") instanceof Json.Bool b) o.showWire = b.value();
-                    boolean v = o.visible;
+                    yield textContent("ok");
+                }
+                case "unhide_all" -> {
+                    for (SceneObject o : scene.objects()) o.visible = true;
+                    onChange.run();
                     yield textContent("ok");
                 }
                 case "set_shading" -> {
