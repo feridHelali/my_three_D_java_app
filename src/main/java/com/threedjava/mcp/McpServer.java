@@ -388,7 +388,16 @@ public final class McpServer {
                     yield textContent("ok autoKey=" + scene.autoKey());
                 }
                 case "get_auto_key" -> textContent("autoKey=" + scene.autoKey());
-                case "transform_object" -> { SceneObject o = find(a.getString("object","")); if (o==null) yield toolError("object not found"); if (a.get("px")!=null||a.get("py")!=null||a.get("pz")!=null) o.transform.position = new com.threedjava.math.Vec3(a.getNumber("px",o.transform.position.x),a.getNumber("py",o.transform.position.y),a.getNumber("pz",o.transform.position.z)); if (a.get("rx")!=null||a.get("ry")!=null||a.get("rz")!=null) o.transform.rotation = new com.threedjava.math.Vec3(a.getNumber("rx",o.transform.rotation.x),a.getNumber("ry",o.transform.rotation.y),a.getNumber("rz",o.transform.rotation.z)); if (a.get("sx")!=null||a.get("sy")!=null||a.get("sz")!=null) o.transform.scale = new com.threedjava.math.Vec3(a.getNumber("sx",o.transform.scale.x),a.getNumber("sy",o.transform.scale.y),a.getNumber("sz",o.transform.scale.z)); yield textContent("ok"); }
+                case "transform_object" -> {
+                    SceneObject o = find(a.getString("object","")); if (o==null) yield toolError("object not found");
+                    boolean changed = false;
+                    if (a.get("px")!=null||a.get("py")!=null||a.get("pz")!=null) { o.transform.position = new com.threedjava.math.Vec3(a.getNumber("px",o.transform.position.x),a.getNumber("py",o.transform.position.y),a.getNumber("pz",o.transform.position.z)); changed = true; }
+                    if (a.get("rx")!=null||a.get("ry")!=null||a.get("rz")!=null) { o.transform.rotation = new com.threedjava.math.Vec3(a.getNumber("rx",o.transform.rotation.x),a.getNumber("ry",o.transform.rotation.y),a.getNumber("rz",o.transform.rotation.z)); changed = true; }
+                    if (a.get("sx")!=null||a.get("sy")!=null||a.get("sz")!=null) { o.transform.scale = new com.threedjava.math.Vec3(a.getNumber("sx",o.transform.scale.x),a.getNumber("sy",o.transform.scale.y),a.getNumber("sz",o.transform.scale.z)); changed = true; }
+                    if (changed && scene.autoKey()) animation.insertKeyframe(o.name, animation.currentFrame, o.transform);
+                    onChange.run();
+                    yield textContent("ok");
+                }
                 case "add_keyframe" -> { SceneObject o = find(a.getString("object","")); if (o==null) yield toolError("object not found"); animation.insertKeyframe(o.name, (int)a.getNumber("frame", animation.currentFrame), o.transform); yield textContent("ok"); }
                 case "delete_keyframe" -> { SceneObject o = find(a.getString("object","")); if (o==null) yield toolError("object not found"); animation.removeKeyframe(o.name, (int)a.getNumber("frame", animation.currentFrame)); yield textContent("ok"); }
                 case "clear_markers" -> { while(!animation.markers().isEmpty()) animation.removeMarker(animation.markers().get(0).frame); yield textContent("ok"); }

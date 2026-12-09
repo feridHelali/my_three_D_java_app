@@ -387,6 +387,7 @@ public final class MainFrame extends JFrame {
                 public void execute(){ com.threedjava.mesh.MeshOps.originToGeometry(o.mesh); o.transform.position = oldPos.add(new com.threedjava.scene.Transform(com.threedjava.math.Vec3.ZERO, o.transform.rotation, o.transform.scale).toMatrix().transformPoint(c)); o.mesh.rebuild(); refreshOutliner(); viewportPanel.repaint(); refreshProps(); }
                 public void undo(){ o.mesh = before.copy(); o.transform.position = oldPos; o.mesh.rebuild(); refreshOutliner(); viewportPanel.repaint(); refreshProps(); }
             });
+            maybeAutoKey(o);
         }));
         objOrigin.add(item("Origin to 3D Cursor", 0, 0, e -> {
             SceneObject o=scene.active(); if(o==null) return;
@@ -398,6 +399,7 @@ public final class MainFrame extends JFrame {
                 public void execute(){ com.threedjava.mesh.MeshOps.originToPoint(o.mesh, local); o.transform.position = oldPos.add(new com.threedjava.scene.Transform(com.threedjava.math.Vec3.ZERO, o.transform.rotation, o.transform.scale).toMatrix().transformPoint(local)); o.mesh.rebuild(); refreshOutliner(); viewportPanel.repaint(); refreshProps(); }
                 public void undo(){ o.mesh = before.copy(); o.transform.position = oldPos; o.mesh.rebuild(); refreshOutliner(); viewportPanel.repaint(); refreshProps(); }
             });
+            maybeAutoKey(o);
         }));
         objectMenu.add(objOrigin);
         JMenu objShade = new JMenu("Shading");
@@ -692,8 +694,12 @@ public final class MainFrame extends JFrame {
                     for (com.threedjava.mesh.Vertex v: m.vertices()) if (!any || v.selected) v.position = local;
                 });
             } else {
-                final com.threedjava.math.Vec3 oldP=o.transform.position;
-                commandStack.execute(new com.threedjava.edit.Command(){ public String name(){return "Selection to Cursor";} public void execute(){ o.transform.position=target; viewportPanel.repaint(); refreshProps(); } public void undo(){ o.transform.position=oldP; viewportPanel.repaint(); refreshProps(); } });
+                final com.threedjava.scene.Transform before = o.transform.copy();
+                final com.threedjava.scene.Transform after = o.transform.copy();
+                after.position = target;
+                commandStack.execute(new com.threedjava.edit.TransformCommand(o, before, after, "Selection to Cursor"));
+                maybeAutoKey(o);
+                viewportPanel.repaint(); refreshProps();
             }
         }));
         viewTransformUi.add(pivotMenu);
@@ -1045,17 +1051,22 @@ public final class MainFrame extends JFrame {
 
     // ---------------------------------------------------------------- actions
 
+    private void maybeAutoKey(SceneObject o) {
+        if (!scene.autoKey() || o == null) return;
+        timelinePanel.animation.insertKeyframe(o.name, timelinePanel.animation.currentFrame, o.transform);
+        timelinePanel.syncUi();
+    }
+
     private void clearTransform(boolean loc, boolean rot, boolean scl) {
         SceneObject o = scene.active(); if (o == null) return;
-        final com.threedjava.math.Vec3 op=o.transform.position, or=o.transform.rotation, os=o.transform.scale;
-        final com.threedjava.math.Vec3 np = loc ? com.threedjava.math.Vec3.ZERO : op;
-        final com.threedjava.math.Vec3 nr = rot ? com.threedjava.math.Vec3.ZERO : or;
-        final com.threedjava.math.Vec3 ns = scl ? new com.threedjava.math.Vec3(1,1,1) : os;
-        commandStack.execute(new com.threedjava.edit.Command() {
-            public String name(){ return "Clear Transform"; }
-            public void execute(){ o.transform.position=np; o.transform.rotation=nr; o.transform.scale=ns; viewportPanel.repaint(); refreshProps(); }
-            public void undo(){ o.transform.position=op; o.transform.rotation=or; o.transform.scale=os; viewportPanel.repaint(); refreshProps(); }
-        });
+        final com.threedjava.scene.Transform before = o.transform.copy();
+        final com.threedjava.scene.Transform after = o.transform.copy();
+        if (loc) after.position = com.threedjava.math.Vec3.ZERO;
+        if (rot) after.rotation = com.threedjava.math.Vec3.ZERO;
+        if (scl) after.scale = new com.threedjava.math.Vec3(1,1,1);
+        commandStack.execute(new com.threedjava.edit.TransformCommand(o, before, after, "Clear Transform"));
+        maybeAutoKey(o);
+        viewportPanel.repaint(); refreshProps();
     }
 
     private void snapSelectionToGrid() {
@@ -1087,6 +1098,7 @@ public final class MainFrame extends JFrame {
                 refreshOutliner(); viewportPanel.repaint(); refreshProps();
             }
         });
+        for (SceneObject o : objs) maybeAutoKey(o);
     }
 
     private void setTransformDialog() {
@@ -1103,15 +1115,14 @@ public final class MainFrame extends JFrame {
         Object[] msg = {"Pos X",px,"Pos Y",py,"Pos Z",pz,"Rot X",rx,"Rot Y",ry,"Rot Z",rz,"Scale X",sx,"Scale Y",sy,"Scale Z",sz};
         if (JOptionPane.showConfirmDialog(this, msg, "Set Transform", JOptionPane.OK_CANCEL_OPTION) != JOptionPane.OK_OPTION) return;
         try {
-            final com.threedjava.math.Vec3 np = new com.threedjava.math.Vec3(Double.parseDouble(px.getText()),Double.parseDouble(py.getText()),Double.parseDouble(pz.getText()));
-            final com.threedjava.math.Vec3 nr = new com.threedjava.math.Vec3(Double.parseDouble(rx.getText()),Double.parseDouble(ry.getText()),Double.parseDouble(rz.getText()));
-            final com.threedjava.math.Vec3 ns = new com.threedjava.math.Vec3(Double.parseDouble(sx.getText()),Double.parseDouble(sy.getText()),Double.parseDouble(sz.getText()));
-            final com.threedjava.math.Vec3 op=o.transform.position, or=o.transform.rotation, os=o.transform.scale;
-            commandStack.execute(new com.threedjava.edit.Command() {
-                public String name(){ return "Set Transform"; }
-                public void execute(){ o.transform.position=np; o.transform.rotation=nr; o.transform.scale=ns; viewportPanel.repaint(); refreshProps(); }
-                public void undo(){ o.transform.position=op; o.transform.rotation=or; o.transform.scale=os; viewportPanel.repaint(); refreshProps(); }
-            });
+            final com.threedjava.scene.Transform before = o.transform.copy();
+            final com.threedjava.scene.Transform after = o.transform.copy();
+            after.position = new com.threedjava.math.Vec3(Double.parseDouble(px.getText()),Double.parseDouble(py.getText()),Double.parseDouble(pz.getText()));
+            after.rotation = new com.threedjava.math.Vec3(Double.parseDouble(rx.getText()),Double.parseDouble(ry.getText()),Double.parseDouble(rz.getText()));
+            after.scale = new com.threedjava.math.Vec3(Double.parseDouble(sx.getText()),Double.parseDouble(sy.getText()),Double.parseDouble(sz.getText()));
+            commandStack.execute(new com.threedjava.edit.TransformCommand(o, before, after, "Set Transform"));
+            maybeAutoKey(o);
+            viewportPanel.repaint(); refreshProps();
         } catch (Exception ignored) {}
     }
 
