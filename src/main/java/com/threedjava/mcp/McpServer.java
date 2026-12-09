@@ -494,7 +494,22 @@ public final class McpServer {
                 case "import_stl" -> { com.threedjava.mesh.Mesh m = com.threedjava.io.StlImporter.importAscii(java.nio.file.Path.of(a.getString("path", ""))); SceneObject o = scene.addMesh(a.getString("name", "ImportedSTL"), m); yield textContent("imported " + o.name); }
                 case "import_gltf" -> { com.threedjava.scene.Scene s2 = com.threedjava.io.GltfImporter.importScene(java.nio.file.Path.of(a.getString("path", "")), a.getString("name", "ImportedGLTF")); SceneObject last=null; for (SceneObject o: s2.objects()) { scene.add(o); last=o; } yield textContent("imported " + (last==null?"(none)":last.name)); }
                 case "scene_save" -> { com.threedjava.io.SceneIO.save(scene, animation, java.nio.file.Path.of(a.getString("path", "scene.tdj"))); yield textContent("ok"); }
-                case "scene_load" -> { Scene loaded = com.threedjava.io.SceneIO.load(java.nio.file.Path.of(a.getString("path", "scene.tdj")), animation); scene.clear(); for (SceneObject o : loaded.objects()) scene.add(o); solarBodies.clear(); onSolarBodies.accept(solarBodies); yield textContent("ok"); }
+                case "scene_load" -> {
+                    Scene loaded = com.threedjava.io.SceneIO.load(java.nio.file.Path.of(a.getString("path", "scene.tdj")), animation);
+                    scene.clear();
+                    for (SceneObject o : loaded.objects()) scene.add(o);
+                    scene.camera().target = loaded.camera().target;
+                    scene.camera().distance = loaded.camera().distance;
+                    scene.camera().yaw = loaded.camera().yaw;
+                    scene.camera().pitch = loaded.camera().pitch;
+                    scene.camera().orthographic = loaded.camera().orthographic;
+                    scene.camera().orthoScale = loaded.camera().orthoScale;
+                    scene.setProportionalEdit(loaded.proportionalEdit());
+                    scene.setProportionalRadius(loaded.proportionalRadius());
+                    scene.setAutoKey(loaded.autoKey());
+                    solarBodies.clear(); onSolarBodies.accept(solarBodies);
+                    yield textContent("ok");
+                }
                 case "animation_save" -> {
                     java.nio.file.Path animPath = java.nio.file.Path.of(a.getString("path", "anim.json"));
                     java.util.Map<String, Json> root = new java.util.LinkedHashMap<>();
