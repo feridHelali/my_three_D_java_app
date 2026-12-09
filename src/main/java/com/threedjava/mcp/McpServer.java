@@ -516,6 +516,15 @@ public final class McpServer {
                     root.put("frameCount", new Json.Num(animation.frameCount));
                     root.put("fps", new Json.Num(animation.fps));
                     root.put("currentFrame", new Json.Num(animation.currentFrame));
+                    root.put("interpolation", new Json.Str(animation.interpolation == null ? "LINEAR" : animation.interpolation.name()));
+                    java.util.List<Json> markers = new java.util.ArrayList<>();
+                    for (com.threedjava.animation.Animation.Marker mk : animation.markers()) {
+                        java.util.Map<String, Json> mj = new java.util.LinkedHashMap<>();
+                        mj.put("frame", new Json.Num(mk.frame));
+                        mj.put("name", new Json.Str(mk.name));
+                        markers.add(new Json.Obj(mj));
+                    }
+                    root.put("markers", new Json.Arr(markers));
                     java.util.List<Json> tracks = new java.util.ArrayList<>();
                     for (java.util.Map.Entry<String, java.util.List<com.threedjava.animation.Keyframe>> en : animation.tracks().entrySet()) {
                         java.util.Map<String, Json> t = new java.util.LinkedHashMap<>();
@@ -550,9 +559,16 @@ public final class McpServer {
                     animation.frameCount = (int) ro.getNumber("frameCount", 1200);
                     animation.fps = (int) ro.getNumber("fps", 24);
                     animation.setCurrentFrame((int) ro.getNumber("currentFrame", 0));
+                    try { animation.interpolation = com.threedjava.animation.Interpolation.valueOf(ro.getString("interpolation", "LINEAR").toUpperCase()); } catch (Exception ignored) {}
                     animation.tracks().clear();
                     animation.keyframes().clear();
                     animation.markers().clear();
+                    Json markersJ = ro.get("markers");
+                    if (markersJ instanceof Json.Arr marr) {
+                        for (Json mj : marr.items()) {
+                            if (mj instanceof Json.Obj mo) animation.addMarker((int) mo.getNumber("frame", 0), mo.getString("name", "Marker"));
+                        }
+                    }
                     Json tracksJ = ro.get("tracks");
                     if (tracksJ instanceof Json.Arr arr) {
                         for (Json tj : arr.items()) {
