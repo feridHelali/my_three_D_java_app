@@ -398,6 +398,63 @@ public final class McpServer {
                     onChange.run();
                     yield textContent("ok");
                 }
+                case "set_transform_orientation" -> { scene.setOrientation(com.threedjava.scene.TransformOrientation.valueOf(a.getString("orientation","GLOBAL").toUpperCase())); onChange.run(); yield textContent("ok " + scene.orientation()); }
+                case "set_transform_pivot" -> { scene.setPivot(com.threedjava.scene.Pivot.valueOf(a.getString("pivot","OBJECT_ORIGIN").toUpperCase())); onChange.run(); yield textContent("ok " + scene.pivot()); }
+                case "frame_all" -> { scene.frameAll(); onChange.run(); yield textContent("ok"); }
+                case "frame_selected" -> {
+                    SceneObject o = a.getString("object","").isEmpty() ? scene.active() : find(a.getString("object",""));
+                    if (o==null) yield toolError("object not found");
+                    scene.clearSelection(); o.selected=true; scene.setActive(o);
+                    scene.camera().frame(o.worldBounds());
+                    onChange.run();
+                    yield textContent("ok " + o.name);
+                }
+                case "focus_object" -> {
+                    SceneObject o = find(a.getString("object","")); if (o==null) yield toolError("object not found");
+                    scene.clearSelection(); o.selected=true; scene.setActive(o);
+                    scene.camera().frame(o.worldBounds());
+                    onChange.run();
+                    yield textContent("ok " + o.name);
+                }
+                case "set_cursor" -> { scene.cursor().position = new com.threedjava.math.Vec3(a.getNumber("x", scene.cursor().position.x), a.getNumber("y", scene.cursor().position.y), a.getNumber("z", scene.cursor().position.z)); onChange.run(); yield textContent("ok"); }
+                case "cursor_to_selected" -> {
+                    SceneObject o = a.getString("object","").isEmpty() ? scene.active() : find(a.getString("object",""));
+                    if (o==null) yield toolError("object not found");
+                    com.threedjava.math.Vec3 center = o.mesh.bounds().center(); int n=0; double x=0,y=0,z=0;
+                    boolean any=false; for (com.threedjava.mesh.Vertex v:o.mesh.vertices()) if(v.selected){ any=true; x+=v.position.x; y+=v.position.y; z+=v.position.z; n++; }
+                    if (any && n>0) center = new com.threedjava.math.Vec3(x/n,y/n,z/n);
+                    scene.cursor().cursorToSelection(o.modelMatrix().transformPoint(center)); onChange.run(); yield textContent("ok");
+                }
+                case "selection_to_cursor" -> {
+                    SceneObject o = a.getString("object","").isEmpty() ? scene.active() : find(a.getString("object",""));
+                    if (o==null) yield toolError("object not found");
+                    if (scene.editMode() == com.threedjava.scene.EditMode.EDIT) {
+                        com.threedjava.math.Vec3 local = o.modelMatrix().inverse().transformPoint(scene.cursor().position);
+                        boolean any=false; for (com.threedjava.mesh.Vertex v: o.mesh.vertices()) if (v.selected) { any=true; break; }
+                        for (com.threedjava.mesh.Vertex v: o.mesh.vertices()) if (!any || v.selected) v.position = local;
+                        o.mesh.rebuild();
+                    } else {
+                        o.transform.position = scene.cursor().position;
+                        if (scene.autoKey()) animation.insertKeyframe(o.name, animation.currentFrame, o.transform);
+                    }
+                    onChange.run(); yield textContent("ok");
+                }
+                case "snap_to_grid" -> {
+                    double g = a.getNumber("grid", 1.0);
+                    SceneObject o = a.getString("object","").isEmpty() ? null : find(a.getString("object",""));
+                    java.util.List<SceneObject> targets = new java.util.ArrayList<>();
+                    if (o != null) targets.add(o); else targets.addAll(scene.selectedObjects());
+                    if (targets.isEmpty() && scene.active()!=null) targets.add(scene.active());
+                    if (scene.editMode() == com.threedjava.scene.EditMode.EDIT && scene.active()!=null) {
+                        SceneObject ao = scene.active();
+                        boolean any=false; for (com.threedjava.mesh.Vertex v: ao.mesh.vertices()) if (v.selected) { any=true; break; }
+                        for (com.threedjava.mesh.Vertex v: ao.mesh.vertices()) { if (any && !v.selected) continue; com.threedjava.math.Vec3 vp=v.position; v.position = new com.threedjava.math.Vec3(Math.round(vp.x/g)*g, Math.round(vp.y/g)*g, Math.round(vp.z/g)*g); }
+                        ao.mesh.rebuild();
+                    } else {
+                        for (SceneObject so : targets) { com.threedjava.math.Vec3 sp=so.transform.position; so.transform.position = new com.threedjava.math.Vec3(Math.round(sp.x/g)*g, Math.round(sp.y/g)*g, Math.round(sp.z/g)*g); if (scene.autoKey()) animation.insertKeyframe(so.name, animation.currentFrame, so.transform); }
+                    }
+                    onChange.run(); yield textContent("ok");
+                }
                 case "add_keyframe" -> { SceneObject o = find(a.getString("object","")); if (o==null) yield toolError("object not found"); animation.insertKeyframe(o.name, (int)a.getNumber("frame", animation.currentFrame), o.transform); yield textContent("ok"); }
                 case "delete_keyframe" -> { SceneObject o = find(a.getString("object","")); if (o==null) yield toolError("object not found"); animation.removeKeyframe(o.name, (int)a.getNumber("frame", animation.currentFrame)); yield textContent("ok"); }
                 case "clear_markers" -> { while(!animation.markers().isEmpty()) animation.removeMarker(animation.markers().get(0).frame); yield textContent("ok"); }
