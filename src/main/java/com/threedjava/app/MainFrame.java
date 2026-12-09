@@ -51,6 +51,7 @@ public final class MainFrame extends JFrame {
     private javax.swing.JComboBox<String> shadingCombo;
     private javax.swing.JCheckBox snapCheck;
     private javax.swing.JCheckBox propEditCheck;
+    private javax.swing.JCheckBox autoKeyCheck;
     private boolean syncingUi;
     private TimelinePanel timelinePanel;
     private final javax.swing.tree.DefaultMutableTreeNode outlinerRoot = new javax.swing.tree.DefaultMutableTreeNode("Scene");
@@ -946,6 +947,9 @@ public final class MainFrame extends JFrame {
         propEditCheck = new javax.swing.JCheckBox("Proportional", scene.proportionalEdit());
         propEditCheck.addActionListener(e -> { if (syncingUi) return; scene.setProportionalEdit(propEditCheck.isSelected()); viewportPanel.repaint(); updateStatusBar(); });
         bar.add(propEditCheck);
+        autoKeyCheck = new javax.swing.JCheckBox("Auto Key", scene.autoKey());
+        autoKeyCheck.addActionListener(e -> { if (syncingUi) return; scene.setAutoKey(autoKeyCheck.isSelected()); updateStatusBar(); });
+        bar.add(autoKeyCheck);
         return bar;
     }
 
@@ -2205,6 +2209,7 @@ public final class MainFrame extends JFrame {
             if (pivotCombo != null && pivotCombo.getSelectedItem() != scene.pivot()) pivotCombo.setSelectedItem(scene.pivot());
             if (snapCheck != null && snapCheck.isSelected() != viewportPanel.isSnapEnabled()) snapCheck.setSelected(viewportPanel.isSnapEnabled());
             if (propEditCheck != null && propEditCheck.isSelected() != scene.proportionalEdit()) propEditCheck.setSelected(scene.proportionalEdit());
+            if (autoKeyCheck != null && autoKeyCheck.isSelected() != scene.autoKey()) autoKeyCheck.setSelected(scene.autoKey());
             if (shadingCombo != null) {
                 String want = "Wireframe";
                 if (viewportPanel.renderer().renderMode == com.threedjava.render.RenderMode.SOLID) {
