@@ -307,7 +307,7 @@ public final class MainFrame extends JFrame {
         file.add(item("New", KeyEvent.VK_N, InputEvent.CTRL_DOWN_MASK, e -> {
             scene.clear();
             commandStack.clear();
-            if (timelinePanel != null) { timelinePanel.animation.tracks().clear(); timelinePanel.stop(); timelinePanel.repaint(); if (timelinePanel.dopeSheet!=null) timelinePanel.dopeSheet.repaint(); if (timelinePanel.graphEditor!=null) timelinePanel.graphEditor.repaint(); }
+            if (timelinePanel != null) { timelinePanel.animation.clear(); timelinePanel.stop(); timelinePanel.syncUi(); }
             solarBodies.clear();
             scene.addPrimitive(com.threedjava.mesh.PrimitiveType.CUBE, "Cube");
             scene.frameAll();

@@ -40,6 +40,14 @@ public final class Animation {
     }
     public void removeMarker(int frame) { markers.removeIf(m -> m.frame == frame); }
 
+    /** Clear all tracks/keyframes/markers and reset playback position (keeps frameCount/fps/interpolation). */
+    public void clear() {
+        keyframes.clear();
+        tracks.clear();
+        markers.clear();
+        currentFrame = 0;
+    }
+
     public void insertKeyframe(int frame, Transform transform) {
         keyframes.removeIf(k -> k.frame == frame);
         keyframes.add(new Keyframe(frame, transform));
