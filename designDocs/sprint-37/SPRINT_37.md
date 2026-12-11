@@ -118,3 +118,14 @@ Sprints 1-36 delivered a capable wireframe mesh editor (primitives, edit mode, m
 - [x] Numeric input during transform/slide now refreshes status bar live (onChange on key typed/backspace).
 - [x] `Shift+Tab` toggles snap (in addition to Shift+S) and refreshes status.
 - [x] `Home` frames all; `Numpad .` (`DECIMAL`) frames selected (in addition to `.` / `F` behavior).
+
+### Continued passes (synced)
+- [x] Live numeric preview for object-mode and element-mode G/R/S (session preview + commit path).
+- [x] Numeric buffer backspace/empty reset restores original preview state.
+- [x] `Alt+G/R/S` clear location/rotation/scale (object mode, undoable).
+- [x] Plane constraint for Grab (`Shift+X/Y/Z`, viewport/status/overlay feedback).
+- [x] Guarded Delete/Tab/1/2/3 during active transform/slide.
+- [x] Viewport undo/redo bindings (`Ctrl+Z`, `Ctrl+Shift+Z`, `Ctrl+Y`).
+- [x] Proportional edit toggle (`O`), idle `Z` wireframe-overlay toggle.
+- [x] Status bar shows selected/total object count.
+- [x] SelfTest coverage added for numeric preview (`401 passed / 0 failed`).
