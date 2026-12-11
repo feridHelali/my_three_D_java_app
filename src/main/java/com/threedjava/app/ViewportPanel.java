@@ -160,6 +160,8 @@ public final class ViewportPanel extends JPanel {
                             boxSelecting = false; pendingSelectClick = false;
                             circleX = e.getX(); circleY = e.getY();
                             applyCircleSelect(circleX, circleY, e.isShiftDown(), e.isControlDown());
+                            repaint(); onChange.run();
+                            return;
                         } else {
                             boxSelecting = false;
                             pendingSelectClick = true;
