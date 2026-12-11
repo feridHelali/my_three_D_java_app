@@ -769,46 +769,56 @@ public final class McpServer {
                     yield textContent("saved animation " + animPath.toAbsolutePath());
                 }
                 case "set_animation" -> {
-                    if (a.get("frameCount") instanceof Json.Num n) animation.frameCount = Math.max(1, (int)n.value());
-                    if (a.get("fps") instanceof Json.Num n) animation.fps = Math.max(1, (int)n.value());
-                    if (a.get("currentFrame") instanceof Json.Num n) animation.setCurrentFrame((int)n.value());
+                    final Json.Obj aa = a;
+                    execStateCommand("Set Animation", () -> {
+                        if (aa.get("frameCount") instanceof Json.Num n) animation.frameCount = Math.max(1, (int)n.value());
+                        if (aa.get("fps") instanceof Json.Num n) animation.fps = Math.max(1, (int)n.value());
+                        if (aa.get("currentFrame") instanceof Json.Num n) animation.setCurrentFrame((int)n.value());
+                    });
+                    onChange.run();
                     yield textContent("ok frameCount="+animation.frameCount+" fps="+animation.fps+" frame="+animation.currentFrame);
                 }
                 case "animation_load" -> {
                     java.nio.file.Path animPath2 = java.nio.file.Path.of(a.getString("path", "anim.json"));
-                    Json root = Json.parse(java.nio.file.Files.readString(animPath2));
-                    if (!(root instanceof Json.Obj ro)) yield toolError("invalid animation json");
-                    animation.frameCount = (int) ro.getNumber("frameCount", 1200);
-                    animation.fps = (int) ro.getNumber("fps", 24);
-                    animation.setCurrentFrame((int) ro.getNumber("currentFrame", 0));
-                    try { animation.interpolation = com.threedjava.animation.Interpolation.valueOf(ro.getString("interpolation", "LINEAR").toUpperCase()); } catch (Exception ignored) {}
-                    animation.tracks().clear();
-                    animation.keyframes().clear();
-                    animation.markers().clear();
-                    Json markersJ = ro.get("markers");
-                    if (markersJ instanceof Json.Arr marr) {
-                        for (Json mj : marr.items()) {
-                            if (mj instanceof Json.Obj mo) animation.addMarker((int) mo.getNumber("frame", 0), mo.getString("name", "Marker"));
-                        }
-                    }
-                    Json tracksJ = ro.get("tracks");
-                    if (tracksJ instanceof Json.Arr arr) {
-                        for (Json tj : arr.items()) {
-                            if (!(tj instanceof Json.Obj to)) continue;
-                            String tname = to.getString("name", "");
-                            Json keys = to.get("keys");
-                            if (keys instanceof Json.Arr ka) {
-                                for (Json kj : ka.items()) {
-                                    if (!(kj instanceof Json.Obj ko)) continue;
-                                    com.threedjava.scene.Transform tr = new com.threedjava.scene.Transform();
-                                    tr.position = new com.threedjava.math.Vec3(ko.getNumber("px",0), ko.getNumber("py",0), ko.getNumber("pz",0));
-                                    tr.rotation = new com.threedjava.math.Vec3(ko.getNumber("rx",0), ko.getNumber("ry",0), ko.getNumber("rz",0));
-                                    tr.scale = new com.threedjava.math.Vec3(ko.getNumber("sx",1), ko.getNumber("sy",1), ko.getNumber("sz",1));
-                                    animation.insertKeyframe(tname, (int)ko.getNumber("frame",0), tr);
+                    execStateCommand("Load Animation", () -> {
+                        try {
+                            Json root = Json.parse(java.nio.file.Files.readString(animPath2));
+                            if (!(root instanceof Json.Obj ro)) throw new RuntimeException("invalid animation json");
+                            animation.frameCount = (int) ro.getNumber("frameCount", 1200);
+                            animation.fps = (int) ro.getNumber("fps", 24);
+                            animation.setCurrentFrame((int) ro.getNumber("currentFrame", 0));
+                            try { animation.interpolation = com.threedjava.animation.Interpolation.valueOf(ro.getString("interpolation", "LINEAR").toUpperCase()); } catch (Exception ignored) {}
+                            animation.tracks().clear();
+                            animation.keyframes().clear();
+                            animation.markers().clear();
+                            Json markersJ = ro.get("markers");
+                            if (markersJ instanceof Json.Arr marr) {
+                                for (Json mj : marr.items()) {
+                                    if (mj instanceof Json.Obj mo) animation.addMarker((int) mo.getNumber("frame", 0), mo.getString("name", "Marker"));
                                 }
                             }
-                        }
-                    }
+                            Json tracksJ = ro.get("tracks");
+                            if (tracksJ instanceof Json.Arr arr) {
+                                for (Json tj : arr.items()) {
+                                    if (!(tj instanceof Json.Obj to)) continue;
+                                    String tname = to.getString("name", "");
+                                    Json keys = to.get("keys");
+                                    if (keys instanceof Json.Arr ka) {
+                                        for (Json kj : ka.items()) {
+                                            if (!(kj instanceof Json.Obj ko)) continue;
+                                            com.threedjava.scene.Transform tr = new com.threedjava.scene.Transform();
+                                            tr.position = new com.threedjava.math.Vec3(ko.getNumber("px",0), ko.getNumber("py",0), ko.getNumber("pz",0));
+                                            tr.rotation = new com.threedjava.math.Vec3(ko.getNumber("rx",0), ko.getNumber("ry",0), ko.getNumber("rz",0));
+                                            tr.scale = new com.threedjava.math.Vec3(ko.getNumber("sx",1), ko.getNumber("sy",1), ko.getNumber("sz",1));
+                                            animation.insertKeyframe(tname, (int)ko.getNumber("frame",0), tr);
+                                        }
+                                    }
+                                }
+                            }
+                        } catch (RuntimeException re) { throw re; }
+                        catch (Exception e) { throw new RuntimeException(e); }
+                    });
+                    onChange.run();
                     yield textContent("loaded animation " + animPath2.toAbsolutePath());
                 }
                 case "add_two_atoms" -> { com.threedjava.animation.Atom.twoAtoms(scene); onChange.run(); yield textContent("added two atoms + animated electrons (12 each)"); }
