@@ -640,7 +640,14 @@ public final class MainFrame extends JFrame {
         viewShading.add(item("Set Material Color...", 0, 0, e -> {
             SceneObject o = scene.active(); if (o == null) return;
             java.awt.Color c = javax.swing.JColorChooser.showDialog(this, "Material Color", java.awt.Color.GRAY);
-            if (c != null) { o.material.albedo = new com.threedjava.math.Vec3(c.getRed()/255.0, c.getGreen()/255.0, c.getBlue()/255.0); viewportPanel.repaint(); }
+            if (c == null) return;
+            final com.threedjava.math.Vec3 old = o.material.albedo;
+            final com.threedjava.math.Vec3 neu = new com.threedjava.math.Vec3(c.getRed()/255.0, c.getGreen()/255.0, c.getBlue()/255.0);
+            commandStack.execute(new com.threedjava.edit.Command() {
+                public String name(){ return "Set Material Color"; }
+                public void execute(){ o.material.albedo = neu; viewportPanel.repaint(); refreshProps(); }
+                public void undo(){ o.material.albedo = old; viewportPanel.repaint(); refreshProps(); }
+            });
         }));
         view.add(viewShading);
 
