@@ -684,6 +684,15 @@ public final class SelfTest {
         check(obj2.transform.position.approx(pPlane0, 1e-9), "plane constraint numeric preview is no-op");
         gPlane.cancel();
         check(obj2.transform.position.approx(pPlane0, 1e-9), "plane constraint cancel restores");
+
+        // SCALE plane constraint (exclude axis)
+        com.threedjava.edit.TransformSession sPlane = new com.threedjava.edit.TransformSession(
+                obj2, com.threedjava.edit.TransformSession.Mode.SCALE, null, false);
+        sPlane.setPlaneConstraint(com.threedjava.mesh.Axis.X); // exclude X => scale YZ
+        sPlane.previewNumeric(2.0);
+        check(approx(obj2.transform.scale.x, 1.0, 1e-9), "scale plane constraint keeps X");
+        check(approx(obj2.transform.scale.y, 2.0, 1e-9) && approx(obj2.transform.scale.z, 2.0, 1e-9), "scale plane constraint scales YZ");
+        sPlane.cancel();
     }
 
     private static void testGizmoAndElements() {
