@@ -334,10 +334,10 @@ public final class ViewportPanel extends JPanel {
         });
         bind(root, "ESCAPE", this::cancelTransform);
         // edit mode / element modes
-        bind(root, "TAB", () -> { scene.setEditMode(scene.editMode() == com.threedjava.scene.EditMode.OBJECT ? com.threedjava.scene.EditMode.EDIT : com.threedjava.scene.EditMode.OBJECT); repaint(); onChange.run(); });
-        bind(root, "1", () -> { scene.setEditMode(com.threedjava.scene.EditMode.EDIT); scene.setElementMode(com.threedjava.scene.ElementMode.VERTEX); repaint(); onChange.run(); });
-        bind(root, "2", () -> { scene.setEditMode(com.threedjava.scene.EditMode.EDIT); scene.setElementMode(com.threedjava.scene.ElementMode.EDGE); repaint(); onChange.run(); });
-        bind(root, "3", () -> { scene.setEditMode(com.threedjava.scene.EditMode.EDIT); scene.setElementMode(com.threedjava.scene.ElementMode.FACE); repaint(); onChange.run(); });
+        bind(root, "TAB", () -> { if (transforming != null || sliding) return; scene.setEditMode(scene.editMode() == com.threedjava.scene.EditMode.OBJECT ? com.threedjava.scene.EditMode.EDIT : com.threedjava.scene.EditMode.OBJECT); repaint(); onChange.run(); });
+        bind(root, "1", () -> { if (transforming != null || sliding) return; scene.setEditMode(com.threedjava.scene.EditMode.EDIT); scene.setElementMode(com.threedjava.scene.ElementMode.VERTEX); repaint(); onChange.run(); });
+        bind(root, "2", () -> { if (transforming != null || sliding) return; scene.setEditMode(com.threedjava.scene.EditMode.EDIT); scene.setElementMode(com.threedjava.scene.ElementMode.EDGE); repaint(); onChange.run(); });
+        bind(root, "3", () -> { if (transforming != null || sliding) return; scene.setEditMode(com.threedjava.scene.EditMode.EDIT); scene.setElementMode(com.threedjava.scene.ElementMode.FACE); repaint(); onChange.run(); });
         bind(root, "F", () -> frameAll());
         bind(root, "HOME", () -> frameAll());
         bind(root, "PERIOD", () -> frameSelected());
