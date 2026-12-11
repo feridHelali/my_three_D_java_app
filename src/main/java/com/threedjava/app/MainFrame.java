@@ -414,8 +414,8 @@ public final class MainFrame extends JFrame {
         }));
         objectMenu.add(objOrigin);
         JMenu objShade = new JMenu("Shading");
-        objShade.add(item("Smooth", 0, 0, e -> { SceneObject o=scene.active(); if(o!=null){ o.smoothShading=true; viewportPanel.repaint(); refreshProps(); } }));
-        objShade.add(item("Flat", 0, 0, e -> { SceneObject o=scene.active(); if(o!=null){ o.smoothShading=false; viewportPanel.repaint(); refreshProps(); } }));
+        objShade.add(item("Smooth", 0, 0, e -> { SceneObject o=scene.active(); if(o==null) return; final boolean old=o.smoothShading; commandStack.execute(new com.threedjava.edit.Command(){ public void execute(){ o.smoothShading=true; viewportPanel.repaint(); refreshProps(); } public void undo(){ o.smoothShading=old; viewportPanel.repaint(); refreshProps(); } public String name(){ return "Shade Smooth"; } }); }));
+        objShade.add(item("Flat", 0, 0, e -> { SceneObject o=scene.active(); if(o==null) return; final boolean old=o.smoothShading; commandStack.execute(new com.threedjava.edit.Command(){ public void execute(){ o.smoothShading=false; viewportPanel.repaint(); refreshProps(); } public void undo(){ o.smoothShading=old; viewportPanel.repaint(); refreshProps(); } public String name(){ return "Shade Flat"; } }); }));
         objectMenu.add(objShade);
         JMenu objVis = new JMenu("Visibility");
         objVis.add(item("Hide Selected (H)", 0, 0, e -> hideSelected()));
@@ -624,9 +624,9 @@ public final class MainFrame extends JFrame {
         view.add(viewSnap);
 
         JMenu viewShading = new JMenu("Shading");
-        viewShading.add(item("Shade Smooth (Active)", 0, 0, e -> { SceneObject o=scene.active(); if(o!=null){ o.smoothShading=true; viewportPanel.repaint(); refreshProps(); } }));
-        viewShading.add(item("Shade Flat (Active)", 0, 0, e -> { SceneObject o=scene.active(); if(o!=null){ o.smoothShading=false; viewportPanel.repaint(); refreshProps(); } }));
-        viewShading.add(item("Toggle Object Smooth Shading", 0, 0, e -> { SceneObject o = scene.active(); if (o!=null){ o.smoothShading=!o.smoothShading; viewportPanel.repaint(); refreshProps(); } }));
+        viewShading.add(item("Shade Smooth (Active)", 0, 0, e -> { SceneObject o=scene.active(); if(o==null) return; final boolean old=o.smoothShading; commandStack.execute(new com.threedjava.edit.Command(){ public void execute(){ o.smoothShading=true; viewportPanel.repaint(); refreshProps(); } public void undo(){ o.smoothShading=old; viewportPanel.repaint(); refreshProps(); } public String name(){ return "Shade Smooth"; } }); }));
+        viewShading.add(item("Shade Flat (Active)", 0, 0, e -> { SceneObject o=scene.active(); if(o==null) return; final boolean old=o.smoothShading; commandStack.execute(new com.threedjava.edit.Command(){ public void execute(){ o.smoothShading=false; viewportPanel.repaint(); refreshProps(); } public void undo(){ o.smoothShading=old; viewportPanel.repaint(); refreshProps(); } public String name(){ return "Shade Flat"; } }); }));
+        viewShading.add(item("Toggle Object Smooth Shading", 0, 0, e -> { SceneObject o = scene.active(); if(o==null) return; final boolean old=o.smoothShading; commandStack.execute(new com.threedjava.edit.Command(){ public void execute(){ o.smoothShading=!old; viewportPanel.repaint(); refreshProps(); } public void undo(){ o.smoothShading=old; viewportPanel.repaint(); refreshProps(); } public String name(){ return "Toggle Smooth Shading"; } }); }));
         viewShading.add(item("Toggle Smooth/Flat Shading (Global)", 0, 0, e -> { viewportPanel.renderer().style.smoothShading = !viewportPanel.renderer().style.smoothShading; viewportPanel.repaint(); }));
         viewShading.addSeparator();
         viewShading.add(item("Set Material Color...", 0, 0, e -> {
@@ -800,8 +800,8 @@ public final class MainFrame extends JFrame {
         actions.put("Object: Duplicate", this::duplicateSelected);
         actions.put("Object: Delete", this::deleteSelected);
         actions.put("Object: Join Selected", this::joinSelected);
-        actions.put("Object: Shade Smooth", () -> { SceneObject o=scene.active(); if(o!=null){o.smoothShading=true; viewportPanel.repaint(); refreshOutliner();}});
-        actions.put("Object: Shade Flat", () -> { SceneObject o=scene.active(); if(o!=null){o.smoothShading=false; viewportPanel.repaint(); refreshOutliner();}});
+        actions.put("Object: Shade Smooth", () -> { SceneObject o=scene.active(); if(o==null) return; final boolean old=o.smoothShading; commandStack.execute(new com.threedjava.edit.Command(){ public void execute(){ o.smoothShading=true; viewportPanel.repaint(); refreshOutliner(); } public void undo(){ o.smoothShading=old; viewportPanel.repaint(); refreshOutliner(); } public String name(){ return "Shade Smooth"; } }); });
+        actions.put("Object: Shade Flat", () -> { SceneObject o=scene.active(); if(o==null) return; final boolean old=o.smoothShading; commandStack.execute(new com.threedjava.edit.Command(){ public void execute(){ o.smoothShading=false; viewportPanel.repaint(); refreshOutliner(); } public void undo(){ o.smoothShading=old; viewportPanel.repaint(); refreshOutliner(); } public String name(){ return "Shade Flat"; } }); });
         actions.put("Mesh: Subdivide", () -> applyMeshOp("Subdivide", MeshOps::subdivideSelectedFaces));
         actions.put("Mesh: Triangulate", () -> applyMeshOp("Triangulate", MeshOps::triangulate));
         actions.put("Mesh: Recalculate Normals", () -> applyMeshOp("Recalculate Normals", MeshOps::recalculateNormals));
@@ -2205,7 +2205,7 @@ public final class MainFrame extends JFrame {
         javax.swing.JCheckBox orient = new javax.swing.JCheckBox("Face Orientation", viewportPanel.renderer().style.faceOrientation);
         orient.addActionListener(e -> { viewportPanel.renderer().style.faceOrientation = orient.isSelected(); viewportPanel.repaint(); });
         javax.swing.JCheckBox objWire = new javax.swing.JCheckBox("Active object wire overlay");
-        objWire.addActionListener(e -> { SceneObject o = scene.active(); if (o != null) { o.showWire = objWire.isSelected(); viewportPanel.repaint(); refreshOutliner(); } });
+        objWire.addActionListener(e -> { SceneObject o = scene.active(); if (o == null) return; final boolean old=o.showWire; final boolean val=objWire.isSelected(); if (old==val) return; commandStack.execute(new com.threedjava.edit.Command(){ public void execute(){ o.showWire=val; viewportPanel.repaint(); refreshOutliner(); refreshProps(); } public void undo(){ o.showWire=old; viewportPanel.repaint(); refreshOutliner(); refreshProps(); } public String name(){ return "Toggle Wire"; } }); });
         p.add(grid); p.add(axes); p.add(shadows); p.add(cull); p.add(origins); p.add(cursor); p.add(normals); p.add(orient); p.add(objWire);
         p.add(javax.swing.Box.createVerticalGlue());
         return p;
@@ -2265,7 +2265,7 @@ public final class MainFrame extends JFrame {
         javax.swing.JButton visBtn = new javax.swing.JButton("Toggle Visible");
         visBtn.addActionListener(e -> { SceneObject o=scene.active(); if(o==null) return; o.visible=!o.visible; refreshOutliner(); viewportPanel.repaint(); refreshProps(); });
         javax.swing.JButton wireBtn = new javax.swing.JButton("Toggle Wire Overlay");
-        wireBtn.addActionListener(e -> { SceneObject o=scene.active(); if(o==null) return; o.showWire=!o.showWire; viewportPanel.repaint(); refreshProps(); });
+        wireBtn.addActionListener(e -> { SceneObject o=scene.active(); if(o==null) return; final boolean old=o.showWire; commandStack.execute(new com.threedjava.edit.Command(){ public void execute(){ o.showWire=!old; viewportPanel.repaint(); refreshProps(); refreshOutliner(); } public void undo(){ o.showWire=old; viewportPanel.repaint(); refreshProps(); refreshOutliner(); } public String name(){ return "Toggle Wire"; } }); });
         javax.swing.JButton renameBtn = new javax.swing.JButton("Rename...");
         renameBtn.addActionListener(e -> { SceneObject o=scene.active(); if(o==null) return; String n = JOptionPane.showInputDialog(this, "Name:", o.name); if(n!=null && !n.trim().isEmpty()){ o.name=n.trim(); refreshOutliner(); refreshProps(); }});
         p.add(visBtn); p.add(wireBtn); p.add(renameBtn);
