@@ -637,6 +637,32 @@ public final class SelfTest {
         sc.drag(10, 0, 0.01, Vec3.UNIT_X, Vec3.UNIT_Y);
         check(obj.transform.scale.distance(s0) > 0.0, "scale changes scale live");
         sc.commit(stack);
+
+        // NUMERIC PREVIEW (object mode)
+        com.threedjava.scene.SceneObject obj2 = new com.threedjava.scene.SceneObject(
+                1, "cube2", com.threedjava.mesh.PrimitiveFactory.cube(2.0));
+        com.threedjava.edit.TransformSession gNum = new com.threedjava.edit.TransformSession(
+                obj2, com.threedjava.edit.TransformSession.Mode.GRAB, com.threedjava.mesh.Axis.X, false);
+        gNum.previewNumeric(2.5);
+        check(approx(obj2.transform.position.x, 2.5, 1e-9), "numeric grab preview sets X");
+        gNum.previewNumeric(1.0);
+        check(approx(obj2.transform.position.x, 1.0, 1e-9), "numeric grab preview replaces previous value");
+        gNum.cancel();
+        check(approx(obj2.transform.position.x, 0.0, 1e-9), "numeric grab cancel restores");
+
+        com.threedjava.edit.TransformSession sNum = new com.threedjava.edit.TransformSession(
+                obj2, com.threedjava.edit.TransformSession.Mode.SCALE, null, false);
+        sNum.previewNumeric(2.0);
+        check(approx(obj2.transform.scale.x, 2.0, 1e-9) && approx(obj2.transform.scale.y, 2.0, 1e-9), "numeric scale preview uniform");
+        sNum.cancel();
+        check(approx(obj2.transform.scale.x, 1.0, 1e-9), "numeric scale cancel restores");
+
+        com.threedjava.edit.TransformSession rNum = new com.threedjava.edit.TransformSession(
+                obj2, com.threedjava.edit.TransformSession.Mode.ROTATE, com.threedjava.mesh.Axis.Z, false);
+        rNum.previewNumeric(Math.PI / 2);
+        check(approx(obj2.transform.rotation.z, Math.PI / 2, 1e-9), "numeric rotate preview sets axis");
+        rNum.cancel();
+        check(approx(obj2.transform.rotation.z, 0.0, 1e-9), "numeric rotate cancel restores");
     }
 
     private static void testGizmoAndElements() {
