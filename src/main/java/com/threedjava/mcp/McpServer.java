@@ -370,7 +370,23 @@ public final class McpServer {
                 case "uv_project" -> { SceneObject o = find(a.getString("object", "")); if (o == null) yield toolError("object not found"); final String mode=a.getString("mode","xy").toLowerCase(); final double sc=a.getNumber("scale",1.0); execCommand(new com.threedjava.edit.MeshEditCommand(o, "UV Project", m -> { if("box".equals(mode)) MeshOps.uvProjectBox(m, sc); else MeshOps.uvProjectPlanarXY(m, sc); })); onChange.run(); yield textContent("ok"); }
                 case "fill_hole" -> { SceneObject o = find(a.getString("object", "")); if (o == null) yield toolError("object not found"); int seed = (int)a.getNumber("edge", -1); if (seed < 0) { for (com.threedjava.mesh.Edge e : o.mesh.edges()) if (e.selected && e.isBoundary()) { seed = e.id; break; } if (seed < 0) for (com.threedjava.mesh.Edge e : o.mesh.edges()) if (e.isBoundary()) { seed = e.id; break; } } if (seed < 0) yield toolError("no boundary edge found"); final int sseed=seed; final boolean[] ok={false}; execCommand(new com.threedjava.edit.MeshEditCommand(o, "Fill Hole", m -> ok[0]=MeshOps.fillHole(m, sseed))); onChange.run(); yield textContent(ok[0] ? "ok" : "no hole filled"); }
                 case "make_face" -> { SceneObject o = find(a.getString("object", "")); if (o == null) yield toolError("object not found"); final boolean[] ok={false}; execCommand(new com.threedjava.edit.MeshEditCommand(o, "Make Face", m -> ok[0]=MeshOps.makeFaceFromSelected(m))); onChange.run(); yield textContent(ok[0] ? "ok" : "need >=3 selected vertices"); }
-                case "boolean_op" -> { SceneObject target=find(a.getString("target","")); SceneObject tool=find(a.getString("tool","")); if(target==null||tool==null) yield toolError("target/tool not found"); String op=a.getString("op","union").toLowerCase(); com.threedjava.mesh.MeshOps.BooleanOp bop = switch(op){ case "difference","subtract" -> com.threedjava.mesh.MeshOps.BooleanOp.DIFFERENCE; case "intersect","intersection" -> com.threedjava.mesh.MeshOps.BooleanOp.INTERSECT; default -> com.threedjava.mesh.MeshOps.BooleanOp.UNION; }; com.threedjava.mesh.Mesh ma=target.mesh.copy(); MeshOps.applyTransform(ma,target.modelMatrix()); com.threedjava.mesh.Mesh mb=tool.mesh.copy(); MeshOps.applyTransform(mb,tool.modelMatrix()); com.threedjava.mesh.Mesh out = com.threedjava.mesh.MeshOps.booleanOp(ma, mb, bop); target.mesh = out; target.transform.position=new com.threedjava.math.Vec3(0,0,0); target.transform.rotation=new com.threedjava.math.Vec3(0,0,0); target.transform.scale=new com.threedjava.math.Vec3(1,1,1); target.mesh.rebuild(); onChange.run(); yield textContent("ok faces=" + target.mesh.faceCount()); }
+                case "boolean_op" -> {
+                    SceneObject target=find(a.getString("target","")); SceneObject tool=find(a.getString("tool","")); if(target==null||tool==null) yield toolError("target/tool not found");
+                    String op=a.getString("op","union").toLowerCase();
+                    com.threedjava.mesh.MeshOps.BooleanOp bop = switch(op){ case "difference","subtract" -> com.threedjava.mesh.MeshOps.BooleanOp.DIFFERENCE; case "intersect","intersection" -> com.threedjava.mesh.MeshOps.BooleanOp.INTERSECT; default -> com.threedjava.mesh.MeshOps.BooleanOp.UNION; };
+                    com.threedjava.mesh.Mesh ma=target.mesh.copy(); MeshOps.applyTransform(ma,target.modelMatrix());
+                    com.threedjava.mesh.Mesh mb=tool.mesh.copy(); MeshOps.applyTransform(mb,tool.modelMatrix());
+                    final com.threedjava.mesh.Mesh out = com.threedjava.mesh.MeshOps.booleanOp(ma, mb, bop);
+                    final com.threedjava.mesh.Mesh beforeMesh = target.mesh.copy();
+                    final com.threedjava.scene.Transform beforeT = target.transform.copy();
+                    final int[] faceCount = {out.faceCount()};
+                    execCommand(new com.threedjava.edit.Command() {
+                        public void execute(){ target.mesh = out.copy(); target.transform.position=new com.threedjava.math.Vec3(0,0,0); target.transform.rotation=new com.threedjava.math.Vec3(0,0,0); target.transform.scale=new com.threedjava.math.Vec3(1,1,1); target.mesh.rebuild(); faceCount[0]=target.mesh.faceCount(); }
+                        public void undo(){ target.mesh = beforeMesh.copy(); target.transform.copyFrom(beforeT); target.mesh.rebuild(); }
+                        public String name(){ return "Boolean"; }
+                    });
+                    onChange.run(); yield textContent("ok faces=" + faceCount[0]);
+                }
                 case "delete_selected_elements" -> { SceneObject o = find(a.getString("object", "")); if (o == null) yield toolError("object not found"); execCommand(new com.threedjava.edit.MeshEditCommand(o, "Delete Selected", m -> { MeshOps.deleteSelectedFaces(m); MeshOps.deleteSelectedVertices(m); })); onChange.run(); yield textContent("ok"); }
                 case "select" -> { scene.clearSelection(); SceneObject o = find(a.getString("object", "")); if (o != null) { o.selected = true; scene.setActive(o); } yield textContent("ok"); }
                 case "select_all" -> { if (scene.editMode()==com.threedjava.scene.EditMode.EDIT) { SceneObject o=scene.active(); if(o!=null){ for(var v:o.mesh.vertices()) v.selected=true; for(var e:o.mesh.edges()) e.selected=true; for(var f:o.mesh.faces()) f.selected=true; } } else { for(SceneObject o: scene.objects()) o.selected=true; } yield textContent("ok"); }
@@ -409,30 +425,85 @@ public final class McpServer {
                     java.util.List<SceneObject> sel = scene.selectedObjects();
                     if (sel.size() < 2) yield toolError("select at least 2 objects");
                     SceneObject target = scene.active() != null && sel.contains(scene.active()) ? scene.active() : sel.get(0);
+                    final SceneObject tgt = target;
+                    final java.util.List<SceneObject> removed = new java.util.ArrayList<>();
+                    for (SceneObject so : sel) if (so != tgt) removed.add(so);
+                    final com.threedjava.mesh.Mesh beforeMesh = tgt.mesh.copy();
+                    final com.threedjava.scene.Transform beforeT = tgt.transform.copy();
                     com.threedjava.mesh.Mesh merged = new com.threedjava.mesh.Mesh();
                     for (SceneObject so : sel) { com.threedjava.mesh.Mesh copy = so.mesh.copy(); MeshOps.applyTransform(copy, so.modelMatrix()); MeshOps.merge(merged, copy); }
-                    target.mesh = merged; target.mesh.rebuild();
-                    target.transform.position = new com.threedjava.math.Vec3(0,0,0); target.transform.rotation = new com.threedjava.math.Vec3(0,0,0); target.transform.scale = new com.threedjava.math.Vec3(1,1,1);
-                    for (SceneObject so : sel) if (so != target) scene.remove(so);
-                    scene.clearSelection(); target.selected=true; scene.setActive(target);
+                    merged.rebuild();
+                    final com.threedjava.mesh.Mesh afterMesh = merged;
+                    execCommand(new com.threedjava.edit.Command() {
+                        public void execute() {
+                            tgt.mesh = afterMesh.copy(); tgt.mesh.rebuild();
+                            tgt.transform.position = new com.threedjava.math.Vec3(0,0,0); tgt.transform.rotation = new com.threedjava.math.Vec3(0,0,0); tgt.transform.scale = new com.threedjava.math.Vec3(1,1,1);
+                            for (SceneObject so : removed) scene.remove(so);
+                            scene.clearSelection(); tgt.selected=true; scene.setActive(tgt);
+                        }
+                        public void undo() {
+                            tgt.mesh = beforeMesh.copy(); tgt.mesh.rebuild();
+                            tgt.transform.copyFrom(beforeT);
+                            for (SceneObject so : removed) scene.add(so);
+                            scene.clearSelection(); tgt.selected=true; scene.setActive(tgt);
+                        }
+                        public String name(){ return "Join Objects"; }
+                    });
+                    onChange.run();
                     yield textContent("ok " + target.name);
                 }
                 case "separate_selected" -> {
                     SceneObject o = a.getString("object","").isEmpty() ? scene.active() : find(a.getString("object",""));
                     if (o==null) yield toolError("object not found");
-                    com.threedjava.mesh.Mesh part = MeshOps.separateSelectedFaces(o.mesh);
-                    if (part.faceCount() == 0) yield toolError("no selected faces to separate");
-                    SceneObject added = scene.addMesh(o.name + "_part", part);
-                    yield textContent("ok " + added.name);
+                    final com.threedjava.mesh.Mesh before = o.mesh.copy();
+                    final com.threedjava.mesh.Mesh[] partHolder = new com.threedjava.mesh.Mesh[1];
+                    final SceneObject[] added = new SceneObject[1];
+                    // probe
+                    com.threedjava.mesh.Mesh probe = o.mesh.copy();
+                    partHolder[0] = MeshOps.separateSelectedFaces(probe);
+                    if (partHolder[0].faceCount() == 0) yield toolError("no selected faces to separate");
+                    final com.threedjava.mesh.Mesh afterOrig = probe;
+                    final com.threedjava.mesh.Mesh part = partHolder[0];
+                    execCommand(new com.threedjava.edit.Command() {
+                        public void execute() {
+                            o.mesh = afterOrig.copy(); o.mesh.rebuild();
+                            if (added[0] == null) added[0] = scene.addMesh(o.name + "_part", part.copy());
+                            else { added[0].mesh = part.copy(); scene.add(added[0]); }
+                        }
+                        public void undo() {
+                            if (added[0] != null) scene.remove(added[0]);
+                            o.mesh = before.copy(); o.mesh.rebuild();
+                        }
+                        public String name(){ return "Separate Selected"; }
+                    });
+                    onChange.run();
+                    yield textContent("ok " + (added[0] == null ? (o.name + "_part") : added[0].name));
                 }
                 case "separate_loose_parts" -> {
                     SceneObject o = a.getString("object","").isEmpty() ? scene.active() : find(a.getString("object",""));
                     if (o==null) yield toolError("object not found");
-                    java.util.List<com.threedjava.mesh.Mesh> parts = MeshOps.separateLooseParts(o.mesh);
-                    if (parts.size() <= 1) yield textContent("ok parts=1");
-                    o.mesh = parts.get(0); o.mesh.rebuild();
-                    int made=0; for(int i=1;i<parts.size();i++){ scene.addMesh(o.name+"_part"+i, parts.get(i)); made++; }
-                    yield textContent("ok parts=" + parts.size() + " created=" + made);
+                    final com.threedjava.mesh.Mesh before = o.mesh.copy();
+                    java.util.List<com.threedjava.mesh.Mesh> parts = MeshOps.separateLooseParts(o.mesh.copy());
+                    if (parts.size() <= 1) { o.mesh = before; yield textContent("ok parts=1"); }
+                    final java.util.List<com.threedjava.mesh.Mesh> finalParts = parts;
+                    final java.util.List<SceneObject> created = new java.util.ArrayList<>();
+                    execCommand(new com.threedjava.edit.Command() {
+                        public void execute() {
+                            o.mesh = finalParts.get(0).copy(); o.mesh.rebuild();
+                            if (created.isEmpty()) {
+                                for(int i=1;i<finalParts.size();i++) created.add(scene.addMesh(o.name+"_part"+i, finalParts.get(i).copy()));
+                            } else {
+                                for (SceneObject c : created) { scene.add(c); }
+                            }
+                        }
+                        public void undo() {
+                            for (SceneObject c : created) scene.remove(c);
+                            o.mesh = before.copy(); o.mesh.rebuild();
+                        }
+                        public String name(){ return "Separate Loose Parts"; }
+                    });
+                    onChange.run();
+                    yield textContent("ok parts=" + finalParts.size() + " created=" + created.size());
                 }
                 case "set_render_mode" -> { renderMode = a.getString("mode","WIREFRAME").toUpperCase(); yield textContent("ok " + renderMode); }
                 case "get_view_settings" -> textContent("renderMode=" + renderMode + " solidWireOverlay=" + renderStyle.solidWireOverlay + " grid=" + renderStyle.grid + " axes=" + renderStyle.axes + " shadows=" + renderStyle.shadows + " backfaceCulling=" + renderStyle.backfaceCulling + " showOrigins=" + renderStyle.showOrigins + " show3dCursor=" + renderStyle.show3dCursor + " showNormals=" + renderStyle.showNormals + " faceOrientation=" + renderStyle.faceOrientation);
