@@ -793,6 +793,25 @@ public final class MeshOps {
         if (ta.faceCount() == 0) return op == BooleanOp.UNION ? tb : ta.copy();
         if (tb.faceCount() == 0) return ta.copy();
         triangulate(ta); triangulate(tb);
+        // disjoint fast path
+        com.threedjava.math.Bounds ba = ta.bounds();
+        com.threedjava.math.Bounds bb = tb.bounds();
+        boolean overlaps = ba.max().x >= bb.min().x - 1e-9 && ba.min().x <= bb.max().x + 1e-9
+                && ba.max().y >= bb.min().y - 1e-9 && ba.min().y <= bb.max().y + 1e-9
+                && ba.max().z >= bb.min().z - 1e-9 && ba.min().z <= bb.max().z + 1e-9;
+        if (!overlaps) {
+            if (op == BooleanOp.UNION) {
+                Mesh merged = ta.copy();
+                int base = merged.vertexCount();
+                for (int i = 0; i < tb.vertexCount(); i++) { com.threedjava.mesh.Vertex v = tb.vertex(i); merged.addVertex(v.position.x, v.position.y, v.position.z); com.threedjava.mesh.Vertex nv = merged.vertex(merged.vertexCount()-1); nv.u=v.u; nv.v=v.v; nv.normal=v.normal; }
+                for (Face f : tb.faces()) { int[] ids = new int[f.verts.length]; for (int i=0;i<f.verts.length;i++) ids[i]=base+f.verts[i]; merged.addFace(ids); }
+                merged.rebuild(); return merged;
+            } else if (op == BooleanOp.DIFFERENCE) {
+                return ta.copy();
+            } else {
+                return new Mesh(); // INTERSECT
+            }
+        }
         // MVP face-split pass: split faces by the other mesh's planes for better classification
         int maxFaces = 4000;
         if (ta.faceCount() * tb.faceCount() <= 20000) {
