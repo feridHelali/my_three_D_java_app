@@ -318,6 +318,48 @@ public final class TransformSession {
         return new Vec3(Math.round(v.x / inc) * inc, Math.round(v.y / inc) * inc, Math.round(v.z / inc) * inc);
     }
 
+    // ---------------------------------------------------------------- numeric preview
+
+    /**
+     * Live-preview a numeric value (Blender-like). Resets to the original state then applies
+     * the value. For GRAB value is distance along axis; for ROTATE degrees; for SCALE factor.
+     * Object-mode only (element-mode numeric uses command path).
+     */
+    public void previewNumeric(double value) {
+        if (elementMode) return;
+        object.transform.copyFrom(before);
+        switch (mode) {
+            case GRAB -> {
+                if (axis == null) return; // ambiguous without axis
+                Vec3 a = axisVector();
+                object.transform.position = before.position.add(a.mul(value));
+            }
+            case ROTATE -> {
+                double rad = value; // numeric input is in radians (matches existing behavior)
+                if (axis != null) {
+                    Vec3 delta = rotation.eulerDeltaForAxis(axis, rad);
+                    // keep orientation consistent with drag behavior
+                    object.transform.rotation = before.rotation.add(delta);
+                } else {
+                    // default: rotate around Z (matches drag default)
+                    object.transform.rotation = before.rotation.add(new Vec3(0, 0, rad));
+                }
+            }
+            case SCALE -> {
+                double f = value;
+                if (axis == null) {
+                    object.transform.scale = new Vec3(before.scale.x * f, before.scale.y * f, before.scale.z * f);
+                } else {
+                    object.transform.scale = switch (axis) {
+                        case X -> new Vec3(before.scale.x * f, before.scale.y, before.scale.z);
+                        case Y -> new Vec3(before.scale.x, before.scale.y * f, before.scale.z);
+                        case Z -> new Vec3(before.scale.x, before.scale.y, before.scale.z * f);
+                    };
+                }
+            }
+        }
+    }
+
     // ---------------------------------------------------------------- finish
 
     /** Commits the transform. Returns the committed command, or null if nothing changed. */

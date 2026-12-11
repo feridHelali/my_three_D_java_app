@@ -253,10 +253,13 @@ public final class ViewportPanel extends JPanel {
                     if (sliding && numericInput.length() > 0) {
                         try { slideFactor = Double.parseDouble(numericInput.toString()); if (slideObject!=null && slideBefore!=null){ slideObject.mesh = slideBefore.copy(); final double f=slideFactor; com.threedjava.mesh.MeshOps.edgeSlideSelected(slideObject.mesh, f); slideObject.mesh.rebuild(); repaint(); onChange.run(); } } catch (Exception ignored) { repaint(); onChange.run(); }
                     } else {
+                        previewNumericIfPossible();
                         repaint(); onChange.run();
                     }
                 } else if (c == '\b') {
                     if (numericInput.length() > 0) numericInput.setLength(numericInput.length()-1);
+                    if (sliding) { /* handled by bind backspace too */ }
+                    previewNumericIfPossible();
                     repaint(); onChange.run();
                 } else if (c == '\n' || c == '\r') {
                     if (sliding) {
@@ -302,12 +305,25 @@ public final class ViewportPanel extends JPanel {
             commitTransformWithAutoKey();
         });
         bind(root, "BACK_SPACE", () -> {
-            if ((transforming == null && !sliding) || numericInput.length() == 0) return;
-            numericInput.setLength(numericInput.length() - 1);
-            if (sliding && numericInput.length() > 0) {
-                try { slideFactor = Double.parseDouble(numericInput.toString()); if (slideObject!=null && slideBefore!=null){ slideObject.mesh = slideBefore.copy(); final double f=slideFactor; com.threedjava.mesh.MeshOps.edgeSlideSelected(slideObject.mesh, f); slideObject.mesh.rebuild(); } } catch (Exception ignored) {}
+            if ((transforming != null || sliding) && numericInput.length() > 0) {
+                numericInput.setLength(numericInput.length() - 1);
+                if (sliding) {
+                    if (slideObject != null && slideBefore != null) {
+                        slideObject.mesh = slideBefore.copy();
+                        if (numericInput.length() > 0) {
+                            try { slideFactor = Double.parseDouble(numericInput.toString()); } catch (Exception ignored) {}
+                        }
+                        final double f = slideFactor;
+                        com.threedjava.mesh.MeshOps.edgeSlideSelected(slideObject.mesh, f);
+                        slideObject.mesh.rebuild();
+                    }
+                } else {
+                    previewNumericIfPossible();
+                }
+                repaint(); onChange.run();
+                return;
             }
-            repaint();
+            deleteSelected();
         });
         bind(root, "ESCAPE", this::cancelTransform);
         // edit mode / element modes
@@ -321,7 +337,6 @@ public final class ViewportPanel extends JPanel {
         bind(root, "DECIMAL", () -> frameSelected());
         bind(root, "shift C", () -> { scene.cursor().cursorToOrigin(); repaint(); onChange.run(); });
         bind(root, "DELETE", () -> deleteSelected());
-        bind(root, "BACK_SPACE", () -> deleteSelected());
         bind(root, "K", () -> { knifeMode = !knifeMode; knifeDragging = false; knifeAxis = null; repaint(); });
         bind(root, "I", () -> insetSelectedFaces());
         bind(root, "ctrl R", () -> loopCutSelectedEdge());
@@ -545,6 +560,7 @@ public final class ViewportPanel extends JPanel {
         if (transforming != null) {
             // Blender-like: pressing the same axis toggles constraint off
             transforming.setAxis(transforming.axis() == axis ? null : axis);
+            previewNumericIfPossible();
             repaint(); onChange.run();
             return;
         }
@@ -744,6 +760,17 @@ public final class ViewportPanel extends JPanel {
         repaint(); onChange.run();
     }
 
+    private void previewNumericIfPossible() {
+        if (transforming == null || numericInput.length() == 0) return;
+        if (transforming.elementMode()) return; // element mode uses commit-time command path
+        try {
+            double v = Double.parseDouble(numericInput.toString());
+            transforming.previewNumeric(v);
+        } catch (NumberFormatException ignored) {
+            // partial input like "-" or "." - ignore
+        }
+    }
+
     private void applyNumericTransform() {
         if (transforming == null) return;
         if (numericInput.length() == 0) return;
@@ -805,29 +832,8 @@ public final class ViewportPanel extends JPanel {
                 }
                 numericInput.setLength(0); return;
             }
-            if (mode == com.threedjava.edit.TransformSession.Mode.GRAB) {
-                com.threedjava.math.Vec3 d = com.threedjava.math.Vec3.ZERO;
-                if (axis == com.threedjava.mesh.Axis.X) d = new com.threedjava.math.Vec3(v,0,0);
-                else if (axis == com.threedjava.mesh.Axis.Y) d = new com.threedjava.math.Vec3(0,v,0);
-                else if (axis == com.threedjava.mesh.Axis.Z) d = new com.threedjava.math.Vec3(0,0,v);
-                else { numericInput.setLength(0); return; }
-                transforming.object().transform.position = transforming.before().position.add(d);
-            } else if (mode == com.threedjava.edit.TransformSession.Mode.ROTATE) {
-                com.threedjava.math.Vec3 d = new com.threedjava.math.Vec3(0,0,v);
-                if (axis == com.threedjava.mesh.Axis.X) d = new com.threedjava.math.Vec3(v,0,0);
-                else if (axis == com.threedjava.mesh.Axis.Y) d = new com.threedjava.math.Vec3(0,v,0);
-                else if (axis == com.threedjava.mesh.Axis.Z) d = new com.threedjava.math.Vec3(0,0,v);
-                transforming.object().transform.rotation = transforming.before().rotation.add(d);
-            } else if (mode == com.threedjava.edit.TransformSession.Mode.SCALE) {
-                com.threedjava.math.Vec3 s = new com.threedjava.math.Vec3(v,v,v);
-                if (axis == com.threedjava.mesh.Axis.X) s = new com.threedjava.math.Vec3(v,1,1);
-                else if (axis == com.threedjava.mesh.Axis.Y) s = new com.threedjava.math.Vec3(1,v,1);
-                else if (axis == com.threedjava.mesh.Axis.Z) s = new com.threedjava.math.Vec3(1,1,v);
-                transforming.object().transform.scale = new com.threedjava.math.Vec3(
-                        transforming.before().scale.x * s.x,
-                        transforming.before().scale.y * s.y,
-                        transforming.before().scale.z * s.z);
-            }
+            // Object-mode: live preview already applied; commit the session.
+            previewNumericIfPossible();
             Command cmd = transforming.buildCommand();
             SceneObject tobj = transforming.object();
             boolean wasObjectTransform = transforming.isObjectTransform();
