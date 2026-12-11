@@ -647,8 +647,11 @@ public final class ViewportPanel extends JPanel {
         if (obj == null) return;
         if (scene.editMode() == com.threedjava.scene.EditMode.EDIT) {
             String[] opts = {"Vertices", "Faces", "Edges (dissolve)", "Cancel"};
+            String def = opts[0];
+            if (scene.elementMode() == com.threedjava.scene.ElementMode.FACE) def = opts[1];
+            else if (scene.elementMode() == com.threedjava.scene.ElementMode.EDGE) def = opts[2];
             int choice = javax.swing.JOptionPane.showOptionDialog(this, "Delete selected:", "Delete",
-                    javax.swing.JOptionPane.DEFAULT_OPTION, javax.swing.JOptionPane.PLAIN_MESSAGE, null, opts, opts[0]);
+                    javax.swing.JOptionPane.DEFAULT_OPTION, javax.swing.JOptionPane.PLAIN_MESSAGE, null, opts, def);
             if (choice == 0) execute(new com.threedjava.edit.MeshEditCommand(obj, "Delete Vertices", m -> com.threedjava.mesh.MeshOps.deleteSelectedVertices(m)));
             else if (choice == 1) execute(new com.threedjava.edit.MeshEditCommand(obj, "Delete Faces", m -> com.threedjava.mesh.MeshOps.deleteSelectedFaces(m)));
             else if (choice == 2) execute(new com.threedjava.edit.MeshEditCommand(obj, "Delete Edges", m -> com.threedjava.mesh.MeshOps.deleteSelectedEdges(m)));
