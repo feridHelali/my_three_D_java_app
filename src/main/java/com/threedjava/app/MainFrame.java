@@ -1879,9 +1879,11 @@ public final class MainFrame extends JFrame {
         chooser.setSelectedFile(new File("scene.gltf"));
         if (chooser.showSaveDialog(this) != JFileChooser.APPROVE_OPTION) return;
         try {
-            com.threedjava.io.GltfExporter.exportScene(scene, chooser.getSelectedFile().toPath(), "scene", timelinePanel.animation);
+            java.nio.file.Path out = chooser.getSelectedFile().toPath();
+            if (!out.toString().toLowerCase().endsWith(".gltf")) out = out.resolveSibling(out.getFileName().toString() + ".gltf");
+            com.threedjava.io.GltfExporter.exportScene(scene, out, "scene", timelinePanel.animation);
             int tracks = timelinePanel.animation == null ? 0 : timelinePanel.animation.tracks().size();
-            JOptionPane.showMessageDialog(this, "Exported glTF scene (" + tracks + " animation track(s)):\n" + chooser.getSelectedFile());
+            JOptionPane.showMessageDialog(this, "Exported glTF scene (" + tracks + " animation track(s)):\n" + out);
         } catch (Exception ex) {
             JOptionPane.showMessageDialog(this, "Export failed: " + ex.getMessage(), "Error", JOptionPane.ERROR_MESSAGE);
         }
@@ -1892,9 +1894,11 @@ public final class MainFrame extends JFrame {
         chooser.setSelectedFile(new File("scene.glb"));
         if (chooser.showSaveDialog(this) != JFileChooser.APPROVE_OPTION) return;
         try {
-            com.threedjava.io.GltfExporter.exportSceneGlb(scene, chooser.getSelectedFile().toPath(), "scene", timelinePanel.animation);
+            java.nio.file.Path out = chooser.getSelectedFile().toPath();
+            if (!out.toString().toLowerCase().endsWith(".glb")) out = out.resolveSibling(out.getFileName().toString() + ".glb");
+            com.threedjava.io.GltfExporter.exportSceneGlb(scene, out, "scene", timelinePanel.animation);
             int tracks = timelinePanel.animation == null ? 0 : timelinePanel.animation.tracks().size();
-            JOptionPane.showMessageDialog(this, "Exported GLB scene (" + tracks + " animation track(s)):\n" + chooser.getSelectedFile());
+            JOptionPane.showMessageDialog(this, "Exported GLB scene (" + tracks + " animation track(s)):\n" + out);
         } catch (Exception ex) {
             JOptionPane.showMessageDialog(this, "Export failed: " + ex.getMessage(), "Error", JOptionPane.ERROR_MESSAGE);
         }
