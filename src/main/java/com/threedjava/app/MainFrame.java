@@ -1266,11 +1266,22 @@ public final class MainFrame extends JFrame {
         String[] actions = {"Toggle Enable", "Edit Params", "Remove", "Move Up", "Move Down", "Cancel"};
         int a = JOptionPane.showOptionDialog(this, "Action for " + o.modifiers.get(idx).name(), "Modifier",
                 JOptionPane.DEFAULT_OPTION, JOptionPane.PLAIN_MESSAGE, null, actions, actions[0]);
-        if (a == 0) { try { java.lang.reflect.Field f = o.modifiers.get(idx).getClass().getField("enabled"); f.setBoolean(o.modifiers.get(idx), !f.getBoolean(o.modifiers.get(idx))); } catch (Exception ignored) {} }
-        else if (a == 1) { editModifierParams(o.modifiers.get(idx)); }
-        else if (a == 2) { o.modifiers.remove(idx); }
-        else if (a == 3 && idx > 0) { o.modifiers.add(idx-1, o.modifiers.remove(idx)); }
-        else if (a == 4 && idx < o.modifiers.size()-1) { o.modifiers.add(idx+1, o.modifiers.remove(idx)); }
+        if (a == 1) { editModifierParams(o.modifiers.get(idx)); viewportPanel.repaint(); refreshOutliner(); refreshProps(); return; }
+        final byte[] before = snapshotState();
+        boolean changed = false;
+        if (a == 0) { try { java.lang.reflect.Field f = o.modifiers.get(idx).getClass().getField("enabled"); f.setBoolean(o.modifiers.get(idx), !f.getBoolean(o.modifiers.get(idx))); changed = true; } catch (Exception ignored) {} }
+        else if (a == 2) { o.modifiers.remove(idx); changed = true; }
+        else if (a == 3 && idx > 0) { o.modifiers.add(idx-1, o.modifiers.remove(idx)); changed = true; }
+        else if (a == 4 && idx < o.modifiers.size()-1) { o.modifiers.add(idx+1, o.modifiers.remove(idx)); changed = true; }
+        if (changed) {
+            final byte[] after = snapshotState();
+            restoreState(before);
+            commandStack.execute(new com.threedjava.edit.Command() {
+                public void execute(){ restoreState(after); }
+                public void undo(){ restoreState(before); }
+                public String name(){ return "Edit Modifier"; }
+            });
+        }
         viewportPanel.repaint(); refreshOutliner(); refreshProps();
     }
 
