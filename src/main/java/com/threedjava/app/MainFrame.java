@@ -2499,9 +2499,15 @@ public final class MainFrame extends JFrame {
                 o.transform.rotation.x, o.transform.rotation.y, o.transform.rotation.z,
                 o.transform.scale.x, o.transform.scale.y, o.transform.scale.z));
         java.util.function.DoubleFunction<String> fmt = v -> String.format(java.util.Locale.ROOT, "%.4f", v);
-        propPX.setText(fmt.apply(o.transform.position.x)); propPY.setText(fmt.apply(o.transform.position.y)); propPZ.setText(fmt.apply(o.transform.position.z));
-        propRX.setText(fmt.apply(o.transform.rotation.x)); propRY.setText(fmt.apply(o.transform.rotation.y)); propRZ.setText(fmt.apply(o.transform.rotation.z));
-        propSX.setText(fmt.apply(o.transform.scale.x)); propSY.setText(fmt.apply(o.transform.scale.y)); propSZ.setText(fmt.apply(o.transform.scale.z));
+        if (!propPX.isFocusOwner()) propPX.setText(fmt.apply(o.transform.position.x));
+        if (!propPY.isFocusOwner()) propPY.setText(fmt.apply(o.transform.position.y));
+        if (!propPZ.isFocusOwner()) propPZ.setText(fmt.apply(o.transform.position.z));
+        if (!propRX.isFocusOwner()) propRX.setText(fmt.apply(o.transform.rotation.x));
+        if (!propRY.isFocusOwner()) propRY.setText(fmt.apply(o.transform.rotation.y));
+        if (!propRZ.isFocusOwner()) propRZ.setText(fmt.apply(o.transform.rotation.z));
+        if (!propSX.isFocusOwner()) propSX.setText(fmt.apply(o.transform.scale.x));
+        if (!propSY.isFocusOwner()) propSY.setText(fmt.apply(o.transform.scale.y));
+        if (!propSZ.isFocusOwner()) propSZ.setText(fmt.apply(o.transform.scale.z));
         propVerts.setText("V:" + o.mesh.vertexCount() + " E:" + o.mesh.edgeCount() + " F:" + o.mesh.faceCount());
         com.threedjava.math.Vec3 a = o.material.albedo;
         propMat.setText(String.format("Material RGB: %.2f %.2f %.2f  M:%.2f R:%.2f", a.x, a.y, a.z, o.material.metallic, o.material.roughness));
