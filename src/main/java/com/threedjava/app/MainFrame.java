@@ -1678,7 +1678,19 @@ public final class MainFrame extends JFrame {
                 return;
             }
         }
-        viewportPanel.execute(new RemoveObjectCommand(scene, obj));
+        java.util.List<SceneObject> targets = scene.selectedObjects();
+        if (targets.isEmpty() && obj != null) targets = java.util.List.of(obj);
+        if (targets.isEmpty()) return;
+        if (targets.size() == 1) {
+            viewportPanel.execute(new RemoveObjectCommand(scene, targets.get(0)));
+            return;
+        }
+        final java.util.List<SceneObject> toDelete = new java.util.ArrayList<>(targets);
+        viewportPanel.execute(new com.threedjava.edit.Command() {
+            public String name(){ return "Delete Objects"; }
+            public void execute(){ for (SceneObject o : toDelete) scene.remove(o); refreshOutliner(); }
+            public void undo(){ for (SceneObject o : toDelete) if (!scene.objects().contains(o)) scene.add(o); refreshOutliner(); }
+        });
     }
 
     private static int firstFace(com.threedjava.mesh.Mesh m) {
