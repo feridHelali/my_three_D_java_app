@@ -781,12 +781,17 @@ public final class ViewportPanel extends JPanel {
     }
 
     private void previewNumericIfPossible() {
-        if (transforming == null || numericInput.length() == 0) return;
+        if (transforming == null) return;
+        if (numericInput.length() == 0) {
+            transforming.resetPreview();
+            return;
+        }
         try {
             double v = Double.parseDouble(numericInput.toString());
             transforming.previewNumeric(v);
         } catch (NumberFormatException ignored) {
-            // partial input like "-" or "." - ignore
+            // partial input like "-" or "." - reset to original state
+            transforming.resetPreview();
         }
     }
 

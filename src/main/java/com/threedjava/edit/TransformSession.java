@@ -318,6 +318,16 @@ public final class TransformSession {
         return new Vec3(Math.round(v.x / inc) * inc, Math.round(v.y / inc) * inc, Math.round(v.z / inc) * inc);
     }
 
+    /** Restore original state without ending the session (used when numeric buffer becomes empty). */
+    public void resetPreview() {
+        if (elementMode) {
+            for (int i = 0; i < object.mesh.vertexCount() && i < allBeforeLocal.length; i++) object.mesh.vertex(i).position = allBeforeLocal[i];
+            object.mesh.rebuild();
+        } else {
+            object.transform.copyFrom(before);
+        }
+    }
+
     // ---------------------------------------------------------------- numeric preview
 
     /**
