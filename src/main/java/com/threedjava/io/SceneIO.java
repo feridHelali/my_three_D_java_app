@@ -61,7 +61,10 @@ public final class SceneIO {
                     String tex = o.material.texturePath == null ? "-" : o.material.texturePath.replace("\\", "/").replace(" ", "%20");
                     w.write("material " + o.material.albedo.x + " " + o.material.albedo.y + " " + o.material.albedo.z + " " + tex + " " + o.material.metallic + " " + o.material.roughness + "\n");
                 }
-                Mesh m = o.mesh; m.rebuild();
+                // Serialization only needs positions/UVs and face vertex ids, so do
+                // not rebuild topology here: Mesh.edges() rebuilds lazily from the
+                // render thread, and two concurrent rebuilds corrupt the edge list.
+                Mesh m = o.mesh;
                 w.write("mesh " + m.vertexCount() + " " + m.faceCount() + "\n");
                 for (Vertex v : m.vertices()) {
                     if (v.hasUv()) w.write("v " + v.position.x + " " + v.position.y + " " + v.position.z + " " + v.u + " " + v.v + "\n");

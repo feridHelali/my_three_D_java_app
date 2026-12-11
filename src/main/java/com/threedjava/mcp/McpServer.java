@@ -61,6 +61,24 @@ public final class McpServer {
         r.run();
     }
 
+    /**
+     * Apply a frame and render it on the UI thread. WireframeRenderer rebuilds
+     * mesh topology while drawing, so an offscreen render on the MCP thread must
+     * never overlap the viewport repaint (or two rebuilds corrupt the edge list).
+     */
+    private java.awt.image.BufferedImage renderFrameOnEdt(com.threedjava.render.WireframeRenderer r, int w, int h, int frame) {
+        final java.awt.image.BufferedImage[] out = new java.awt.image.BufferedImage[1];
+        runUi(() -> {
+            animation.setCurrentFrame(frame);
+            if (!solarBodies.isEmpty()) com.threedjava.demo.SolarSystemDemo.applyFrame(solarBodies, frame, animation.frameCount);
+            animation.applyCurrentToScene(scene);
+            SceneObject act = scene.active();
+            if (act != null && !animation.hasTrack(act.name) && !animation.keyframes().isEmpty()) animation.applyCurrentTo(act);
+            out[0] = com.threedjava.render.FrameRenderer.render(scene, r, w, h);
+        });
+        return out[0];
+    }
+
     private void execCommand(com.threedjava.edit.Command cmd) {
         if (cmd == null) return;
         runUi(() -> {
@@ -317,8 +335,8 @@ public final class McpServer {
         tools.add(tool("origin_to_geometry", "Move object origin to mesh bounds center (keeps world position)", schema(Map.of("object", prop("string","")))));
         tools.add(tool("origin_to_cursor", "Move object origin to scene cursor (keeps world position)", schema(Map.of("object", prop("string","")))));
         tools.add(tool("bake_solar_system", "Bake solar system demo motion into per-object keyframes", schema(Map.of("step", prop("integer","frame step (default auto)")))));
-        tools.add(tool("render_png", "Render current frame to PNG file", schema(Map.of("path", prop("string", "output png path"), "width", prop("integer",""), "height", prop("integer","")))));
-        tools.add(tool("viewport_screenshot", "Render current viewport frame to PNG (alias of render_png; defaults to /tmp/opencode/viewport.png)", schema(Map.of("path", prop("string", "output png path"), "width", prop("integer",""), "height", prop("integer","")))));
+        tools.add(tool("render_png", "Render a frame to PNG file (defaults to current frame)", schema(Map.of("path", prop("string", "output png path"), "width", prop("integer",""), "height", prop("integer",""), "frame", prop("integer","default current frame; applied atomically with the render")))));
+        tools.add(tool("viewport_screenshot", "Render a viewport frame to PNG (alias of render_png; defaults to /tmp/opencode/viewport.png)", schema(Map.of("path", prop("string", "output png path"), "width", prop("integer",""), "height", prop("integer",""), "frame", prop("integer","default current frame; applied atomically with the render")))));
         tools.add(tool("render_png_sequence", "Render scene frames to PNG sequence folder", schema(Map.of("path", prop("string", "output dir"), "start", prop("integer",""), "end", prop("integer",""), "width", prop("integer",""), "height", prop("integer","")))));
         tools.add(tool("render_mp4", "Render scene to MP4 via ffmpeg (fallback: PNGs)", schema(Map.of("path", prop("string", "output mp4"), "start", prop("integer",""), "end", prop("integer",""), "width", prop("integer",""), "height", prop("integer","")))));
         tools.add(tool("set_camera", "Set camera (distance/yaw/pitch/target)", schema(Map.of("distance", prop("number",""), "yaw", prop("number",""), "pitch", prop("number",""), "tx", prop("number",""), "ty", prop("number",""), "tz", prop("number","")))));
@@ -695,7 +713,7 @@ public final class McpServer {
                 case "add_keyframe" -> { SceneObject o = find(a.getString("object","")); if (o==null) yield toolError("object not found"); int f = (int)a.getNumber("frame", animation.currentFrame); execCommand(com.threedjava.edit.InsertKeyframeCommand.capture(animation, o.name, f, o.transform)); onChange.run(); yield textContent("ok"); }
                 case "delete_keyframe" -> { SceneObject o = find(a.getString("object","")); if (o==null) yield toolError("object not found"); int f = (int)a.getNumber("frame", animation.currentFrame); execCommand(new com.threedjava.edit.DeleteKeyframeCommand(animation, o.name, f)); onChange.run(); yield textContent("ok"); }
                 case "clear_markers" -> { execCommand(new com.threedjava.edit.ClearMarkersCommand(animation)); onChange.run(); yield textContent("ok"); }
-                case "set_frame" -> { animation.setCurrentFrame((int)a.getNumber("frame",0)); if (!solarBodies.isEmpty()) com.threedjava.demo.SolarSystemDemo.applyFrame(solarBodies, animation.currentFrame, animation.frameCount); animation.applyCurrentToScene(scene); SceneObject act=scene.active(); if(act!=null && !animation.hasTrack(act.name) && !animation.keyframes().isEmpty()) animation.applyCurrentTo(act); yield textContent("frame=" + animation.currentFrame); }
+                case "set_frame" -> { final int setF=(int)a.getNumber("frame",0); runUi(() -> { animation.setCurrentFrame(setF); if (!solarBodies.isEmpty()) com.threedjava.demo.SolarSystemDemo.applyFrame(solarBodies, animation.currentFrame, animation.frameCount); animation.applyCurrentToScene(scene); SceneObject act=scene.active(); if(act!=null && !animation.hasTrack(act.name) && !animation.keyframes().isEmpty()) animation.applyCurrentTo(act); }); yield textContent("frame=" + animation.currentFrame); }
                 case "set_animation_interpolation" -> { animation.interpolation = com.threedjava.animation.Interpolation.valueOf(a.getString("mode","LINEAR").toUpperCase()); yield textContent("ok " + animation.interpolation); }
                 case "add_marker" -> { execCommand(new com.threedjava.edit.AddMarkerCommand(animation, (int)a.getNumber("frame", animation.currentFrame), a.getString("name","Marker"))); onChange.run(); yield textContent("ok"); }
                 case "remove_marker" -> { execCommand(new com.threedjava.edit.RemoveMarkerCommand(animation, (int)a.getNumber("frame", animation.currentFrame))); onChange.run(); yield textContent("ok"); }
@@ -1103,10 +1121,8 @@ public final class McpServer {
                     r.style.faceOrientation = renderStyle.faceOrientation;
                     if ("SOLID".equals(renderMode)) { r.renderMode = com.threedjava.render.RenderMode.SOLID; r.style.flatFill=true; }
                     else if ("EDIT".equals(renderMode)) { r.renderMode = com.threedjava.render.RenderMode.EDIT; }
-                    if (!solarBodies.isEmpty()) com.threedjava.demo.SolarSystemDemo.applyFrame(solarBodies, animation.currentFrame, animation.frameCount);
-                    animation.applyCurrentToScene(scene);
-                    SceneObject act=scene.active(); if(act!=null && !animation.hasTrack(act.name) && !animation.keyframes().isEmpty()) animation.applyCurrentTo(act);
-                    java.awt.image.BufferedImage img = com.threedjava.render.FrameRenderer.render(scene, r, w, h);
+                    int shotFrame = a.get("frame") instanceof Json.Num fn ? (int) fn.value() : animation.currentFrame;
+                    java.awt.image.BufferedImage img = renderFrameOnEdt(r, w, h, shotFrame);
                     if (outP.getParent()!=null) java.nio.file.Files.createDirectories(outP.getParent());
                     javax.imageio.ImageIO.write(img, "png", outP.toFile());
                     yield textContent("rendered png " + outP.toAbsolutePath());
@@ -1128,7 +1144,7 @@ public final class McpServer {
                     if ("SOLID".equals(renderMode)) { r.renderMode = com.threedjava.render.RenderMode.SOLID; r.style.flatFill=true; }
                     else if ("EDIT".equals(renderMode)) { r.renderMode = com.threedjava.render.RenderMode.EDIT; }
                     java.nio.file.Files.createDirectories(dir);
-                    for (int f=start; f<=end; f++) { animation.setCurrentFrame(f); if (!solarBodies.isEmpty()) com.threedjava.demo.SolarSystemDemo.applyFrame(solarBodies, f, animation.frameCount); animation.applyCurrentToScene(scene); SceneObject act=scene.active(); if(act!=null && !animation.hasTrack(act.name) && !animation.keyframes().isEmpty()) animation.applyCurrentTo(act); java.awt.image.BufferedImage img = com.threedjava.render.FrameRenderer.render(scene, r, w, h); javax.imageio.ImageIO.write(img, "png", dir.resolve(String.format("frame_%05d.png", f)).toFile()); }
+                    for (int f=start; f<=end; f++) { java.awt.image.BufferedImage img = renderFrameOnEdt(r, w, h, f); javax.imageio.ImageIO.write(img, "png", dir.resolve(String.format("frame_%05d.png", f)).toFile()); }
                     yield textContent("rendered " + dir + " frames " + start + ".." + end);
                 }
                 case "render_mp4" -> {
@@ -1148,7 +1164,7 @@ public final class McpServer {
                     r.style.faceOrientation = renderStyle.faceOrientation;
                     if ("SOLID".equals(renderMode)) { r.renderMode = com.threedjava.render.RenderMode.SOLID; r.style.flatFill=true; }
                     else if ("EDIT".equals(renderMode)) { r.renderMode = com.threedjava.render.RenderMode.EDIT; }
-                    for (int f=start; f<=end; f++) { animation.setCurrentFrame(f); if (!solarBodies.isEmpty()) com.threedjava.demo.SolarSystemDemo.applyFrame(solarBodies, f, animation.frameCount); animation.applyCurrentToScene(scene); SceneObject act=scene.active(); if(act!=null && !animation.hasTrack(act.name) && !animation.keyframes().isEmpty()) animation.applyCurrentTo(act); java.awt.image.BufferedImage img = com.threedjava.render.FrameRenderer.render(scene, r, w, h); javax.imageio.ImageIO.write(img, "png", dir.resolve(String.format("frame_%05d.png", f)).toFile()); }
+                    for (int f=start; f<=end; f++) { java.awt.image.BufferedImage img = renderFrameOnEdt(r, w, h, f); javax.imageio.ImageIO.write(img, "png", dir.resolve(String.format("frame_%05d.png", f)).toFile()); }
                     if (com.threedjava.render.VideoExporter.ffmpegAvailable()) {
                         com.threedjava.render.VideoExporter.exportMp4(dir, "frame_%05d.png", Math.max(1, animation.fps), outMp4);
                         yield textContent("rendered mp4 " + outMp4);

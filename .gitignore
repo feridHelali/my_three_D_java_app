@@ -14,3 +14,7 @@ tools/ffmpeg
 tools/ffmpeg-*-static/
 tools/ffmpeg.tar.xz
 .vscode/
+
+# python caches
+__pycache__/
+
