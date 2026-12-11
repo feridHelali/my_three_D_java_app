@@ -582,7 +582,13 @@ public final class ViewportPanel extends JPanel {
             repaint(); onChange.run();
             return;
         }
-        setTransformAxis(axis);
+        // No active transform/knife: Z toggles wireframe overlay (quick viewport aid)
+        if (axis == Axis.Z) {
+            renderer.style.solidWireOverlay = (renderer.style.solidWireOverlay == com.threedjava.render.RenderStyle.SolidWireOverlay.OFF)
+                    ? com.threedjava.render.RenderStyle.SolidWireOverlay.SELECTED_ONLY
+                    : com.threedjava.render.RenderStyle.SolidWireOverlay.OFF;
+            repaint(); onChange.run();
+        }
     }
     public void setTransformAxis(Axis axis) { if (transforming != null) transforming.setAxis(axis); }
     public void cancelTransform() {
