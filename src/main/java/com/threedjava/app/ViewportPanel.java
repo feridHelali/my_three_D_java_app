@@ -369,7 +369,7 @@ public final class ViewportPanel extends JPanel {
         bind(root, "ctrl NUMPAD7", () -> { scene.camera().applyViewPreset(com.threedjava.scene.ViewPreset.BOTTOM); scene.camera().orthographic = true; repaint(); onChange.run(); });
         bind(root, "NUMPAD5", () -> { scene.camera().orthographic = !scene.camera().orthographic; repaint(); onChange.run(); });
         bind(root, "DELETE", () -> { if (transforming != null || sliding || knifeMode || knifeDragging) return; deleteSelected(); });
-        bind(root, "K", () -> { knifeMode = !knifeMode; knifeDragging = false; knifeAxis = null; repaint(); });
+        bind(root, "K", () -> { if (transforming != null || sliding) return; knifeMode = !knifeMode; knifeDragging = false; knifeAxis = null; repaint(); onChange.run(); });
         bind(root, "I", () -> insetSelectedFaces());
         bind(root, "ctrl R", () -> loopCutSelectedEdge());
         bind(root, "A", () -> toggleSelectAll());
@@ -391,7 +391,7 @@ public final class ViewportPanel extends JPanel {
         bind(root, "E", () -> extrudeSelected());
         bind(root, "W", () -> specialsMenu());
         bind(root, "ctrl T", () -> { SceneObject obj = scene.active(); if (obj!=null){ execute(new com.threedjava.edit.MeshEditCommand(obj, "Triangulate", m -> com.threedjava.mesh.MeshOps.triangulate(m))); } });
-        bind(root, "B", () -> toolManager.setActiveTool(new com.threedjava.edit.tools.SelectTool()));
+        bind(root, "B", () -> { if (transforming != null || sliding) return; toolManager.setActiveTool(new com.threedjava.edit.tools.SelectTool()); repaint(); onChange.run(); });
         bind(root, "ctrl F", () -> faceMenu());
     }
 
