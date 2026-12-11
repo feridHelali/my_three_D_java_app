@@ -83,6 +83,10 @@ public final class ViewportPanel extends JPanel {
     private boolean circleSelectMode;
     private int circleRadius = 24;
     private int circleX, circleY;
+    // lasso select (Shift+J)
+    private boolean lassoSelectMode;
+    private boolean lassoActive;
+    private final java.util.List<java.awt.Point> lassoPoints = new java.util.ArrayList<>();
     // knife (interactive)
     private boolean knifeMode;
     private final StringBuilder numericInput = new StringBuilder();
@@ -162,6 +166,13 @@ public final class ViewportPanel extends JPanel {
                             applyCircleSelect(circleX, circleY, e.isShiftDown(), e.isControlDown());
                             repaint(); onChange.run();
                             return;
+                        } else if (lassoSelectMode) {
+                            boxSelecting = false; pendingSelectClick = false;
+                            lassoActive = true;
+                            lassoPoints.clear();
+                            lassoPoints.add(new java.awt.Point(e.getX(), e.getY()));
+                            repaint(); onChange.run();
+                            return;
                         } else {
                             boxSelecting = false;
                             pendingSelectClick = true;
@@ -182,6 +193,11 @@ public final class ViewportPanel extends JPanel {
                 }
                 if (transforming != null) {
                     commitTransformWithAutoKey();
+                } else if (lassoActive && e.getButton() == MouseEvent.BUTTON1) {
+                    applyLassoSelect(e.isShiftDown(), e.isControlDown());
+                    lassoActive = false;
+                    lassoPoints.clear();
+                    repaint(); onChange.run();
                 } else if (boxSelecting && e.getButton() == MouseEvent.BUTTON1) {
                     boxSelect(boxX1, boxY1, boxX2, boxY2, e.isShiftDown(), e.isControlDown());
                     boxSelecting = false; pendingSelectClick = false;
@@ -226,6 +242,10 @@ public final class ViewportPanel extends JPanel {
                 } else if (circleSelectMode && (e.getModifiersEx() & InputEvent.BUTTON1_DOWN_MASK) != 0 && transformMode() == null) {
                     circleX = e.getX(); circleY = e.getY();
                     applyCircleSelect(circleX, circleY, e.isShiftDown(), e.isControlDown());
+                } else if (lassoActive && (e.getModifiersEx() & InputEvent.BUTTON1_DOWN_MASK) != 0 && transformMode() == null) {
+                    java.awt.Point p = new java.awt.Point(e.getX(), e.getY());
+                    java.awt.Point last = lassoPoints.isEmpty() ? null : lassoPoints.get(lassoPoints.size() - 1);
+                    if (last == null || last.distance(p) >= 2.0) lassoPoints.add(p);
                 } else if ((e.getModifiersEx() & InputEvent.BUTTON1_DOWN_MASK) != 0 && transformMode() == null) {
                     // box select in select tool
                     boxX2 = e.getX(); boxY2 = e.getY();
@@ -412,8 +432,9 @@ public final class ViewportPanel extends JPanel {
         bind(root, "E", () -> { if (transforming != null || sliding) return; extrudeSelected(); });
         bind(root, "W", () -> specialsMenu());
         bind(root, "ctrl T", () -> { SceneObject obj = scene.active(); if (obj!=null){ execute(new com.threedjava.edit.MeshEditCommand(obj, "Triangulate", m -> com.threedjava.mesh.MeshOps.triangulate(m))); } });
-        bind(root, "B", () -> { if (transforming != null || sliding) return; circleSelectMode = false; toolManager.setActiveTool(new com.threedjava.edit.tools.SelectTool()); repaint(); onChange.run(); });
-        bind(root, "C", () -> { if (transforming != null || sliding) return; circleSelectMode = !circleSelectMode; toolManager.setActiveTool(new com.threedjava.edit.tools.SelectTool()); repaint(); onChange.run(); });
+        bind(root, "B", () -> { if (transforming != null || sliding) return; circleSelectMode = false; lassoSelectMode = false; lassoActive = false; lassoPoints.clear(); toolManager.setActiveTool(new com.threedjava.edit.tools.SelectTool()); repaint(); onChange.run(); });
+        bind(root, "C", () -> { if (transforming != null || sliding) return; circleSelectMode = !circleSelectMode; lassoSelectMode = false; toolManager.setActiveTool(new com.threedjava.edit.tools.SelectTool()); repaint(); onChange.run(); });
+        bind(root, "shift J", () -> { if (transforming != null || sliding) return; lassoSelectMode = !lassoSelectMode; circleSelectMode = false; lassoActive = false; lassoPoints.clear(); toolManager.setActiveTool(new com.threedjava.edit.tools.SelectTool()); repaint(); onChange.run(); });
         bind(root, "ctrl F", () -> faceMenu());
     }
 
@@ -423,6 +444,67 @@ public final class ViewportPanel extends JPanel {
         root.getActionMap().put(name, new AbstractAction() {
             @Override public void actionPerformed(java.awt.event.ActionEvent e) { action.run(); }
         });
+    }
+
+    private static boolean pointInPolygon(int x, int y, java.util.List<java.awt.Point> poly) {
+        boolean inside = false;
+        int n = poly.size();
+        for (int i = 0, j = n - 1; i < n; j = i++) {
+            int xi = poly.get(i).x, yi = poly.get(i).y;
+            int xj = poly.get(j).x, yj = poly.get(j).y;
+            boolean intersect = ((yi > y) != (yj > y)) && (x < (double)(xj - xi) * (y - yi) / ((double)(yj - yi) == 0 ? 1e-9 : (double)(yj - yi)) + xi);
+            if (intersect) inside = !inside;
+        }
+        return inside;
+    }
+
+    private void applyLassoSelect(boolean additive, boolean subtract) {
+        if (lassoPoints.size() < 3) return;
+        viewport.resize(Math.max(1, getWidth()), Math.max(1, getHeight()));
+        com.threedjava.math.Mat4 vp = viewport.viewProjection();
+        if (scene.editMode() == com.threedjava.scene.EditMode.EDIT) {
+            SceneObject obj = scene.active();
+            if (obj == null) return;
+            Mat4 model = obj.modelMatrix();
+            if (!additive && !subtract) {
+                for (com.threedjava.mesh.Vertex v : obj.mesh.vertices()) v.selected = false;
+                for (com.threedjava.mesh.Edge ed : obj.mesh.edges()) ed.selected = false;
+                for (com.threedjava.mesh.Face f : obj.mesh.faces()) f.selected = false;
+            }
+            com.threedjava.scene.ElementMode em = scene.elementMode();
+            if (em == com.threedjava.scene.ElementMode.VERTEX) {
+                for (com.threedjava.mesh.Vertex v : obj.mesh.vertices()) {
+                    com.threedjava.render.ScreenPoint sp = viewport.projectToScreen(v.position, vp, model);
+                    if (!sp.behindCamera && pointInPolygon((int)sp.x, (int)sp.y, lassoPoints)) v.selected = !subtract;
+                }
+            } else if (em == com.threedjava.scene.ElementMode.EDGE) {
+                for (com.threedjava.mesh.Edge ed : obj.mesh.edges()) {
+                    com.threedjava.render.ScreenPoint a = viewport.projectToScreen(obj.mesh.vertex(ed.a).position, vp, model);
+                    com.threedjava.render.ScreenPoint b = viewport.projectToScreen(obj.mesh.vertex(ed.b).position, vp, model);
+                    if (a.behindCamera || b.behindCamera) continue;
+                    int mx = (int)((a.x+b.x)*0.5), my = (int)((a.y+b.y)*0.5);
+                    if (pointInPolygon(mx, my, lassoPoints)) ed.selected = !subtract;
+                }
+            } else {
+                for (com.threedjava.mesh.Face f : obj.mesh.faces()) {
+                    com.threedjava.math.Vec3 c = com.threedjava.math.Vec3.ZERO;
+                    for (int vi : f.verts) c = c.add(obj.mesh.vertex(vi).position);
+                    c = c.mul(1.0 / f.verts.length);
+                    com.threedjava.render.ScreenPoint sp = viewport.projectToScreen(c, vp, model);
+                    if (!sp.behindCamera && pointInPolygon((int)sp.x, (int)sp.y, lassoPoints)) f.selected = !subtract;
+                }
+            }
+        } else {
+            if (!additive && !subtract) scene.clearSelection();
+            for (SceneObject obj : scene.objects()) {
+                com.threedjava.math.Vec3 center = obj.mesh.bounds().center();
+                com.threedjava.render.ScreenPoint sp = viewport.projectToScreen(center, vp, obj.modelMatrix());
+                if (!sp.behindCamera && pointInPolygon((int)sp.x, (int)sp.y, lassoPoints)) {
+                    obj.selected = !subtract;
+                    if (!subtract) scene.setActive(obj);
+                }
+            }
+        }
     }
 
     private void applyCircleSelect(int cx, int cy, boolean additive, boolean subtract) {
@@ -697,6 +779,7 @@ public final class ViewportPanel extends JPanel {
         if (knifeMode || knifeDragging) { knifeMode = false; knifeDragging = false; knifeAxis = null; repaint(); onChange.run(); }
         if (boxSelecting || pendingSelectClick) { boxSelecting = false; pendingSelectClick = false; repaint(); onChange.run(); }
         if (circleSelectMode) { circleSelectMode = false; repaint(); onChange.run(); }
+        if (lassoSelectMode || lassoActive) { lassoSelectMode = false; lassoActive = false; lassoPoints.clear(); repaint(); onChange.run(); }
     }
 
     private void applyKnifeCut(int x0, int y0, int x1, int y1) {
@@ -1189,6 +1272,7 @@ public final class ViewportPanel extends JPanel {
         if (knifeMode) sb.append(" | KNIFE").append(knifeAxis == null ? "" : " axis=" + knifeAxis).append(" (LMB drag, Enter confirm)");
         if (boxSelecting) sb.append(" | BOX SELECT (Shift add, Ctrl subtract, Esc cancel)");
         if (circleSelectMode) sb.append(" | CIRCLE SELECT r=").append(circleRadius).append(" (LMB paint, Wheel size, Esc exit)");
+        if (lassoSelectMode) sb.append(" | LASSO SELECT (drag, Shift add, Ctrl subtract, Esc exit)");
         if (sliding) sb.append(" | EDGE SLIDE factor=").append(String.format(java.util.Locale.ROOT, "%.3f", slideFactor));
         if (!sliding && numericInput.length() > 0 && transforming == null) sb.append(" | num=").append(numericInput);
         return sb.toString();
@@ -1272,6 +1356,17 @@ public final class ViewportPanel extends JPanel {
                 g2.setColor(new java.awt.Color(255, 200, 80, 200));
                 g2.drawOval(circleX - circleRadius, circleY - circleRadius, circleRadius * 2, circleRadius * 2);
                 g2.drawString("CIRCLE SELECT (LMB paint, Shift add, Ctrl subtract, Esc exit)", 10, getHeight() - 26);
+            }
+            if (lassoActive && lassoPoints.size() > 1) {
+                g2.setColor(new java.awt.Color(120, 255, 160, 200));
+                int n = lassoPoints.size();
+                int[] xs = new int[n], ys = new int[n];
+                for (int i = 0; i < n; i++) { xs[i] = lassoPoints.get(i).x; ys[i] = lassoPoints.get(i).y; }
+                g2.drawPolyline(xs, ys, n);
+                g2.drawString("LASSO SELECT (Shift add, Ctrl subtract, Esc cancel)", 10, getHeight() - 26);
+            } else if (lassoSelectMode) {
+                g2.setColor(new java.awt.Color(120, 255, 160, 200));
+                g2.drawString("LASSO MODE (drag to select, Esc exit)", 10, getHeight() - 26);
             }
             if (knifeMode || knifeDragging) {
                 g2.setColor(new java.awt.Color(255, 220, 80));
