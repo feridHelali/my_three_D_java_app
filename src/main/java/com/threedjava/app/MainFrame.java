@@ -1661,16 +1661,21 @@ public final class MainFrame extends JFrame {
             java.nio.file.Path p = chooser.getSelectedFile().toPath();
             com.threedjava.mesh.Mesh mesh = com.threedjava.io.ObjImporter.importMesh(p);
             String name = chooser.getSelectedFile().getName().replaceFirst("\\.[^.]+$", "");
-            SceneObject o = scene.addMesh(name.isEmpty() ? "ImportedOBJ" : name, mesh);
-            // best-effort MTL
+            final String objName = name.isEmpty() ? "ImportedOBJ" : name;
             java.nio.file.Path mtl = p.resolveSibling(name + ".mtl");
             com.threedjava.io.MtlImporter.MaterialData md = com.threedjava.io.MtlImporter.readFirst(mtl);
-            o.material.albedo = md.kd;
+            java.awt.image.BufferedImage tex = null; String texPath = null;
             if (md.mapKd != null) {
                 java.nio.file.Path tp = java.nio.file.Path.of(md.mapKd);
                 if (!tp.isAbsolute()) tp = p.getParent() == null ? tp : p.getParent().resolve(md.mapKd);
-                if (java.nio.file.Files.exists(tp)) { o.material.texturePath = tp.toString(); o.material.texture = javax.imageio.ImageIO.read(tp.toFile()); }
+                if (java.nio.file.Files.exists(tp)) { texPath = tp.toString(); tex = javax.imageio.ImageIO.read(tp.toFile()); }
             }
+            final java.awt.image.BufferedImage ftex = tex; final String ftexPath = texPath;
+            executeStateCommand("Import OBJ", () -> {
+                SceneObject o = scene.addMesh(objName, mesh.copy());
+                o.material.albedo = md.kd;
+                if (ftex != null) { o.material.texturePath = ftexPath; o.material.texture = ftex; }
+            });
             refreshOutliner(); viewportPanel.repaint();
         } catch (Exception ex) {
             JOptionPane.showMessageDialog(this, "Import failed: " + ex.getMessage(), "Error", JOptionPane.ERROR_MESSAGE);
@@ -1683,7 +1688,8 @@ public final class MainFrame extends JFrame {
         try {
             com.threedjava.mesh.Mesh mesh = com.threedjava.io.StlImporter.importAscii(chooser.getSelectedFile().toPath());
             String name = chooser.getSelectedFile().getName().replaceFirst("\\.[^.]+$", "");
-            scene.addMesh(name.isEmpty() ? "ImportedSTL" : name, mesh);
+            final String stlName = name.isEmpty() ? "ImportedSTL" : name;
+            executeStateCommand("Import STL", () -> scene.addMesh(stlName, mesh.copy()));
             refreshOutliner(); viewportPanel.repaint();
         } catch (Exception ex) {
             JOptionPane.showMessageDialog(this, "Import failed: " + ex.getMessage(), "Error", JOptionPane.ERROR_MESSAGE);
@@ -1696,7 +1702,7 @@ public final class MainFrame extends JFrame {
         try {
             String name = chooser.getSelectedFile().getName().replaceFirst("\\.[^.]+$", "");
             com.threedjava.scene.Scene imported = com.threedjava.io.GltfImporter.importScene(chooser.getSelectedFile().toPath(), name.isEmpty() ? "ImportedGLTF" : name);
-            for (SceneObject o : imported.objects()) scene.add(o);
+            executeStateCommand("Import glTF", () -> { for (SceneObject o : imported.objects()) { SceneObject c = scene.addMesh(o.name, o.mesh.copy()); c.transform.copyFrom(o.transform); c.material = o.material; c.visible=o.visible; c.smoothShading=o.smoothShading; } });
             refreshOutliner(); viewportPanel.repaint();
         } catch (Exception ex) {
             JOptionPane.showMessageDialog(this, "Import failed: " + ex.getMessage(), "Error", JOptionPane.ERROR_MESSAGE);
@@ -2046,16 +2052,18 @@ public final class MainFrame extends JFrame {
 
     private void bakeSolarSystemKeyframes() {
         if (solarBodies.isEmpty()) { JOptionPane.showMessageDialog(this, "No solar system demo loaded."); return; }
-        int frames = timelinePanel.animation.frameCount;
-        int step = Math.max(1, frames / 120); // reasonable density
-        for (int f = 0; f <= frames; f += step) {
-            com.threedjava.demo.SolarSystemDemo.applyFrame(solarBodies, f, frames);
-            for (com.threedjava.demo.SolarSystemDemo.Body b : solarBodies) {
-                if (b.object != null) timelinePanel.animation.insertKeyframe(b.object.name, f, b.object.transform);
+        final int frames = timelinePanel.animation.frameCount;
+        final int step = Math.max(1, frames / 120); // reasonable density
+        executeStateCommand("Bake Solar System", () -> {
+            for (int f = 0; f <= frames; f += step) {
+                com.threedjava.demo.SolarSystemDemo.applyFrame(solarBodies, f, frames);
+                for (com.threedjava.demo.SolarSystemDemo.Body b : solarBodies) {
+                    if (b.object != null) timelinePanel.animation.insertKeyframe(b.object.name, f, b.object.transform);
+                }
             }
-        }
-        com.threedjava.demo.SolarSystemDemo.applyFrame(solarBodies, timelinePanel.animation.currentFrame, frames);
-        timelinePanel.dopeSheet.repaint();
+            com.threedjava.demo.SolarSystemDemo.applyFrame(solarBodies, timelinePanel.animation.currentFrame, frames);
+        });
+        timelinePanel.syncUi();
         JOptionPane.showMessageDialog(this, "Baked solar system to keyframes (step " + step + ").");
     }
 
