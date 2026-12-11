@@ -371,7 +371,7 @@ public final class ViewportPanel extends JPanel {
         bind(root, "DELETE", () -> { if (transforming != null || sliding || knifeMode || knifeDragging) return; deleteSelected(); });
         bind(root, "K", () -> { if (transforming != null || sliding) return; knifeMode = !knifeMode; knifeDragging = false; knifeAxis = null; repaint(); onChange.run(); });
         bind(root, "I", () -> insetSelectedFaces());
-        bind(root, "ctrl R", () -> loopCutSelectedEdge());
+        bind(root, "ctrl R", () -> { if (transforming != null || sliding) return; loopCutSelectedEdge(); });
         bind(root, "A", () -> toggleSelectAll());
         bind(root, "alt A", () -> { scene.clearSelection(); repaint(); onChange.run(); });
         bind(root, "M", () -> mergeSelectedVerticesMenu());
@@ -388,7 +388,7 @@ public final class ViewportPanel extends JPanel {
         bind(root, "alt F", () -> { SceneObject obj = scene.active(); if (obj!=null && scene.editMode()==com.threedjava.scene.EditMode.EDIT){ execute(new com.threedjava.edit.MeshEditCommand(obj, "Make Face", m -> com.threedjava.mesh.MeshOps.makeFaceFromSelected(m))); } });
         bind(root, "ctrl shift N", () -> { SceneObject obj = scene.active(); if (obj!=null){ execute(new com.threedjava.edit.MeshEditCommand(obj, "Recalculate Normals", m -> com.threedjava.mesh.MeshOps.recalculateNormals(m))); } });
         bind(root, "ctrl B", () -> bevelSelected());
-        bind(root, "E", () -> extrudeSelected());
+        bind(root, "E", () -> { if (transforming != null || sliding) return; extrudeSelected(); });
         bind(root, "W", () -> specialsMenu());
         bind(root, "ctrl T", () -> { SceneObject obj = scene.active(); if (obj!=null){ execute(new com.threedjava.edit.MeshEditCommand(obj, "Triangulate", m -> com.threedjava.mesh.MeshOps.triangulate(m))); } });
         bind(root, "B", () -> { if (transforming != null || sliding) return; toolManager.setActiveTool(new com.threedjava.edit.tools.SelectTool()); repaint(); onChange.run(); });
