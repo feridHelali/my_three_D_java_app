@@ -320,9 +320,16 @@ public final class TransformSession {
 
     // ---------------------------------------------------------------- finish
 
-    /** Commits the transform. Returns true when an object-transform (non-element) command was committed. */
-    public boolean commit(CommandStack stack) {
-        if (stack == null) return false;
+    /** Commits the transform. Returns the committed command, or null if nothing changed. */
+    public Command commit(CommandStack stack) {
+        Command cmd = buildCommand();
+        if (cmd == null || stack == null) return null;
+        stack.execute(cmd);
+        return cmd;
+    }
+
+    /** Builds the command for this transform without executing it. Returns null if unchanged. */
+    public Command buildCommand() {
         if (elementMode) {
             if (proportional && elementMode) {
                 java.util.ArrayList<Integer> ids = new java.util.ArrayList<>();
@@ -333,11 +340,10 @@ public final class TransformSession {
                     Vec3 a = object.mesh.vertex(i).position;
                     if (b.distance(a) > 1e-12) { ids.add(i); befores.add(b); afters.add(a); }
                 }
-                if (ids.isEmpty()) return false;
+                if (ids.isEmpty()) return null;
                 int[] vIds = new int[ids.size()]; Vec3[] bpos = new Vec3[ids.size()]; Vec3[] apos = new Vec3[ids.size()];
                 for (int i=0;i<ids.size();i++) { vIds[i]=ids.get(i); bpos[i]=befores.get(i); apos[i]=afters.get(i); }
-                stack.execute(new ElementMoveCommand(object, vIds, bpos, apos, name() + " (Proportional)"));
-                return false;
+                return new ElementMoveCommand(object, vIds, bpos, apos, name() + " (Proportional)");
             }
             Vec3[] afterPos = new Vec3[affectedVerts.length];
             for (int i = 0; i < affectedVerts.length; i++) afterPos[i] = object.mesh.vertex(affectedVerts[i]).position;
@@ -346,19 +352,20 @@ public final class TransformSession {
             for (int i = 0; i < affectedVerts.length; i++) {
                 if (beforeLocalPos[i].distance(afterPos[i]) > 1e-12) { changed = true; break; }
             }
-            if (!changed) return false;
-            stack.execute(new ElementMoveCommand(object, affectedVerts, beforeLocalPos, afterPos, name()));
-            return false;
+            if (!changed) return null;
+            return new ElementMoveCommand(object, affectedVerts, beforeLocalPos, afterPos, name());
         } else {
             Transform after = object.transform.copy();
             boolean changed = before.position.distance(after.position) > 1e-12
                     || before.rotation.distance(after.rotation) > 1e-12
                     || before.scale.distance(after.scale) > 1e-12;
-            if (!changed) return false;
-            stack.execute(new TransformCommand(object, before, after, name()));
-            return true;
+            if (!changed) return null;
+            return new TransformCommand(object, before, after, name());
         }
     }
+
+    /** True when this session represents an object transform (not element/mesh vertex move). */
+    public boolean isObjectTransform() { return !elementMode; }
 
     public void cancel() {
         if (elementMode) {

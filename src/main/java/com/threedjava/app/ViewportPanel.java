@@ -169,13 +169,7 @@ public final class ViewportPanel extends JPanel {
                     return;
                 }
                 if (transforming != null) {
-                    boolean committedObj = transforming.commit(commandStack);
-                    SceneObject tobj = transforming.object();
-                    transforming = null;
-                    numericInput.setLength(0);
-                    gizmo.setActiveHandle(com.threedjava.render.Gizmo.Handle.NONE);
-                    if (committedObj) maybeAutoKey(tobj);
-                    repaint(); onChange.run();
+                    commitTransformWithAutoKey();
                 } else if (boxSelecting && e.getButton() == MouseEvent.BUTTON1) {
                     boxSelect(boxX1, boxY1, boxX2, boxY2, e.isShiftDown());
                     boxSelecting = false; pendingSelectClick = false;
@@ -304,12 +298,7 @@ public final class ViewportPanel extends JPanel {
             }
             if (transforming == null) return;
             if (numericInput.length() > 0) { applyNumericTransform(); return; }
-            boolean committedObj = transforming.commit(commandStack);
-            SceneObject tobj = transforming.object();
-            transforming = null; numericInput.setLength(0);
-            setCursor(Cursor.getDefaultCursor());
-            if (committedObj) maybeAutoKey(tobj);
-            repaint(); onChange.run();
+            commitTransformWithAutoKey();
         });
         bind(root, "BACK_SPACE", () -> {
             if ((transforming == null && !sliding) || numericInput.length() == 0) return;
@@ -521,9 +510,20 @@ public final class ViewportPanel extends JPanel {
         if (sel == null || !sel.selected) return;
         if (transforming != null) {
             // confirm current transform, then start new mode
-            boolean committedObj = transforming.commit(commandStack);
+            Command cmd = transforming.buildCommand();
             SceneObject tobj = transforming.object();
-            if (committedObj) maybeAutoKey(tobj);
+            boolean wasObjectTransform = transforming.isObjectTransform();
+            if (cmd != null) {
+                if (wasObjectTransform && scene.autoKey() && autoKeyAnimation != null) {
+                    com.threedjava.edit.InsertKeyframeCommand kcmd = com.threedjava.edit.InsertKeyframeCommand.capture(
+                            autoKeyAnimation, tobj.name, autoKeyFrame.getAsInt(), tobj.transform);
+                    commandStack.execute(new com.threedjava.edit.CompositeCommand(cmd.name(), java.util.List.of(cmd, kcmd)));
+                    if (onAutoKey != null) onAutoKey.accept(tobj);
+                } else {
+                    commandStack.execute(cmd);
+                    if (wasObjectTransform) recordAutoKey(commandStack, tobj);
+                }
+            }
         }
         gizmo.setActiveHandle(com.threedjava.render.Gizmo.Handle.NONE);
         transforming = new TransformSession(sel, mode, null, snapBase, scene.orientation()); transforming.setPivot(scene.pivot(), scene.cursor().position); transforming.setSnapGrid(snapGrid); transforming.setProportional(scene.proportionalEdit(), scene.proportionalRadius());
@@ -818,12 +818,23 @@ public final class ViewportPanel extends JPanel {
                         transforming.before().scale.y * s.y,
                         transforming.before().scale.z * s.z);
             }
-            boolean committedObj = transforming.commit(commandStack);
+            Command cmd = transforming.buildCommand();
             SceneObject tobj = transforming.object();
+            boolean wasObjectTransform = transforming.isObjectTransform();
             transforming = null;
             numericInput.setLength(0);
             setCursor(Cursor.getDefaultCursor());
-            if (committedObj) maybeAutoKey(tobj);
+            if (cmd != null) {
+                if (wasObjectTransform && scene.autoKey() && autoKeyAnimation != null) {
+                    com.threedjava.edit.InsertKeyframeCommand kcmd = com.threedjava.edit.InsertKeyframeCommand.capture(
+                            autoKeyAnimation, tobj.name, autoKeyFrame.getAsInt(), tobj.transform);
+                    commandStack.execute(new com.threedjava.edit.CompositeCommand(cmd.name(), java.util.List.of(cmd, kcmd)));
+                    if (onAutoKey != null) onAutoKey.accept(tobj);
+                } else {
+                    commandStack.execute(cmd);
+                    if (wasObjectTransform) recordAutoKey(commandStack, tobj);
+                }
+            }
             repaint(); onChange.run();
         } catch (Exception ignored) { numericInput.setLength(0); }
     }
@@ -936,20 +947,58 @@ public final class ViewportPanel extends JPanel {
 
     /** MVP auto-key: record active object's transform when an object transform is committed. */
     private void maybeAutoKey(Command command) {
+        // legacy fallback (non-transform-session paths)
         if (!scene.autoKey() || command == null) return;
         if (!(command instanceof com.threedjava.edit.TransformCommand)) return;
         SceneObject a = scene.active();
         if (a == null) return;
-        if (onAutoKey != null) onAutoKey.accept(a);
+        recordAutoKey(commandStack, a);
     }
 
-    private void maybeAutoKey(SceneObject obj) {
+    private void recordAutoKey(CommandStack stack, SceneObject obj) {
         if (!scene.autoKey() || obj == null) return;
-        if (onAutoKey != null) onAutoKey.accept(obj);
+        if (autoKeyAnimation != null) {
+            com.threedjava.edit.InsertKeyframeCommand kcmd = com.threedjava.edit.InsertKeyframeCommand.capture(
+                    autoKeyAnimation, obj.name, autoKeyFrame.getAsInt(), obj.transform);
+            stack.execute(kcmd);
+            if (onAutoKey != null) onAutoKey.accept(obj); // refresh UI
+        } else {
+            if (onAutoKey != null) onAutoKey.accept(obj);
+        }
+    }
+
+    private void commitTransformWithAutoKey() {
+        if (transforming == null) return;
+        Command cmd = transforming.buildCommand();
+        SceneObject tobj = transforming.object();
+        boolean wasObjectTransform = transforming.isObjectTransform();
+        transforming = null;
+        numericInput.setLength(0);
+        gizmo.setActiveHandle(com.threedjava.render.Gizmo.Handle.NONE);
+        setCursor(Cursor.getDefaultCursor());
+        if (cmd != null) {
+            if (wasObjectTransform && scene.autoKey() && autoKeyAnimation != null) {
+                com.threedjava.edit.InsertKeyframeCommand kcmd = com.threedjava.edit.InsertKeyframeCommand.capture(
+                        autoKeyAnimation, tobj.name, autoKeyFrame.getAsInt(), tobj.transform);
+                commandStack.execute(new com.threedjava.edit.CompositeCommand(cmd.name(), java.util.List.of(cmd, kcmd)));
+                if (onAutoKey != null) onAutoKey.accept(tobj);
+            } else {
+                commandStack.execute(cmd);
+                if (wasObjectTransform) recordAutoKey(commandStack, tobj);
+            }
+        }
+        repaint(); onChange.run();
     }
 
     private java.util.function.Consumer<SceneObject> onAutoKey = o -> { };
     public void setOnAutoKey(java.util.function.Consumer<SceneObject> r) { this.onAutoKey = r == null ? o -> { } : r; }
+
+    private com.threedjava.animation.Animation autoKeyAnimation;
+    private java.util.function.IntSupplier autoKeyFrame = () -> 0;
+    public void setAutoKeyContext(com.threedjava.animation.Animation anim, java.util.function.IntSupplier frame) {
+        this.autoKeyAnimation = anim;
+        this.autoKeyFrame = frame == null ? () -> 0 : frame;
+    }
 
     public boolean undo() { boolean r = commandStack.undo(); repaint(); onChange.run(); return r; }
     public boolean redo() { boolean r = commandStack.redo(); repaint(); onChange.run(); return r; }

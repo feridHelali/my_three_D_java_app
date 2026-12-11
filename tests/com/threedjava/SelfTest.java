@@ -587,8 +587,8 @@ public final class SelfTest {
         Vec3 beforePos = obj.transform.position;
         grab.drag(10, 0, 0.01, Vec3.UNIT_X, Vec3.UNIT_Y);   // drag +x
         check(obj.transform.position.distance(beforePos) > 0.0, "grab moves object live");
-        boolean committed = grab.commit(stack);
-        check(committed, "grab commit returns true when changed");
+        com.threedjava.edit.Command committed = grab.commit(stack);
+        check(committed != null, "grab commit returns command when changed");
         check(stack.canUndo(), "grab commits one undoable command");
         stack.undo();
         check(obj.transform.position.approx(beforePos, 1e-9), "grab undo restores position");
@@ -596,8 +596,8 @@ public final class SelfTest {
         // no-op commit
         com.threedjava.edit.TransformSession noop = new com.threedjava.edit.TransformSession(
                 obj, com.threedjava.edit.TransformSession.Mode.GRAB, null, false);
-        boolean noopCommitted = noop.commit(stack);
-        check(!noopCommitted, "noop transform commit returns false");
+        com.threedjava.edit.Command noopCommitted = noop.commit(stack);
+        check(noopCommitted == null, "noop transform commit returns null");
         check(!stack.canUndo(), "noop transform does not push undo");
 
         // axis constraint X
@@ -747,6 +747,36 @@ public final class SelfTest {
         check(approx(mid.position.x, 5.0, 1e-9), "animation linear sample mid=5 (got " + mid.position.x + ")");
         check(approx(anim.sample(0).position.x, 0.0) && approx(anim.sample(100).position.x, 10.0), "animation clamp ends");
         check(approx(anim.sample(9999).position.x, 10.0), "animation clamp beyond last");
+
+        // auto-key undo as one step (composite transform + keyframe)
+        com.threedjava.scene.SceneObject ao = new com.threedjava.scene.SceneObject(0, "Cube", com.threedjava.mesh.PrimitiveFactory.cube(2.0));
+        com.threedjava.animation.Animation a2 = new com.threedjava.animation.Animation();
+        a2.setCurrentFrame(10);
+        com.threedjava.scene.Transform beforeT = ao.transform.copy();
+        com.threedjava.scene.Transform afterT = ao.transform.copy();
+        afterT.position = new com.threedjava.math.Vec3(3, 0, 0);
+        com.threedjava.edit.Command tc = new com.threedjava.edit.TransformCommand(ao, beforeT, afterT, "Move");
+        com.threedjava.edit.Command kc = com.threedjava.edit.InsertKeyframeCommand.capture(a2, ao.name, a2.currentFrame, afterT);
+        com.threedjava.edit.CommandStack cs = new com.threedjava.edit.CommandStack();
+        cs.execute(new com.threedjava.edit.CompositeCommand("Move", java.util.List.of(tc, kc)));
+        check(approx(ao.transform.position.x, 3.0, 1e-9), "autokey composite applies transform");
+        check(a2.hasTrack("Cube") && a2.tracks().get("Cube").size() == 1, "autokey composite inserts keyframe");
+        check(a2.tracks().get("Cube").get(0).frame == 10, "autokey keyframe frame");
+        cs.undo();
+        check(approx(ao.transform.position.x, 0.0, 1e-9), "autokey composite undo restores transform");
+        check(!a2.hasTrack("Cube") || a2.tracks().get("Cube").isEmpty(), "autokey composite undo removes keyframe");
+        cs.redo();
+        check(approx(ao.transform.position.x, 3.0, 1e-9), "autokey composite redo reapplies transform");
+        check(a2.hasTrack("Cube") && a2.tracks().get("Cube").size() == 1, "autokey composite redo restores keyframe");
+
+        // replacing existing keyframe restores old value on undo
+        com.threedjava.animation.Animation a3 = new com.threedjava.animation.Animation();
+        a3.insertKeyframe("Cube", 5, beforeT);
+        com.threedjava.edit.Command kc2 = com.threedjava.edit.InsertKeyframeCommand.capture(a3, "Cube", 5, afterT);
+        kc2.execute();
+        check(approx(a3.tracks().get("Cube").get(0).transform.position.x, 3.0, 1e-9), "keyframe replace updates value");
+        kc2.undo();
+        check(approx(a3.tracks().get("Cube").get(0).transform.position.x, 0.0, 1e-9), "keyframe replace undo restores old value");
     }
 
     private static void testToolbarIcons() {

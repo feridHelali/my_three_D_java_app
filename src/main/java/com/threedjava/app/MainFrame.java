@@ -168,9 +168,8 @@ public final class MainFrame extends JFrame {
         try { keymap.load(keymap.defaultFile()); } catch (Exception ignored) {}
         installViewportKeyBindings();
         viewportPanel.setOnChange(() -> { updateStatusBar(); });
+        viewportPanel.setAutoKeyContext(timelinePanel.animation, () -> timelinePanel.animation.currentFrame);
         viewportPanel.setOnAutoKey(o -> {
-            if (o == null) return;
-            timelinePanel.animation.insertKeyframe(o.name, timelinePanel.animation.currentFrame, o.transform);
             timelinePanel.syncUi();
             updateStatusBar();
         });
@@ -383,24 +382,24 @@ public final class MainFrame extends JFrame {
             final com.threedjava.mesh.Mesh before = o.mesh.copy();
             final com.threedjava.math.Vec3 oldPos = o.transform.position;
             final com.threedjava.math.Vec3 c = o.mesh.bounds().center();
-            commandStack.execute(new com.threedjava.edit.Command() {
+            com.threedjava.edit.Command cmd = new com.threedjava.edit.Command() {
                 public String name(){ return "Origin to Geometry"; }
                 public void execute(){ com.threedjava.mesh.MeshOps.originToGeometry(o.mesh); o.transform.position = oldPos.add(new com.threedjava.scene.Transform(com.threedjava.math.Vec3.ZERO, o.transform.rotation, o.transform.scale).toMatrix().transformPoint(c)); o.mesh.rebuild(); refreshOutliner(); viewportPanel.repaint(); refreshProps(); }
                 public void undo(){ o.mesh = before.copy(); o.transform.position = oldPos; o.mesh.rebuild(); refreshOutliner(); viewportPanel.repaint(); refreshProps(); }
-            });
-            maybeAutoKey(o);
+            };
+            executeCommandWithAutoKey(cmd, o);
         }));
         objOrigin.add(item("Origin to 3D Cursor", 0, 0, e -> {
             SceneObject o=scene.active(); if(o==null) return;
             final com.threedjava.mesh.Mesh before = o.mesh.copy();
             final com.threedjava.math.Vec3 oldPos = o.transform.position;
             final com.threedjava.math.Vec3 local = o.modelMatrix().inverse().transformPoint(scene.cursor().position);
-            commandStack.execute(new com.threedjava.edit.Command() {
+            com.threedjava.edit.Command cmd = new com.threedjava.edit.Command() {
                 public String name(){ return "Origin to Cursor"; }
                 public void execute(){ com.threedjava.mesh.MeshOps.originToPoint(o.mesh, local); o.transform.position = oldPos.add(new com.threedjava.scene.Transform(com.threedjava.math.Vec3.ZERO, o.transform.rotation, o.transform.scale).toMatrix().transformPoint(local)); o.mesh.rebuild(); refreshOutliner(); viewportPanel.repaint(); refreshProps(); }
                 public void undo(){ o.mesh = before.copy(); o.transform.position = oldPos; o.mesh.rebuild(); refreshOutliner(); viewportPanel.repaint(); refreshProps(); }
-            });
-            maybeAutoKey(o);
+            };
+            executeCommandWithAutoKey(cmd, o);
         }));
         objectMenu.add(objOrigin);
         JMenu objShade = new JMenu("Shading");
@@ -698,9 +697,7 @@ public final class MainFrame extends JFrame {
                 final com.threedjava.scene.Transform before = o.transform.copy();
                 final com.threedjava.scene.Transform after = o.transform.copy();
                 after.position = target;
-                commandStack.execute(new com.threedjava.edit.TransformCommand(o, before, after, "Selection to Cursor"));
-                maybeAutoKey(o);
-                viewportPanel.repaint(); refreshProps();
+                executeTransformCommand(o, before, after, "Selection to Cursor");
             }
         }));
         viewTransformUi.add(pivotMenu);
@@ -1056,9 +1053,36 @@ public final class MainFrame extends JFrame {
     // ---------------------------------------------------------------- actions
 
     private void maybeAutoKey(SceneObject o) {
+        // fallback for cases where command bundling is not practical
         if (!scene.autoKey() || o == null) return;
         timelinePanel.animation.insertKeyframe(o.name, timelinePanel.animation.currentFrame, o.transform);
         timelinePanel.syncUi();
+    }
+
+    private void executeTransformCommand(SceneObject o, com.threedjava.scene.Transform before, com.threedjava.scene.Transform after, String name) {
+        if (o == null) return;
+        com.threedjava.edit.TransformCommand cmd = new com.threedjava.edit.TransformCommand(o, before, after, name);
+        if (scene.autoKey()) {
+            com.threedjava.edit.InsertKeyframeCommand kcmd = com.threedjava.edit.InsertKeyframeCommand.capture(
+                    timelinePanel.animation, o.name, timelinePanel.animation.currentFrame, after);
+            commandStack.execute(new com.threedjava.edit.CompositeCommand(name, java.util.List.of(cmd, kcmd)));
+            timelinePanel.syncUi();
+        } else {
+            commandStack.execute(cmd);
+        }
+        viewportPanel.repaint(); refreshProps();
+    }
+
+    private void executeCommandWithAutoKey(com.threedjava.edit.Command cmd, SceneObject o) {
+        if (cmd == null) return;
+        if (scene.autoKey() && o != null) {
+            com.threedjava.edit.InsertKeyframeCommand kcmd = com.threedjava.edit.InsertKeyframeCommand.captureFromObject(
+                    timelinePanel.animation, o, timelinePanel.animation.currentFrame);
+            commandStack.execute(new com.threedjava.edit.CompositeCommand(cmd.name(), java.util.List.of(cmd, kcmd)));
+            timelinePanel.syncUi();
+        } else {
+            commandStack.execute(cmd);
+        }
     }
 
     private void clearTransform(boolean loc, boolean rot, boolean scl) {
@@ -1068,9 +1092,7 @@ public final class MainFrame extends JFrame {
         if (loc) after.position = com.threedjava.math.Vec3.ZERO;
         if (rot) after.rotation = com.threedjava.math.Vec3.ZERO;
         if (scl) after.scale = new com.threedjava.math.Vec3(1,1,1);
-        commandStack.execute(new com.threedjava.edit.TransformCommand(o, before, after, "Clear Transform"));
-        maybeAutoKey(o);
-        viewportPanel.repaint(); refreshProps();
+        executeTransformCommand(o, before, after, "Clear Transform");
     }
 
     private void snapSelectionToGrid() {
@@ -1091,7 +1113,7 @@ public final class MainFrame extends JFrame {
         if (objs.isEmpty()) return;
         final java.util.List<com.threedjava.math.Vec3> before = new java.util.ArrayList<>();
         for (SceneObject o : objs) before.add(o.transform.position);
-        commandStack.execute(new com.threedjava.edit.Command() {
+        com.threedjava.edit.Command cmd = new com.threedjava.edit.Command() {
             public String name(){ return "Snap to Grid"; }
             public void execute() {
                 for (int i=0;i<objs.size();i++) { SceneObject o = objs.get(i); com.threedjava.math.Vec3 p=o.transform.position; o.transform.position = new com.threedjava.math.Vec3(Math.round(p.x/g)*g, Math.round(p.y/g)*g, Math.round(p.z/g)*g); }
@@ -1101,8 +1123,16 @@ public final class MainFrame extends JFrame {
                 for (int i=0;i<objs.size();i++) objs.get(i).transform.position = before.get(i);
                 refreshOutliner(); viewportPanel.repaint(); refreshProps();
             }
-        });
-        for (SceneObject o : objs) maybeAutoKey(o);
+        };
+        if (scene.autoKey()) {
+            java.util.List<com.threedjava.edit.Command> all = new java.util.ArrayList<>();
+            all.add(cmd);
+            for (SceneObject o : objs) all.add(com.threedjava.edit.InsertKeyframeCommand.captureFromObject(timelinePanel.animation, o, timelinePanel.animation.currentFrame));
+            commandStack.execute(new com.threedjava.edit.CompositeCommand(cmd.name(), all));
+            timelinePanel.syncUi();
+        } else {
+            commandStack.execute(cmd);
+        }
     }
 
     private void setTransformDialog() {
@@ -1124,9 +1154,7 @@ public final class MainFrame extends JFrame {
             after.position = new com.threedjava.math.Vec3(Double.parseDouble(px.getText()),Double.parseDouble(py.getText()),Double.parseDouble(pz.getText()));
             after.rotation = new com.threedjava.math.Vec3(Double.parseDouble(rx.getText()),Double.parseDouble(ry.getText()),Double.parseDouble(rz.getText()));
             after.scale = new com.threedjava.math.Vec3(Double.parseDouble(sx.getText()),Double.parseDouble(sy.getText()),Double.parseDouble(sz.getText()));
-            commandStack.execute(new com.threedjava.edit.TransformCommand(o, before, after, "Set Transform"));
-            maybeAutoKey(o);
-            viewportPanel.repaint(); refreshProps();
+            executeTransformCommand(o, before, after, "Set Transform");
         } catch (Exception ignored) {}
     }
 
@@ -1277,7 +1305,7 @@ public final class MainFrame extends JFrame {
         final com.threedjava.math.Vec3 oldRot = o.transform.rotation;
         final com.threedjava.math.Vec3 oldScale = o.transform.scale;
         final com.threedjava.mesh.Mesh before = o.mesh.copy();
-        commandStack.execute(new com.threedjava.edit.Command() {
+        com.threedjava.edit.Command cmd = new com.threedjava.edit.Command() {
             public String name(){ return "Apply Transform"; }
             public void execute() {
                 com.threedjava.math.Mat4 m = new com.threedjava.scene.Transform(
@@ -1300,8 +1328,8 @@ public final class MainFrame extends JFrame {
                 o.transform.position = oldPos; o.transform.rotation = oldRot; o.transform.scale = oldScale;
                 o.mesh.rebuild(); refreshOutliner(); viewportPanel.repaint();
             }
-        });
-        maybeAutoKey(o);
+        };
+        executeCommandWithAutoKey(cmd, o);
     }
 
     private void booleanOp(com.threedjava.mesh.MeshOps.BooleanOp op) {
