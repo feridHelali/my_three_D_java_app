@@ -535,19 +535,19 @@ public final class MainFrame extends JFrame {
 
         JMenu meshMods = new JMenu("Modifiers");
         JMenu addMod = new JMenu("Add");
-        addMod.add(item("Mirror Modifier (X)", 0, 0, e -> { SceneObject o=scene.active(); if(o!=null){ o.modifiers.add(new com.threedjava.mesh.MirrorModifier(com.threedjava.mesh.Axis.X)); viewportPanel.repaint(); refreshOutliner(); } }));
-        addMod.add(item("Mirror Modifier (Y)", 0, 0, e -> { SceneObject o=scene.active(); if(o!=null){ o.modifiers.add(new com.threedjava.mesh.MirrorModifier(com.threedjava.mesh.Axis.Y)); viewportPanel.repaint(); refreshOutliner(); } }));
-        addMod.add(item("Mirror Modifier (Z)", 0, 0, e -> { SceneObject o=scene.active(); if(o!=null){ o.modifiers.add(new com.threedjava.mesh.MirrorModifier(com.threedjava.mesh.Axis.Z)); viewportPanel.repaint(); refreshOutliner(); } }));
-        addMod.add(item("Subdivision Modifier (1)", 0, 0, e -> { SceneObject o=scene.active(); if(o!=null){ o.modifiers.add(new com.threedjava.mesh.SubdivisionModifier(1)); viewportPanel.repaint(); refreshOutliner(); } }));
-        addMod.add(item("Subsurf Modifier (Catmull-Clark, 1)", 0, 0, e -> { SceneObject o=scene.active(); if(o!=null){ com.threedjava.mesh.SubdivisionModifier sm=new com.threedjava.mesh.SubdivisionModifier(1); sm.catmullClark=true; o.modifiers.add(sm); viewportPanel.repaint(); refreshOutliner(); } }));
-        addMod.add(item("Array Modifier (3, +2X)", 0, 0, e -> { SceneObject o=scene.active(); if(o!=null){ o.modifiers.add(new com.threedjava.mesh.ArrayModifier(3, new com.threedjava.math.Vec3(2,0,0))); viewportPanel.repaint(); refreshOutliner(); } }));
-        addMod.add(item("Bevel Modifier (0.1)", 0, 0, e -> { SceneObject o=scene.active(); if(o!=null){ o.modifiers.add(new com.threedjava.mesh.BevelModifier(0.1, 0.0)); viewportPanel.repaint(); refreshOutliner(); } }));
-        addMod.add(item("Triangulate Modifier", 0, 0, e -> { SceneObject o=scene.active(); if(o!=null){ o.modifiers.add(new com.threedjava.mesh.TriangulateModifier()); viewportPanel.repaint(); refreshOutliner(); } }));
-        addMod.add(item("Solidify Modifier (0.1)", 0, 0, e -> { SceneObject o=scene.active(); if(o!=null){ o.modifiers.add(new com.threedjava.mesh.SolidifyModifier(0.1)); viewportPanel.repaint(); refreshOutliner(); } }));
-        addMod.add(item("Smooth Modifier (1,0.5)", 0, 0, e -> { SceneObject o=scene.active(); if(o!=null){ o.modifiers.add(new com.threedjava.mesh.SmoothModifier(1,0.5)); viewportPanel.repaint(); refreshOutliner(); } }));
-        addMod.add(item("Weld Modifier (0.0001)", 0, 0, e -> { SceneObject o=scene.active(); if(o!=null){ o.modifiers.add(new com.threedjava.mesh.WeldModifier(0.0001)); viewportPanel.repaint(); refreshOutliner(); } }));
-        addMod.add(item("Displace Modifier (0.2)", 0, 0, e -> { SceneObject o=scene.active(); if(o!=null){ o.modifiers.add(new com.threedjava.mesh.DisplaceModifier(0.2, 2.0)); viewportPanel.repaint(); refreshOutliner(); } }));
-        addMod.add(item("Decimate Modifier (0.5)", 0, 0, e -> { SceneObject o=scene.active(); if(o!=null){ o.modifiers.add(new com.threedjava.mesh.DecimateModifier(0.5)); viewportPanel.repaint(); refreshOutliner(); } }));
+        addMod.add(item("Mirror Modifier (X)", 0, 0, e -> addModifierToActive(() -> new com.threedjava.mesh.MirrorModifier(com.threedjava.mesh.Axis.X), "Mirror")));
+        addMod.add(item("Mirror Modifier (Y)", 0, 0, e -> addModifierToActive(() -> new com.threedjava.mesh.MirrorModifier(com.threedjava.mesh.Axis.Y), "Mirror")));
+        addMod.add(item("Mirror Modifier (Z)", 0, 0, e -> addModifierToActive(() -> new com.threedjava.mesh.MirrorModifier(com.threedjava.mesh.Axis.Z), "Mirror")));
+        addMod.add(item("Subdivision Modifier (1)", 0, 0, e -> addModifierToActive(() -> new com.threedjava.mesh.SubdivisionModifier(1), "Subdivision")));
+        addMod.add(item("Subsurf Modifier (Catmull-Clark, 1)", 0, 0, e -> addModifierToActive(() -> { com.threedjava.mesh.SubdivisionModifier sm=new com.threedjava.mesh.SubdivisionModifier(1); sm.catmullClark=true; return sm; }, "Subdivision")));
+        addMod.add(item("Array Modifier (3, +2X)", 0, 0, e -> addModifierToActive(() -> new com.threedjava.mesh.ArrayModifier(3, new com.threedjava.math.Vec3(2,0,0)), "Array")));
+        addMod.add(item("Bevel Modifier (0.1)", 0, 0, e -> addModifierToActive(() -> new com.threedjava.mesh.BevelModifier(0.1, 0.0), "Bevel")));
+        addMod.add(item("Triangulate Modifier", 0, 0, e -> addModifierToActive(com.threedjava.mesh.TriangulateModifier::new, "Triangulate")));
+        addMod.add(item("Solidify Modifier (0.1)", 0, 0, e -> addModifierToActive(() -> new com.threedjava.mesh.SolidifyModifier(0.1), "Solidify")));
+        addMod.add(item("Smooth Modifier (1,0.5)", 0, 0, e -> addModifierToActive(() -> new com.threedjava.mesh.SmoothModifier(1,0.5), "Smooth")));
+        addMod.add(item("Weld Modifier (0.0001)", 0, 0, e -> addModifierToActive(() -> new com.threedjava.mesh.WeldModifier(0.0001), "Weld")));
+        addMod.add(item("Displace Modifier (0.2)", 0, 0, e -> addModifierToActive(() -> new com.threedjava.mesh.DisplaceModifier(0.2, 2.0), "Displace")));
+        addMod.add(item("Decimate Modifier (0.5)", 0, 0, e -> addModifierToActive(() -> new com.threedjava.mesh.DecimateModifier(0.5), "Decimate")));
         meshMods.add(addMod);
         meshMods.add(item("Manage Modifiers...", 0, 0, e -> manageModifiers()));
         meshMods.add(item("Apply Modifiers", 0, 0, e -> {
@@ -560,7 +560,15 @@ public final class MainFrame extends JFrame {
                 public void undo(){ o.mesh = before.copy(); o.modifiers.clear(); o.modifiers.addAll(mods); refreshOutliner(); viewportPanel.repaint(); refreshProps(); }
             });
         }));
-        meshMods.add(item("Clear Modifiers", 0, 0, e -> { SceneObject o=scene.active(); if(o!=null){ o.modifiers.clear(); viewportPanel.repaint(); refreshOutliner(); } }));
+        meshMods.add(item("Clear Modifiers", 0, 0, e -> {
+            SceneObject o=scene.active(); if(o==null || o.modifiers.isEmpty()) return;
+            final java.util.List<com.threedjava.mesh.Modifier> mods = new java.util.ArrayList<>(o.modifiers);
+            commandStack.execute(new com.threedjava.edit.Command() {
+                public String name(){ return "Clear Modifiers"; }
+                public void execute(){ o.modifiers.clear(); viewportPanel.repaint(); refreshOutliner(); refreshProps(); }
+                public void undo(){ o.modifiers.clear(); o.modifiers.addAll(mods); viewportPanel.repaint(); refreshOutliner(); refreshProps(); }
+            });
+        }));
         mesh.add(meshMods);
 
 
@@ -1250,6 +1258,16 @@ public final class MainFrame extends JFrame {
         SceneObject obj = scene.active();
         if (obj == null) return;
         viewportPanel.execute(new com.threedjava.edit.DuplicateObjectCommand(scene, obj));
+    }
+
+    private void addModifierToActive(java.util.function.Supplier<com.threedjava.mesh.Modifier> sup, String name) {
+        SceneObject o = scene.active(); if (o == null) return;
+        final com.threedjava.mesh.Modifier mod = sup.get();
+        commandStack.execute(new com.threedjava.edit.Command() {
+            public String name(){ return "Add " + name; }
+            public void execute(){ o.modifiers.add(mod); viewportPanel.repaint(); refreshOutliner(); refreshProps(); }
+            public void undo(){ o.modifiers.remove(mod); viewportPanel.repaint(); refreshOutliner(); refreshProps(); }
+        });
     }
 
     private void manageModifiers() {
