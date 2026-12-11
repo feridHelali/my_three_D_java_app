@@ -707,24 +707,26 @@ public final class MeshOps {
     private static void splitMeshByPlanes(Mesh mesh, Mesh cutter, int maxFaces) {
         if (mesh == null || cutter == null) return;
         mesh.rebuild(); cutter.rebuild();
-        // collect cutter planes (point, normal, bounds)
-        java.util.ArrayList<com.threedjava.math.Vec3[]> planes = new java.util.ArrayList<>();
+        // collect cutter triangles (plane + bounds + vertex positions for straddle test)
+        java.util.ArrayList<com.threedjava.math.Vec3[]> planes = new java.util.ArrayList<>(); // [p0,n,a,b,c]
         java.util.ArrayList<double[]> planeBounds = new java.util.ArrayList<>();
         for (Face cf : cutter.faces()) {
             if (cf.verts == null || cf.verts.length < 3) continue;
-            com.threedjava.math.Vec3 p0 = cutter.vertex(cf.verts[0]).position;
-            com.threedjava.math.Vec3 n = cf.normal;
-            if (n == null || n.length() < 1e-9) continue;
-            planes.add(new com.threedjava.math.Vec3[]{p0, n.normalized()});
-            double minX=Double.POSITIVE_INFINITY,minY=Double.POSITIVE_INFINITY,minZ=Double.POSITIVE_INFINITY;
-            double maxX=Double.NEGATIVE_INFINITY,maxY=Double.NEGATIVE_INFINITY,maxZ=Double.NEGATIVE_INFINITY;
-            for (int vi : cf.verts) {
-                com.threedjava.math.Vec3 p = cutter.vertex(vi).position;
-                if (p.x<minX) minX=p.x; if (p.y<minY) minY=p.y; if (p.z<minZ) minZ=p.z;
-                if (p.x>maxX) maxX=p.x; if (p.y>maxY) maxY=p.y; if (p.z>maxZ) maxZ=p.z;
+            // triangulate fan for cutter face
+            for (int i = 1; i < cf.verts.length - 1; i++) {
+                com.threedjava.math.Vec3 a = cutter.vertex(cf.verts[0]).position;
+                com.threedjava.math.Vec3 b = cutter.vertex(cf.verts[i]).position;
+                com.threedjava.math.Vec3 c = cutter.vertex(cf.verts[i + 1]).position;
+                com.threedjava.math.Vec3 n = b.sub(a).cross(c.sub(a));
+                double len = n.length();
+                if (len < 1e-12) continue;
+                n = n.mul(1.0 / len);
+                planes.add(new com.threedjava.math.Vec3[]{a, n, a, b, c});
+                double minX=Math.min(a.x, Math.min(b.x, c.x)), minY=Math.min(a.y, Math.min(b.y, c.y)), minZ=Math.min(a.z, Math.min(b.z, c.z));
+                double maxX=Math.max(a.x, Math.max(b.x, c.x)), maxY=Math.max(a.y, Math.max(b.y, c.y)), maxZ=Math.max(a.z, Math.max(b.z, c.z));
+                double eps = 1e-6;
+                planeBounds.add(new double[]{minX-eps,minY-eps,minZ-eps,maxX+eps,maxY+eps,maxZ+eps});
             }
-            double eps = 1e-6;
-            planeBounds.add(new double[]{minX-eps,minY-eps,minZ-eps,maxX+eps,maxY+eps,maxZ+eps});
         }
         java.util.List<int[]> faces = new java.util.ArrayList<>();
         for (Face f : mesh.faces()) faces.add(f.verts.clone());
@@ -735,29 +737,45 @@ public final class MeshOps {
             double[] bb = planeBounds.get(pi);
             com.threedjava.math.Vec3 p0 = plane[0];
             com.threedjava.math.Vec3 n = plane[1];
+            com.threedjava.math.Vec3 ca = plane[2], cb = plane[3], cc = plane[4];
             for (int[] v : faces) {
                 if (v == null || v.length < 3) continue;
-                // AABB overlap check (skip planes far away)
+                // AABB overlap check (skip cutter tris far away)
                 double fminX=Double.POSITIVE_INFINITY,fminY=Double.POSITIVE_INFINITY,fminZ=Double.POSITIVE_INFINITY;
                 double fmaxX=Double.NEGATIVE_INFINITY,fmaxY=Double.NEGATIVE_INFINITY,fmaxZ=Double.NEGATIVE_INFINITY;
                 for (int vi : v) { com.threedjava.math.Vec3 p=mesh.vertex(vi).position; if(p.x<fminX)fminX=p.x; if(p.y<fminY)fminY=p.y; if(p.z<fminZ)fminZ=p.z; if(p.x>fmaxX)fmaxX=p.x; if(p.y>fmaxY)fmaxY=p.y; if(p.z>fmaxZ)fmaxZ=p.z; }
                 if (fmaxX < bb[0] || fminX > bb[3] || fmaxY < bb[1] || fminY > bb[4] || fmaxZ < bb[2] || fminZ > bb[5]) { next.add(v); continue; }
+
+                // split test: target face must straddle cutter plane
                 double[] d = new double[v.length];
                 boolean hasPos=false, hasNeg=false;
                 for (int i=0;i<v.length;i++) { d[i] = n.dot(mesh.vertex(v[i]).position.sub(p0)); if (d[i]>1e-6) hasPos=true; if (d[i]<-1e-6) hasNeg=true; }
                 if (!(hasPos && hasNeg)) { next.add(v); continue; }
+
+                // conservative tri-tri filter: cutter triangle must also straddle target face plane
+                com.threedjava.math.Vec3 ta = mesh.vertex(v[0]).position;
+                com.threedjava.math.Vec3 tbp = mesh.vertex(v[Math.min(1, v.length-1)]).position;
+                com.threedjava.math.Vec3 tcp = mesh.vertex(v[Math.min(2, v.length-1)]).position;
+                com.threedjava.math.Vec3 tn = tbp.sub(ta).cross(tcp.sub(ta));
+                if (tn.length() < 1e-12) { next.add(v); continue; }
+                tn = tn.normalized();
+                double da = tn.dot(ca.sub(ta)), dbb = tn.dot(cb.sub(ta)), dc = tn.dot(cc.sub(ta));
+                boolean cPos = (da > 1e-6) || (dbb > 1e-6) || (dc > 1e-6);
+                boolean cNeg = (da < -1e-6) || (dbb < -1e-6) || (dc < -1e-6);
+                if (!(cPos && cNeg)) { next.add(v); continue; }
+
                 java.util.ArrayList<Integer> outPos = new java.util.ArrayList<>();
                 java.util.ArrayList<Integer> outNeg = new java.util.ArrayList<>();
                 for (int i=0;i<v.length;i++) {
-                    int a = v[i], b = v[(i+1)%v.length];
-                    double da=d[i], db=d[(i+1)%v.length];
-                    boolean aPos = da >= -1e-6, aNeg = da <= 1e-6;
-                    if (aPos) outPos.add(a);
-                    if (aNeg) outNeg.add(a);
-                    if ((da > 1e-6 && db < -1e-6) || (da < -1e-6 && db > 1e-6)) {
-                        double t = da / (da - db);
-                        com.threedjava.math.Vec3 pa = mesh.vertex(a).position;
-                        com.threedjava.math.Vec3 pb = mesh.vertex(b).position;
+                    int ai = v[i], bi = v[(i+1)%v.length];
+                    double dai=d[i], dbi=d[(i+1)%v.length];
+                    boolean aPos = dai >= -1e-6, aNeg = dai <= 1e-6;
+                    if (aPos) outPos.add(ai);
+                    if (aNeg) outNeg.add(ai);
+                    if ((dai > 1e-6 && dbi < -1e-6) || (dai < -1e-6 && dbi > 1e-6)) {
+                        double t = dai / (dai - dbi);
+                        com.threedjava.math.Vec3 pa = mesh.vertex(ai).position;
+                        com.threedjava.math.Vec3 pb = mesh.vertex(bi).position;
                         com.threedjava.math.Vec3 ip = pa.add(pb.sub(pa).mul(t));
                         int newVi = mesh.addVertex(ip.x, ip.y, ip.z);
                         outPos.add(newVi);
@@ -788,43 +806,52 @@ public final class MeshOps {
     /** Naive boolean MVP (centroid classification, closed meshes). Not a full CSG kernel. */
     public static Mesh booleanOp(Mesh a, Mesh b, BooleanOp op) {
         if (a == null || b == null || op == null) throw new IllegalArgumentException("boolean args");
-        Mesh ta = a.copy(); Mesh tb = b.copy();
-        ta.rebuild(); tb.rebuild();
-        if (ta.faceCount() == 0) return op == BooleanOp.UNION ? tb : ta.copy();
-        if (tb.faceCount() == 0) return ta.copy();
-        triangulate(ta); triangulate(tb);
+        final Mesh[] taRef = { a.copy() };
+        final Mesh[] tbRef = { b.copy() };
+        taRef[0].rebuild(); tbRef[0].rebuild();
+        if (taRef[0].faceCount() == 0) return op == BooleanOp.UNION ? tbRef[0] : taRef[0].copy();
+        if (tbRef[0].faceCount() == 0) return taRef[0].copy();
+        triangulate(taRef[0]); triangulate(tbRef[0]);
         // disjoint fast path
-        com.threedjava.math.Bounds ba = ta.bounds();
-        com.threedjava.math.Bounds bb = tb.bounds();
+        com.threedjava.math.Bounds ba = taRef[0].bounds();
+        com.threedjava.math.Bounds bb = tbRef[0].bounds();
         boolean overlaps = ba.max().x >= bb.min().x - 1e-9 && ba.min().x <= bb.max().x + 1e-9
                 && ba.max().y >= bb.min().y - 1e-9 && ba.min().y <= bb.max().y + 1e-9
                 && ba.max().z >= bb.min().z - 1e-9 && ba.min().z <= bb.max().z + 1e-9;
         if (!overlaps) {
             if (op == BooleanOp.UNION) {
-                Mesh merged = ta.copy();
+                Mesh merged = taRef[0].copy();
                 int base = merged.vertexCount();
-                for (int i = 0; i < tb.vertexCount(); i++) { com.threedjava.mesh.Vertex v = tb.vertex(i); merged.addVertex(v.position.x, v.position.y, v.position.z); com.threedjava.mesh.Vertex nv = merged.vertex(merged.vertexCount()-1); nv.u=v.u; nv.v=v.v; nv.normal=v.normal; }
-                for (Face f : tb.faces()) { int[] ids = new int[f.verts.length]; for (int i=0;i<f.verts.length;i++) ids[i]=base+f.verts[i]; merged.addFace(ids); }
+                for (int i = 0; i < tbRef[0].vertexCount(); i++) { com.threedjava.mesh.Vertex v = tbRef[0].vertex(i); merged.addVertex(v.position.x, v.position.y, v.position.z); com.threedjava.mesh.Vertex nv = merged.vertex(merged.vertexCount()-1); nv.u=v.u; nv.v=v.v; nv.normal=v.normal; }
+                for (Face f : tbRef[0].faces()) { int[] ids = new int[f.verts.length]; for (int i=0;i<f.verts.length;i++) ids[i]=base+f.verts[i]; merged.addFace(ids); }
                 merged.rebuild(); return merged;
             } else if (op == BooleanOp.DIFFERENCE) {
-                return ta.copy();
+                return taRef[0].copy();
             } else {
                 return new Mesh(); // INTERSECT
             }
         }
         // MVP face-split pass: split faces by the other mesh's planes for better classification
         int maxFaces = 4000;
-        if (ta.faceCount() * tb.faceCount() <= 20000) {
-            splitMeshByPlanes(ta, tb, maxFaces);
-            splitMeshByPlanes(tb, ta, maxFaces);
-            triangulate(ta); triangulate(tb);
+        if (taRef[0].faceCount() * tbRef[0].faceCount() <= 20000) {
+            Mesh taBackup = taRef[0].copy();
+            Mesh tbBackup = tbRef[0].copy();
+            try {
+                splitMeshByPlanes(taRef[0], tbRef[0], maxFaces);
+                splitMeshByPlanes(tbRef[0], taRef[0], maxFaces);
+                triangulate(taRef[0]); triangulate(tbRef[0]);
+            } catch (Exception ex) {
+                // safe-fail: fall back to unsplit copies
+                taRef[0] = taBackup;
+                tbRef[0] = tbBackup;
+            }
         }
         Mesh out = new Mesh();
         java.util.function.BiConsumer<Mesh,Boolean> appendA = (src, invert) -> {
             for (Face f : src.faces()) {
                 if (faceArea(src, f) < 1e-10) continue;
                 com.threedjava.math.Vec3 c = faceCenter(src, f);
-                boolean insideB = pointInsideMesh(c, tb);
+                boolean insideB = pointInsideMesh(c, tbRef[0]);
                 boolean keep = switch (op) {
                     case UNION -> !insideB;
                     case DIFFERENCE -> !insideB;
@@ -849,7 +876,7 @@ public final class MeshOps {
             for (Face f : src.faces()) {
                 if (faceArea(src, f) < 1e-10) continue;
                 com.threedjava.math.Vec3 c = faceCenter(src, f);
-                boolean insideA = pointInsideMesh(c, ta);
+                boolean insideA = pointInsideMesh(c, taRef[0]);
                 boolean keep = switch (op) {
                     case UNION -> !insideA;
                     case DIFFERENCE -> insideA;
@@ -870,8 +897,8 @@ public final class MeshOps {
                 }
             }
         };
-        appendA.accept(ta, false);
-        appendB.accept(tb, op == BooleanOp.DIFFERENCE);
+        appendA.accept(taRef[0], false);
+        appendB.accept(tbRef[0], op == BooleanOp.DIFFERENCE);
         weldByDistance(out, 1e-8);
         cleanDegenerate(out);
         deleteLooseVertices(out);
