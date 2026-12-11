@@ -298,6 +298,9 @@ public final class ViewportPanel extends JPanel {
         bind(root, "o", () -> { scene.setProportionalEdit(!scene.proportionalEdit()); repaint(); onChange.run(); });
         bind(root, "O", () -> { scene.setProportionalEdit(!scene.proportionalEdit()); repaint(); onChange.run(); });
         bind(root, "shift A", () -> showAddMenu());
+        bind(root, "h", () -> { if (transforming == null && !sliding) hideSelectedObjects(); });
+        bind(root, "H", () -> { if (transforming == null && !sliding) hideSelectedObjects(); });
+        bind(root, "alt H", () -> { if (transforming == null && !sliding) unhideAllObjects(); });
         // undo/redo (also available via menus)
         bind(root, "control Z", () -> { undo(); });
         bind(root, "control shift Z", () -> { redo(); });
@@ -795,6 +798,32 @@ public final class ViewportPanel extends JPanel {
             });
         }
         repaint(); onChange.run();
+    }
+
+    private void hideSelectedObjects() {
+        if (scene.editMode() != com.threedjava.scene.EditMode.OBJECT) return;
+        java.util.List<SceneObject> targets = scene.selectedObjects();
+        if (targets.isEmpty()) return;
+        final java.util.List<SceneObject> objs = new java.util.ArrayList<>(targets);
+        final boolean[] before = new boolean[objs.size()];
+        for (int i = 0; i < objs.size(); i++) before[i] = objs.get(i).visible;
+        execute(new com.threedjava.edit.Command() {
+            public String name() { return "Hide"; }
+            public void execute() { for (SceneObject o : objs) o.visible = false; }
+            public void undo() { for (int i = 0; i < objs.size(); i++) objs.get(i).visible = before[i]; }
+        });
+    }
+
+    private void unhideAllObjects() {
+        if (scene.editMode() != com.threedjava.scene.EditMode.OBJECT) return;
+        java.util.List<SceneObject> objs = new java.util.ArrayList<>(scene.objects());
+        final boolean[] before = new boolean[objs.size()];
+        for (int i = 0; i < objs.size(); i++) before[i] = objs.get(i).visible;
+        execute(new com.threedjava.edit.Command() {
+            public String name() { return "Unhide All"; }
+            public void execute() { for (SceneObject o : objs) o.visible = true; }
+            public void undo() { for (int i = 0; i < objs.size(); i++) objs.get(i).visible = before[i]; }
+        });
     }
 
     private void showAddMenu() {
