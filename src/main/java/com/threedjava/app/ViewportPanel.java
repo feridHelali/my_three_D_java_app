@@ -1115,6 +1115,7 @@ public final class ViewportPanel extends JPanel {
             sb.append(" | LMB/Enter confirm, RMB/Esc cancel, Shift snap-invert");
         }
         if (knifeMode) sb.append(" | KNIFE").append(knifeAxis == null ? "" : " axis=" + knifeAxis).append(" (LMB drag, Enter confirm)");
+        if (boxSelecting) sb.append(" | BOX SELECT (Shift add, Esc cancel)");
         if (sliding) sb.append(" | EDGE SLIDE factor=").append(String.format(java.util.Locale.ROOT, "%.3f", slideFactor));
         if (!sliding && numericInput.length() > 0 && transforming == null) sb.append(" | num=").append(numericInput);
         return sb.toString();
