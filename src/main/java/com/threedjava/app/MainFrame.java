@@ -1224,7 +1224,7 @@ public final class MainFrame extends JFrame {
     private void addPrimitive(PrimitiveType type) {
         String name = type.label() + "_" + (scene.objects().size() + 1);
         viewportPanel.execute(new AddPrimitiveCommand(scene, type, name));
-        scene.frameAll();
+        viewportPanel.frameSelected();
         viewportPanel.repaint();
     }
 
