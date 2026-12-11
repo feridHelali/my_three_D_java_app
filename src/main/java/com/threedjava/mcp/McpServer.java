@@ -36,6 +36,8 @@ public final class McpServer {
     private Runnable onUndo = () -> {};
     private Runnable onRedo = () -> {};
     private java.util.function.Consumer<java.util.List<com.threedjava.demo.SolarSystemDemo.Body>> onSolarBodies = l -> {};
+    private com.threedjava.edit.CommandStack commandStack;
+    private java.util.function.Consumer<Runnable> uiExec;
 
     public McpServer() {
         this(new Scene(), new com.threedjava.animation.Animation());
@@ -47,6 +49,25 @@ public final class McpServer {
     public void setOnChange(Runnable onChange) { this.onChange = onChange == null ? () -> {} : onChange; }
     public void setUndoRedo(Runnable undo, Runnable redo) { this.onUndo = undo == null ? () -> {} : undo; this.onRedo = redo == null ? () -> {} : redo; }
     public void setOnSolarBodies(java.util.function.Consumer<java.util.List<com.threedjava.demo.SolarSystemDemo.Body>> c) { this.onSolarBodies = c == null ? l -> {} : c; }
+    /** Enable undoable live-session mutations by routing commands through the UI thread. */
+    public void setCommandStack(com.threedjava.edit.CommandStack stack, java.util.function.Consumer<Runnable> uiExec) {
+        this.commandStack = stack;
+        this.uiExec = uiExec;
+    }
+
+    private void runUi(Runnable r) {
+        if (r == null) return;
+        if (uiExec != null) { uiExec.accept(r); return; }
+        r.run();
+    }
+
+    private void execCommand(com.threedjava.edit.Command cmd) {
+        if (cmd == null) return;
+        runUi(() -> {
+            if (commandStack != null) commandStack.execute(cmd);
+            else cmd.execute();
+        });
+    }
 
     public void setRenderStyle(com.threedjava.render.RenderStyle style) { if (style != null) this.renderStyle = style; }
     public com.threedjava.render.RenderStyle getRenderStyle() { return renderStyle; }
@@ -457,13 +478,13 @@ public final class McpServer {
                     }
                     onChange.run(); yield textContent("ok");
                 }
-                case "add_keyframe" -> { SceneObject o = find(a.getString("object","")); if (o==null) yield toolError("object not found"); animation.insertKeyframe(o.name, (int)a.getNumber("frame", animation.currentFrame), o.transform); yield textContent("ok"); }
-                case "delete_keyframe" -> { SceneObject o = find(a.getString("object","")); if (o==null) yield toolError("object not found"); animation.removeKeyframe(o.name, (int)a.getNumber("frame", animation.currentFrame)); yield textContent("ok"); }
-                case "clear_markers" -> { while(!animation.markers().isEmpty()) animation.removeMarker(animation.markers().get(0).frame); yield textContent("ok"); }
+                case "add_keyframe" -> { SceneObject o = find(a.getString("object","")); if (o==null) yield toolError("object not found"); int f = (int)a.getNumber("frame", animation.currentFrame); execCommand(com.threedjava.edit.InsertKeyframeCommand.capture(animation, o.name, f, o.transform)); onChange.run(); yield textContent("ok"); }
+                case "delete_keyframe" -> { SceneObject o = find(a.getString("object","")); if (o==null) yield toolError("object not found"); int f = (int)a.getNumber("frame", animation.currentFrame); execCommand(new com.threedjava.edit.DeleteKeyframeCommand(animation, o.name, f)); onChange.run(); yield textContent("ok"); }
+                case "clear_markers" -> { execCommand(new com.threedjava.edit.ClearMarkersCommand(animation)); onChange.run(); yield textContent("ok"); }
                 case "set_frame" -> { animation.setCurrentFrame((int)a.getNumber("frame",0)); if (!solarBodies.isEmpty()) com.threedjava.demo.SolarSystemDemo.applyFrame(solarBodies, animation.currentFrame, animation.frameCount); animation.applyCurrentToScene(scene); SceneObject act=scene.active(); if(act!=null && !animation.hasTrack(act.name) && !animation.keyframes().isEmpty()) animation.applyCurrentTo(act); yield textContent("frame=" + animation.currentFrame); }
                 case "set_animation_interpolation" -> { animation.interpolation = com.threedjava.animation.Interpolation.valueOf(a.getString("mode","LINEAR").toUpperCase()); yield textContent("ok " + animation.interpolation); }
-                case "add_marker" -> { animation.addMarker((int)a.getNumber("frame", animation.currentFrame), a.getString("name","Marker")); yield textContent("ok"); }
-                case "remove_marker" -> { animation.removeMarker((int)a.getNumber("frame", animation.currentFrame)); yield textContent("ok"); }
+                case "add_marker" -> { execCommand(new com.threedjava.edit.AddMarkerCommand(animation, (int)a.getNumber("frame", animation.currentFrame), a.getString("name","Marker"))); onChange.run(); yield textContent("ok"); }
+                case "remove_marker" -> { execCommand(new com.threedjava.edit.RemoveMarkerCommand(animation, (int)a.getNumber("frame", animation.currentFrame))); onChange.run(); yield textContent("ok"); }
                 case "list_markers" -> { StringBuilder sb=new StringBuilder(); for (com.threedjava.animation.Animation.Marker m : animation.markers()) { if(sb.length()>0) sb.append("\n"); sb.append(m.frame).append(": ").append(m.name); } yield textContent(sb.toString()); }
                 case "animation_info" -> {
                     StringBuilder sb=new StringBuilder();

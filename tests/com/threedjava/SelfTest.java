@@ -65,6 +65,7 @@ public final class SelfTest {
         testHalfEdge();
         testCSG();
         testAnimation();
+        testMcpAnimationUndo();
         testToolbarIcons();
         testTwoAtoms();
         testIoImportExport();
@@ -810,6 +811,50 @@ public final class SelfTest {
         del.undo();
         check(a4.hasTrack("Cube") && a4.tracks().get("Cube").size() == 1, "delete keyframe undo restores key");
         check(approx(a4.tracks().get("Cube").get(0).transform.position.x, 7.0, 1e-9), "delete keyframe undo restores value");
+    }
+
+    private static void testMcpAnimationUndo() {
+        try { testMcpAnimationUndoImpl(); } catch (Exception e) { failed++; System.out.println("  FAIL: mcp animation undo threw " + e); }
+    }
+
+    private static void testMcpAnimationUndoImpl() throws Exception {
+        com.threedjava.scene.Scene scene = new com.threedjava.scene.Scene();
+        scene.addPrimitive(com.threedjava.mesh.PrimitiveType.CUBE, "Cube");
+        com.threedjava.animation.Animation anim = new com.threedjava.animation.Animation();
+        com.threedjava.edit.CommandStack stack = new com.threedjava.edit.CommandStack();
+        com.threedjava.mcp.McpServer mcp = new com.threedjava.mcp.McpServer(scene, anim);
+        mcp.setCommandStack(stack, r -> r.run()); // direct executor for test
+
+        String add = mcp.handle("{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"tools/call\",\"params\":{\"name\":\"add_keyframe\",\"arguments\":{\"object\":\"Cube\",\"frame\":5}}}");
+        check(add != null && add.contains("\"ok\""), "mcp add_keyframe returns ok");
+        check(anim.hasTrack("Cube") && anim.tracks().get("Cube").size() == 1, "mcp add_keyframe inserted key");
+        check(stack.canUndo(), "mcp add_keyframe is undoable");
+        stack.undo();
+        check(!anim.hasTrack("Cube") || anim.tracks().get("Cube").isEmpty(), "mcp add_keyframe undo removes key");
+
+        stack.execute(com.threedjava.edit.InsertKeyframeCommand.capture(anim, "Cube", 7, scene.active().transform)); // setup
+        int undoBefore = stack.undoSize();
+        mcp.handle("{\"jsonrpc\":\"2.0\",\"id\":2,\"method\":\"tools/call\",\"params\":{\"name\":\"delete_keyframe\",\"arguments\":{\"object\":\"Cube\",\"frame\":7}}}");
+        check(!anim.hasTrack("Cube") || anim.tracks().get("Cube").isEmpty(), "mcp delete_keyframe removes key");
+        check(stack.undoSize() == undoBefore + 1, "mcp delete_keyframe pushed undo command");
+        stack.undo();
+        check(anim.hasTrack("Cube") && anim.tracks().get("Cube").size() == 1, "mcp delete_keyframe undo restores key");
+
+        mcp.handle("{\"jsonrpc\":\"2.0\",\"id\":3,\"method\":\"tools/call\",\"params\":{\"name\":\"add_marker\",\"arguments\":{\"frame\":10,\"name\":\"Hit\"}}}");
+        check(anim.markers().size() == 1 && "Hit".equals(anim.markers().get(0).name), "mcp add_marker adds marker");
+        stack.undo();
+        check(anim.markers().isEmpty(), "mcp add_marker undo removes marker");
+
+        mcp.handle("{\"jsonrpc\":\"2.0\",\"id\":4,\"method\":\"tools/call\",\"params\":{\"name\":\"add_marker\",\"arguments\":{\"frame\":10,\"name\":\"Hit\"}}}");
+        mcp.handle("{\"jsonrpc\":\"2.0\",\"id\":5,\"method\":\"tools/call\",\"params\":{\"name\":\"remove_marker\",\"arguments\":{\"frame\":10}}}");
+        check(anim.markers().isEmpty(), "mcp remove_marker removes marker");
+        stack.undo();
+        check(anim.markers().size() == 1, "mcp remove_marker undo restores marker");
+
+        mcp.handle("{\"jsonrpc\":\"2.0\",\"id\":6,\"method\":\"tools/call\",\"params\":{\"name\":\"clear_markers\",\"arguments\":{}}}");
+        check(anim.markers().isEmpty(), "mcp clear_markers clears");
+        stack.undo();
+        check(anim.markers().size() == 1, "mcp clear_markers undo restores");
     }
 
     private static void testToolbarIcons() {
