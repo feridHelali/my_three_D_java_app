@@ -64,6 +64,8 @@ public final class MainFrame extends JFrame {
     private javax.swing.JLabel propTex = new javax.swing.JLabel("Texture: -");
     private javax.swing.JLabel propShade = new javax.swing.JLabel("Shading: -");
     private javax.swing.JLabel propMods = new javax.swing.JLabel("Modifiers: -");
+    private final javax.swing.DefaultListModel<String> modifierListModel = new javax.swing.DefaultListModel<>();
+    private Runnable refreshModifierList = () -> {};
 
     public MainFrame() {
         super("three_d_java — mesh editor");
@@ -2289,20 +2291,20 @@ public final class MainFrame extends JFrame {
     private javax.swing.JPanel buildModifierPropsPanel() {
         javax.swing.JPanel p = new javax.swing.JPanel(new java.awt.BorderLayout());
         p.setBorder(BorderFactory.createEmptyBorder(8,8,8,8));
-        javax.swing.DefaultListModel<String> model = new javax.swing.DefaultListModel<>();
-        javax.swing.JList<String> list = new javax.swing.JList<>(model);
+        javax.swing.JList<String> list = new javax.swing.JList<>(modifierListModel);
         p.add(new javax.swing.JLabel("Modifiers (active object)"), java.awt.BorderLayout.NORTH);
         p.add(new javax.swing.JScrollPane(list), java.awt.BorderLayout.CENTER);
         Runnable refreshList = () -> {
-            model.clear();
+            modifierListModel.clear();
             SceneObject o = scene.active();
             if (o != null) {
                 for (int i = 0; i < o.modifiers.size(); i++) {
                     com.threedjava.mesh.Modifier m = o.modifiers.get(i);
-                    model.addElement((i + 1) + ". " + m.name() + (m.enabled() ? "" : " (off)"));
+                    modifierListModel.addElement((i + 1) + ". " + m.name() + (m.enabled() ? "" : " (off)"));
                 }
             }
         };
+        refreshModifierList = refreshList;
         javax.swing.JButton refresh = new javax.swing.JButton("Refresh");
         refresh.addActionListener(e -> refreshList.run());
         javax.swing.JButton toggle = new javax.swing.JButton("Toggle");
@@ -2436,7 +2438,7 @@ public final class MainFrame extends JFrame {
 
     private void refreshProps() {
         SceneObject o = scene.active();
-        if (o == null) { propName.setText("Name: -"); propVerts.setText("Verts: -"); propMat.setText("Material: -"); propTex.setText("Texture: -"); propShade.setText("Shading: -"); propMods.setText("Modifiers: -"); return; }
+        if (o == null) { propName.setText("Name: -"); propVerts.setText("Verts: -"); propMat.setText("Material: -"); propTex.setText("Texture: -"); propShade.setText("Shading: -"); propMods.setText("Modifiers: -"); refreshModifierList.run(); return; }
         propName.setText("Name: " + o.name);
         propVerts.setText("V:" + o.mesh.vertexCount() + " E:" + o.mesh.edgeCount() + " F:" + o.mesh.faceCount());
         com.threedjava.math.Vec3 a = o.material.albedo;
@@ -2447,6 +2449,7 @@ public final class MainFrame extends JFrame {
         if (o.modifiers.isEmpty()) mods.append("(none)");
         else for (int i=0;i<o.modifiers.size();i++) { if(i>0) mods.append(", "); mods.append(o.modifiers.get(i).name()); }
         propMods.setText(mods.toString());
+        refreshModifierList.run();
     }
 
     private void syncViewportHeader() {
