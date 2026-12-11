@@ -44,6 +44,7 @@ public final class GltfExporter {
             Mesh mesh = obj.mesh;
             mesh.rebuild();
             List<Float> positions = new ArrayList<>();
+            List<Float> normals = new ArrayList<>();
             List<Float> uvs = new ArrayList<>();
             List<Integer> indices = new ArrayList<>();
             float minX = Float.MAX_VALUE, minY = Float.MAX_VALUE, minZ = Float.MAX_VALUE;
@@ -52,6 +53,8 @@ public final class GltfExporter {
             for (com.threedjava.mesh.Vertex v : mesh.vertices()) {
                 float x = (float) v.position.x, y = (float) v.position.y, z = (float) v.position.z;
                 positions.add(x); positions.add(y); positions.add(z);
+                com.threedjava.math.Vec3 n = v.normal == null ? new com.threedjava.math.Vec3(0,0,1) : v.normal;
+                normals.add((float) n.x); normals.add((float) n.y); normals.add((float) n.z);
                 minX = Math.min(minX, x); minY = Math.min(minY, y); minZ = Math.min(minZ, z);
                 maxX = Math.max(maxX, x); maxY = Math.max(maxY, y); maxZ = Math.max(maxZ, z);
                 if (v.hasUv()) hasUv = true;
@@ -62,15 +65,19 @@ public final class GltfExporter {
             for (int[] tri : mesh.triangulated()) { indices.add(tri[0]); indices.add(tri[1]); indices.add(tri[2]); }
             if (vcount == 0) { minX = minY = minZ = 0; maxX = maxY = maxZ = 0; }
 
-            int posLen = positions.size() * 4, uvLen = uvs.size() * 4, idxLen = indices.size() * 4;
+            int posLen = positions.size() * 4, nrmLen = normals.size() * 4, uvLen = uvs.size() * 4, idxLen = indices.size() * 4;
             byte[] posBin = floatsToBytes(positions);
+            byte[] nrmBin = floatsToBytes(normals);
             byte[] uvBin = floatsToBytes(uvs);
             byte[] idxBin = intsToBytes(indices);
-            chunks.add(posBin); chunks.add(uvBin); chunks.add(idxBin);
+            chunks.add(posBin); chunks.add(nrmBin); chunks.add(uvBin); chunks.add(idxBin);
 
             int posBv = bufferViews.size();
             bufferViews.add("{\"buffer\":0,\"byteOffset\":" + byteOffset + ",\"byteLength\":" + posLen + ",\"target\":34962}");
             byteOffset += posLen;
+            int nrmBv = bufferViews.size();
+            bufferViews.add("{\"buffer\":0,\"byteOffset\":" + byteOffset + ",\"byteLength\":" + nrmLen + ",\"target\":34962}");
+            byteOffset += nrmLen;
             int uvBv = bufferViews.size();
             bufferViews.add("{\"buffer\":0,\"byteOffset\":" + byteOffset + ",\"byteLength\":" + uvLen + ",\"target\":34962}");
             byteOffset += uvLen;
@@ -80,6 +87,8 @@ public final class GltfExporter {
 
             int posAcc = accessors.size();
             accessors.add(String.format(java.util.Locale.US, "{\"bufferView\":%d,\"componentType\":5126,\"count\":%d,\"type\":\"VEC3\",\"min\":[%f,%f,%f],\"max\":[%f,%f,%f]}", posBv, vcount, minX, minY, minZ, maxX, maxY, maxZ));
+            int nrmAcc = accessors.size();
+            accessors.add(String.format(java.util.Locale.US, "{\"bufferView\":%d,\"componentType\":5126,\"count\":%d,\"type\":\"VEC3\"}", nrmBv, vcount));
             int uvAcc = accessors.size();
             accessors.add(String.format(java.util.Locale.US, "{\"bufferView\":%d,\"componentType\":5126,\"count\":%d,\"type\":\"VEC2\"}", uvBv, vcount));
             int idxAcc = accessors.size();
@@ -107,7 +116,9 @@ public final class GltfExporter {
             materialsJson.add(String.format(java.util.Locale.US, "{\"name\":%s,\"pbrMetallicRoughness\":{\"baseColorFactor\":[%f,%f,%f,1.0],\"metallicFactor\":%f,\"roughnessFactor\":%f%s}}",
                     jsonStr(obj.name + "_mat"), mr, mg, mb, obj.material==null?0.0:obj.material.metallic, obj.material==null?0.7:obj.material.roughness, baseColorTexture));
 
-            String attrs = hasUv ? "\"POSITION\":" + posAcc + ",\"TEXCOORD_0\":" + uvAcc : "\"POSITION\":" + posAcc;
+            String attrs = hasUv
+                    ? "\"POSITION\":" + posAcc + ",\"NORMAL\":" + nrmAcc + ",\"TEXCOORD_0\":" + uvAcc
+                    : "\"POSITION\":" + posAcc + ",\"NORMAL\":" + nrmAcc;
             meshesJson.add("{\"name\":" + jsonStr(obj.name) + ",\"primitives\":[{\"attributes\":{" + attrs + "},\"indices\":" + idxAcc + ",\"material\":" + matIndex + ",\"mode\":4}]}");
 
             double[] tr = new double[]{obj.transform.position.x, obj.transform.position.y, obj.transform.position.z};
