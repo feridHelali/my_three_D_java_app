@@ -354,6 +354,13 @@ public final class ViewportPanel extends JPanel {
         bind(root, "PERIOD", () -> frameSelected());
         bind(root, "DECIMAL", () -> frameSelected());
         bind(root, "shift C", () -> { scene.cursor().cursorToOrigin(); repaint(); onChange.run(); });
+        bind(root, "NUMPAD1", () -> { scene.camera().applyViewPreset(com.threedjava.scene.ViewPreset.FRONT); scene.camera().orthographic = true; repaint(); onChange.run(); });
+        bind(root, "ctrl NUMPAD1", () -> { scene.camera().applyViewPreset(com.threedjava.scene.ViewPreset.BACK); scene.camera().orthographic = true; repaint(); onChange.run(); });
+        bind(root, "NUMPAD3", () -> { scene.camera().applyViewPreset(com.threedjava.scene.ViewPreset.RIGHT); scene.camera().orthographic = true; repaint(); onChange.run(); });
+        bind(root, "ctrl NUMPAD3", () -> { scene.camera().applyViewPreset(com.threedjava.scene.ViewPreset.LEFT); scene.camera().orthographic = true; repaint(); onChange.run(); });
+        bind(root, "NUMPAD7", () -> { scene.camera().applyViewPreset(com.threedjava.scene.ViewPreset.TOP); scene.camera().orthographic = true; repaint(); onChange.run(); });
+        bind(root, "ctrl NUMPAD7", () -> { scene.camera().applyViewPreset(com.threedjava.scene.ViewPreset.BOTTOM); scene.camera().orthographic = true; repaint(); onChange.run(); });
+        bind(root, "NUMPAD5", () -> { scene.camera().orthographic = !scene.camera().orthographic; repaint(); onChange.run(); });
         bind(root, "DELETE", () -> { if (transforming != null || sliding || knifeMode || knifeDragging) return; deleteSelected(); });
         bind(root, "K", () -> { knifeMode = !knifeMode; knifeDragging = false; knifeAxis = null; repaint(); });
         bind(root, "I", () -> insetSelectedFaces());
