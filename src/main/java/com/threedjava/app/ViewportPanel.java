@@ -289,6 +289,9 @@ public final class ViewportPanel extends JPanel {
         bind(root, "X", () -> setAxisKey(Axis.X));
         bind(root, "Y", () -> setAxisKey(Axis.Y));
         bind(root, "Z", () -> setAxisKey(Axis.Z));
+        bind(root, "shift X", () -> setAxisKey(Axis.X, true));
+        bind(root, "shift Y", () -> setAxisKey(Axis.Y, true));
+        bind(root, "shift Z", () -> setAxisKey(Axis.Z, true));
         // snap toggle
         bind(root, "shift S", () -> { snapBase = !snapBase; repaint(); onChange.run(); });
         bind(root, "shift TAB", () -> { snapBase = !snapBase; repaint(); onChange.run(); });
@@ -560,10 +563,21 @@ public final class ViewportPanel extends JPanel {
 
     /** Constrain active transform to an axis (X/Y/Z), or null. */
     private void setAxisKey(Axis axis) {
+        setAxisKey(axis, false);
+    }
+
+    private void setAxisKey(Axis axis, boolean plane) {
         if (knifeMode || knifeDragging) { knifeAxis = (knifeAxis == axis) ? null : axis; repaint(); return; }
         if (transforming != null) {
-            // Blender-like: pressing the same axis toggles constraint off
-            transforming.setAxis(transforming.axis() == axis ? null : axis);
+            if (plane && transforming.mode() == com.threedjava.edit.TransformSession.Mode.GRAB) {
+                // Shift+X/Y/Z = plane constraint (exclude axis), Blender-like (grab)
+                if (transforming.axis() == axis && transforming.planeConstraint()) transforming.clearAxis();
+                else transforming.setPlaneConstraint(axis);
+            } else {
+                // Blender-like: pressing the same axis toggles constraint off
+                if (transforming.axis() == axis && !transforming.planeConstraint()) transforming.clearAxis();
+                else transforming.setAxis(axis);
+            }
             previewNumericIfPossible();
             repaint(); onChange.run();
             return;
@@ -998,7 +1012,9 @@ public final class ViewportPanel extends JPanel {
         sb.append("Tool: ").append(tool);
         if (transforming != null) {
             sb.append(" | ").append(transforming.mode());
-            if (transforming.axis() != null) sb.append(" [").append(transforming.axis()).append("]");
+            if (transforming.axis() != null) {
+                sb.append(" [").append(transforming.planeConstraint() ? "Plane " : "").append(transforming.axis()).append("]");
+            }
             if (transforming.snap()) sb.append(" SNAP");
             if (numericInput.length() > 0) sb.append(" | Value: ").append(numericInput);
             sb.append(" | LMB/Enter confirm, RMB/Esc cancel");
@@ -1067,11 +1083,11 @@ public final class ViewportPanel extends JPanel {
                 g2.drawString("EDGE/VERTEX SLIDE" + val + "  (LMB/Enter confirm, RMB/Esc cancel, Shift finer)", 10, getHeight() - 10);
             } else if (transforming != null) {
                 g2.setColor(new java.awt.Color(120, 220, 255));
-                String axis = transforming.axis() == null ? "" : " [" + transforming.axis() + "]";
+                String axis = transforming.axis() == null ? "" : " [" + (transforming.planeConstraint() ? "Plane " : "") + transforming.axis() + "]";
                 String num = numericInput.length() > 0 ? "  Value: " + numericInput : "";
                 String snap = transforming.snap() ? "  SNAP" : "";
                 String pe = scene.proportionalEdit() ? String.format("  PE radius=%.3f", scene.proportionalRadius()) : "";
-                g2.drawString(transforming.mode() + axis + num + snap + pe + "  (LMB/Enter confirm, RMB/Esc cancel, X/Y/Z axis)", 10, getHeight() - 10);
+                g2.drawString(transforming.mode() + axis + num + snap + pe + "  (LMB/Enter confirm, RMB/Esc cancel, X/Y/Z axis, Shift+X/Y/Z plane)", 10, getHeight() - 10);
             }
             gizmo.render(g2, w, h, scene.camera());
             if (boxSelecting) {

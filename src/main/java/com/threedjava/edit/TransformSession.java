@@ -26,6 +26,7 @@ public final class TransformSession {
     private final Transform before;
     private final Mode mode;
     private Axis axis = null;
+    private boolean planeConstraint = false; // Shift+X/Y/Z => exclude axis (plane)
     private boolean snap = false;
     private final double snapIncrementDeg;
     private double snapGrid;
@@ -100,8 +101,10 @@ public final class TransformSession {
     public void setOrientation(TransformOrientation o) { this.orientation = o == null ? TransformOrientation.GLOBAL : o; }
     public void setPivot(com.threedjava.scene.Pivot p, Vec3 cursorWorld) { this.pivot = p == null ? com.threedjava.scene.Pivot.OBJECT_ORIGIN : p; this.cursorWorld = cursorWorld == null ? Vec3.ZERO : cursorWorld; }
     public void setProportional(boolean enabled, double radius) { this.proportional = enabled; this.proportionalRadius = Math.max(0.001, radius); }
-    public void setAxis(Axis axis) { this.axis = axis; }
-    public void clearAxis() { this.axis = null; }
+    public boolean planeConstraint() { return planeConstraint; }
+    public void setAxis(Axis axis) { this.axis = axis; this.planeConstraint = false; }
+    public void setPlaneConstraint(Axis axis) { this.axis = axis; this.planeConstraint = (axis != null); }
+    public void clearAxis() { this.axis = null; this.planeConstraint = false; }
     public void setSnap(boolean snap) { this.snap = snap; }
     public void toggleSnap() { this.snap = !this.snap; }
 
@@ -311,7 +314,8 @@ public final class TransformSession {
     private Vec3 constrainVector(Vec3 v) {
         if (axis == null) return v;
         Vec3 a = axisVector();
-        return a.mul(v.dot(a));
+        Vec3 along = a.mul(v.dot(a));
+        return planeConstraint ? v.sub(along) : along;
     }
 
     private static Vec3 snapVec(Vec3 v, double inc) {
