@@ -65,6 +65,15 @@ public final class MainFrame extends JFrame {
     private javax.swing.JLabel propShade = new javax.swing.JLabel("Shading: -");
     private javax.swing.JLabel propMods = new javax.swing.JLabel("Modifiers: -");
     private javax.swing.JLabel propTransform = new javax.swing.JLabel("Transform: -");
+    private final javax.swing.JTextField propPX = new javax.swing.JTextField(5);
+    private final javax.swing.JTextField propPY = new javax.swing.JTextField(5);
+    private final javax.swing.JTextField propPZ = new javax.swing.JTextField(5);
+    private final javax.swing.JTextField propRX = new javax.swing.JTextField(5);
+    private final javax.swing.JTextField propRY = new javax.swing.JTextField(5);
+    private final javax.swing.JTextField propRZ = new javax.swing.JTextField(5);
+    private final javax.swing.JTextField propSX = new javax.swing.JTextField(5);
+    private final javax.swing.JTextField propSY = new javax.swing.JTextField(5);
+    private final javax.swing.JTextField propSZ = new javax.swing.JTextField(5);
     private final javax.swing.DefaultListModel<String> modifierListModel = new javax.swing.DefaultListModel<>();
     private Runnable refreshModifierList = () -> {};
 
@@ -1161,6 +1170,20 @@ public final class MainFrame extends JFrame {
             timelinePanel.syncUi();
         } else {
             commandStack.execute(cmd);
+        }
+    }
+
+    private void applyTransformFromProps() {
+        SceneObject o = scene.active(); if (o == null) return;
+        try {
+            final com.threedjava.scene.Transform before = o.transform.copy();
+            final com.threedjava.scene.Transform after = o.transform.copy();
+            after.position = new com.threedjava.math.Vec3(Double.parseDouble(propPX.getText()), Double.parseDouble(propPY.getText()), Double.parseDouble(propPZ.getText()));
+            after.rotation = new com.threedjava.math.Vec3(Double.parseDouble(propRX.getText()), Double.parseDouble(propRY.getText()), Double.parseDouble(propRZ.getText()));
+            after.scale = new com.threedjava.math.Vec3(Double.parseDouble(propSX.getText()), Double.parseDouble(propSY.getText()), Double.parseDouble(propSZ.getText()));
+            executeTransformCommand(o, before, after, "Set Transform");
+        } catch (Exception ex) {
+            JOptionPane.showMessageDialog(this, "Invalid transform values: " + ex.getMessage());
         }
     }
 
@@ -2377,7 +2400,22 @@ public final class MainFrame extends JFrame {
         javax.swing.JPanel p = new javax.swing.JPanel();
         p.setLayout(new javax.swing.BoxLayout(p, javax.swing.BoxLayout.Y_AXIS));
         p.setBorder(BorderFactory.createTitledBorder("Properties"));
-        p.add(propName); p.add(propTransform); p.add(propVerts); p.add(propMat); p.add(propTex); p.add(propShade); p.add(propMods);
+        p.add(propName); p.add(propTransform);
+        java.util.function.BiFunction<String, javax.swing.JTextField[], javax.swing.JPanel> row = (label, fields) -> {
+            javax.swing.JPanel r = new javax.swing.JPanel(new java.awt.FlowLayout(java.awt.FlowLayout.LEFT, 2, 0));
+            r.add(new javax.swing.JLabel(label));
+            for (javax.swing.JTextField f : fields) r.add(f);
+            r.setAlignmentX(0f);
+            return r;
+        };
+        p.add(row.apply("Pos", new javax.swing.JTextField[]{propPX, propPY, propPZ}));
+        p.add(row.apply("Rot", new javax.swing.JTextField[]{propRX, propRY, propRZ}));
+        p.add(row.apply("Scl", new javax.swing.JTextField[]{propSX, propSY, propSZ}));
+        javax.swing.JButton applyTransformBtn = new javax.swing.JButton("Apply Transform Fields");
+        applyTransformBtn.setAlignmentX(0f);
+        applyTransformBtn.addActionListener(e -> applyTransformFromProps());
+        p.add(applyTransformBtn);
+        p.add(propVerts); p.add(propMat); p.add(propTex); p.add(propShade); p.add(propMods);
         javax.swing.JButton colorBtn = new javax.swing.JButton("Set Material Color");
         colorBtn.addActionListener(e -> {
             SceneObject o = scene.active(); if (o == null) return;
@@ -2453,13 +2491,17 @@ public final class MainFrame extends JFrame {
 
     private void refreshProps() {
         SceneObject o = scene.active();
-        if (o == null) { propName.setText("Name: -"); propTransform.setText("Transform: -"); propVerts.setText("Verts: -"); propMat.setText("Material: -"); propTex.setText("Texture: -"); propShade.setText("Shading: -"); propMods.setText("Modifiers: -"); refreshModifierList.run(); return; }
+        if (o == null) { propName.setText("Name: -"); propTransform.setText("Transform: -"); propPX.setText(""); propPY.setText(""); propPZ.setText(""); propRX.setText(""); propRY.setText(""); propRZ.setText(""); propSX.setText(""); propSY.setText(""); propSZ.setText(""); propVerts.setText("Verts: -"); propMat.setText("Material: -"); propTex.setText("Texture: -"); propShade.setText("Shading: -"); propMods.setText("Modifiers: -"); refreshModifierList.run(); return; }
         propName.setText("Name: " + o.name);
         propTransform.setText(String.format(java.util.Locale.ROOT,
                 "Loc: %.2f %.2f %.2f  Rot: %.2f %.2f %.2f  Scl: %.2f %.2f %.2f",
                 o.transform.position.x, o.transform.position.y, o.transform.position.z,
                 o.transform.rotation.x, o.transform.rotation.y, o.transform.rotation.z,
                 o.transform.scale.x, o.transform.scale.y, o.transform.scale.z));
+        java.util.function.DoubleFunction<String> fmt = v -> String.format(java.util.Locale.ROOT, "%.4f", v);
+        propPX.setText(fmt.apply(o.transform.position.x)); propPY.setText(fmt.apply(o.transform.position.y)); propPZ.setText(fmt.apply(o.transform.position.z));
+        propRX.setText(fmt.apply(o.transform.rotation.x)); propRY.setText(fmt.apply(o.transform.rotation.y)); propRZ.setText(fmt.apply(o.transform.rotation.z));
+        propSX.setText(fmt.apply(o.transform.scale.x)); propSY.setText(fmt.apply(o.transform.scale.y)); propSZ.setText(fmt.apply(o.transform.scale.z));
         propVerts.setText("V:" + o.mesh.vertexCount() + " E:" + o.mesh.edgeCount() + " F:" + o.mesh.faceCount());
         com.threedjava.math.Vec3 a = o.material.albedo;
         propMat.setText(String.format("Material RGB: %.2f %.2f %.2f  M:%.2f R:%.2f", a.x, a.y, a.z, o.material.metallic, o.material.roughness));
