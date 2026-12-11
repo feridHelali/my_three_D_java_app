@@ -21,6 +21,11 @@ class Mcp:
         c = r.get('content',[]) if isinstance(r,dict) else []
         if c and isinstance(c[0], dict): return c[0].get('text','')
         return str(r)
+    def close(self):
+        try:
+            self.f.close()
+        finally:
+            self.s.close()
 
 if __name__ == '__main__':
     port = int(sys.argv[1]) if len(sys.argv) > 1 else 8765
