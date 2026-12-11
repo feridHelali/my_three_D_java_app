@@ -359,6 +359,7 @@ public final class ViewportPanel extends JPanel {
         bind(root, "M", () -> mergeSelectedVerticesMenu());
         bind(root, "P", () -> separateMenu());
         bind(root, "ctrl L", () -> { SceneObject obj = scene.active(); if (obj!=null && scene.editMode()==com.threedjava.scene.EditMode.EDIT){ execute(new com.threedjava.edit.MeshEditCommand(obj, "Select Linked", m -> com.threedjava.mesh.MeshOps.selectLinked(m))); } });
+        bind(root, "L", () -> { SceneObject obj = scene.active(); if (obj!=null && scene.editMode()==com.threedjava.scene.EditMode.EDIT){ execute(new com.threedjava.edit.MeshEditCommand(obj, "Select Linked", m -> com.threedjava.mesh.MeshOps.selectLinked(m))); } });
         bind(root, "ctrl I", () -> invertSelection());
         bind(root, "ctrl EQUALS", () -> { SceneObject obj=scene.active(); if(obj!=null && scene.editMode()==com.threedjava.scene.EditMode.EDIT){ com.threedjava.mesh.MeshOps.growSelection(obj.mesh); repaint(); onChange.run(); } });
         bind(root, "ctrl MINUS", () -> { SceneObject obj=scene.active(); if(obj!=null && scene.editMode()==com.threedjava.scene.EditMode.EDIT){ com.threedjava.mesh.MeshOps.shrinkSelection(obj.mesh); repaint(); onChange.run(); } });
