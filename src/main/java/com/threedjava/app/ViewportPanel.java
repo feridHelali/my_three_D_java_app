@@ -537,14 +537,20 @@ public final class ViewportPanel extends JPanel {
 
     /** Constrain active transform to an axis (X/Y/Z), or null. */
     private void setAxisKey(Axis axis) {
-        if (knifeMode || knifeDragging) { knifeAxis = axis; repaint(); return; }
+        if (knifeMode || knifeDragging) { knifeAxis = (knifeAxis == axis) ? null : axis; repaint(); return; }
+        if (transforming != null) {
+            // Blender-like: pressing the same axis toggles constraint off
+            transforming.setAxis(transforming.axis() == axis ? null : axis);
+            repaint(); onChange.run();
+            return;
+        }
         setTransformAxis(axis);
     }
     public void setTransformAxis(Axis axis) { if (transforming != null) transforming.setAxis(axis); }
     public void cancelTransform() {
         if (sliding) { cancelSlide(); return; }
-        if (transforming != null) { transforming.cancel(); transforming = null; numericInput.setLength(0); gizmo.setActiveHandle(com.threedjava.render.Gizmo.Handle.NONE); setCursor(Cursor.getDefaultCursor()); repaint(); }
-        if (knifeMode || knifeDragging) { knifeMode = false; knifeDragging = false; knifeAxis = null; repaint(); }
+        if (transforming != null) { transforming.cancel(); transforming = null; numericInput.setLength(0); gizmo.setActiveHandle(com.threedjava.render.Gizmo.Handle.NONE); setCursor(Cursor.getDefaultCursor()); repaint(); onChange.run(); }
+        if (knifeMode || knifeDragging) { knifeMode = false; knifeDragging = false; knifeAxis = null; repaint(); onChange.run(); }
     }
 
     private void applyKnifeCut(int x0, int y0, int x1, int y1) {
@@ -1013,10 +1019,16 @@ public final class ViewportPanel extends JPanel {
         String tool = toolManager.activeTool() == null ? "None" : toolManager.activeTool().name();
         StringBuilder sb = new StringBuilder();
         sb.append("Tool: ").append(tool);
-        if (transforming != null) sb.append(" | TRANSFORM");
-        if (knifeMode) sb.append(" | KNIFE").append(knifeAxis == null ? "" : " axis=" + knifeAxis);
-        if (sliding) sb.append(" | SLIDE");
-        if (numericInput.length() > 0) sb.append(" | num=").append(numericInput);
+        if (transforming != null) {
+            sb.append(" | ").append(transforming.mode());
+            if (transforming.axis() != null) sb.append(" [").append(transforming.axis()).append("]");
+            if (transforming.snap()) sb.append(" SNAP");
+            if (numericInput.length() > 0) sb.append(" | Value: ").append(numericInput);
+            sb.append(" | LMB/Enter confirm, RMB/Esc cancel");
+        }
+        if (knifeMode) sb.append(" | KNIFE").append(knifeAxis == null ? "" : " axis=" + knifeAxis).append(" (LMB drag, Enter confirm)");
+        if (sliding) sb.append(" | EDGE SLIDE factor=").append(String.format(java.util.Locale.ROOT, "%.3f", slideFactor));
+        if (!sliding && numericInput.length() > 0 && transforming == null) sb.append(" | num=").append(numericInput);
         return sb.toString();
     }
 
@@ -1076,10 +1088,13 @@ public final class ViewportPanel extends JPanel {
                 g2.setColor(new java.awt.Color(120, 220, 255));
                 String val = numericInput.length() > 0 ? " " + numericInput : String.format(" %.3f", slideFactor);
                 g2.drawString("EDGE/VERTEX SLIDE" + val + "  (LMB/Enter confirm, RMB/Esc cancel, Shift finer)", 10, getHeight() - 10);
-            }
-            if (transforming != null && scene.proportionalEdit()) {
-                g2.setColor(new java.awt.Color(255, 200, 120));
-                g2.drawString(String.format("Proportional Edit ON  radius=%.3f  ([/]) adjust", scene.proportionalRadius()), 10, getHeight() - 10);
+            } else if (transforming != null) {
+                g2.setColor(new java.awt.Color(120, 220, 255));
+                String axis = transforming.axis() == null ? "" : " [" + transforming.axis() + "]";
+                String num = numericInput.length() > 0 ? "  Value: " + numericInput : "";
+                String snap = transforming.snap() ? "  SNAP" : "";
+                String pe = scene.proportionalEdit() ? String.format("  PE radius=%.3f", scene.proportionalRadius()) : "";
+                g2.drawString(transforming.mode() + axis + num + snap + pe + "  (LMB/Enter confirm, RMB/Esc cancel, X/Y/Z axis)", 10, getHeight() - 10);
             }
             gizmo.render(g2, w, h, scene.camera());
             if (boxSelecting) {

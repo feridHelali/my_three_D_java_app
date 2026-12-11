@@ -30,6 +30,7 @@ Sprints 1–2 done + committed; **Sprint 3 is next.**
 | S14 | Left toolbar + icons + sub-menus; animation + 1200-frame timeline | 🔨 in progress |
 | S15 | Animation timeline UI + playback | 🔨 in progress |
 | S16 | Playback + apply animation | 🔨 in progress |
+| S37 | Blender Feel MVP+ (modal transform UX, selection/object polish, hardening) | 🔨 in progress (MVP pass landed) |
 
 ---
 

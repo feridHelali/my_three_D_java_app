@@ -1265,6 +1265,10 @@ public final class MainFrame extends JFrame {
         SceneObject obj = scene.active();
         if (obj == null) return;
         viewportPanel.execute(new com.threedjava.edit.DuplicateObjectCommand(scene, obj));
+        // Blender-like: immediately enter Grab so user can place the duplicate
+        viewportPanel.activateTransformTool(com.threedjava.edit.TransformSession.Mode.GRAB);
+        refreshOutliner();
+        viewportPanel.requestFocusInWindow();
     }
 
     private void addModifierToActive(java.util.function.Supplier<com.threedjava.mesh.Modifier> sup, String name) {
