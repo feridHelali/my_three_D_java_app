@@ -620,8 +620,11 @@ public final class MeshOps {
             }
             if (best == null) break;
             collapseEdge(mesh, best.a, best.b);
+            cleanDegenerate(mesh);
             deleteLooseVertices(mesh);
         }
+        cleanDegenerate(mesh);
+        deleteLooseVertices(mesh);
         mesh.rebuild();
     }
 
@@ -647,7 +650,15 @@ public final class MeshOps {
                 // ensure not all same / valid
                 boolean ok = true;
                 for (int i=0;i<arr.length;i++) for (int j=i+1;j<arr.length;j++) if (arr[i]==arr[j]) { ok=false; break; }
-                if (ok) newFaces.add(new Face(f.id, arr));
+                if (ok) {
+                    // skip near-zero-area collapsed faces
+                    com.threedjava.math.Vec3 area = com.threedjava.math.Vec3.ZERO;
+                    com.threedjava.math.Vec3 p0 = mesh.vertex(arr[0]).position;
+                    for (int i=1;i<arr.length-1;i++) {
+                        area = area.add(mesh.vertex(arr[i]).position.sub(p0).cross(mesh.vertex(arr[i+1]).position.sub(p0)));
+                    }
+                    if (area.length() > 1e-10) newFaces.add(new Face(f.id, arr));
+                }
             }
         }
         mesh.faces().clear(); mesh.faces().addAll(newFaces);
