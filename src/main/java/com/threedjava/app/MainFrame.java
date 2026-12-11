@@ -1266,7 +1266,20 @@ public final class MainFrame extends JFrame {
         String[] actions = {"Toggle Enable", "Edit Params", "Remove", "Move Up", "Move Down", "Cancel"};
         int a = JOptionPane.showOptionDialog(this, "Action for " + o.modifiers.get(idx).name(), "Modifier",
                 JOptionPane.DEFAULT_OPTION, JOptionPane.PLAIN_MESSAGE, null, actions, actions[0]);
-        if (a == 1) { editModifierParams(o.modifiers.get(idx)); viewportPanel.repaint(); refreshOutliner(); refreshProps(); return; }
+        if (a == 1) {
+            final byte[] before = snapshotState();
+            editModifierParams(o.modifiers.get(idx));
+            final byte[] after = snapshotState();
+            if (!java.util.Arrays.equals(before, after)) {
+                restoreState(before);
+                commandStack.execute(new com.threedjava.edit.Command() {
+                    public void execute(){ restoreState(after); }
+                    public void undo(){ restoreState(before); }
+                    public String name(){ return "Edit Modifier"; }
+                });
+            }
+            viewportPanel.repaint(); refreshOutliner(); refreshProps(); return;
+        }
         final byte[] before = snapshotState();
         boolean changed = false;
         if (a == 0) { try { java.lang.reflect.Field f = o.modifiers.get(idx).getClass().getField("enabled"); f.setBoolean(o.modifiers.get(idx), !f.getBoolean(o.modifiers.get(idx))); changed = true; } catch (Exception ignored) {} }
