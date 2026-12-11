@@ -2031,23 +2031,35 @@ public final class MainFrame extends JFrame {
     java.util.List<com.threedjava.demo.SolarSystemDemo.Body> solarBodies = new java.util.ArrayList<>();
 
     private void addTwoAtoms() {
-        scene.clear();
-        atoms = com.threedjava.animation.Atom.twoAtoms(scene);   // 2 atoms; 12 electrons each
-        solarBodies = new java.util.ArrayList<>();
-        for (SceneObject o : scene.objects()) { o.visible = true; o.mesh.rebuild(); }
-        scene.clearSelection();
-        if (!scene.objects().isEmpty()) scene.objects().get(0).selected = true;
-        scene.frameAll();
-        if (timelinePanel != null) {
-            timelinePanel.onFrame = () -> {
-                int f = timelinePanel.animation.currentFrame;
-                for (com.threedjava.animation.Atom a : atoms) a.applyFrame(f);
-                if (!solarBodies.isEmpty()) com.threedjava.demo.SolarSystemDemo.applyFrame(solarBodies, f, timelinePanel.animation.frameCount);
-                viewportPanel.repaint();
-            };
-        }
-        refreshOutliner(); viewportPanel.repaint(); onChangeNoop();
-        setTitle("three_d_java — two atoms + animated electrons (" + scene.objects().size() + " objects)");
+        final byte[] before = snapshotState();
+        commandStack.execute(new com.threedjava.edit.Command() {
+            public void execute() {
+                scene.clear();
+                timelinePanel.animation.clear();
+                atoms = com.threedjava.animation.Atom.twoAtoms(scene);   // 2 atoms; 12 electrons each
+                solarBodies = new java.util.ArrayList<>();
+                for (SceneObject o : scene.objects()) { o.visible = true; o.mesh.rebuild(); }
+                scene.clearSelection();
+                if (!scene.objects().isEmpty()) scene.objects().get(0).selected = true;
+                scene.frameAll();
+                timelinePanel.onFrame = () -> {
+                    int f = timelinePanel.animation.currentFrame;
+                    for (com.threedjava.animation.Atom a : atoms) a.applyFrame(f);
+                    if (!solarBodies.isEmpty()) com.threedjava.demo.SolarSystemDemo.applyFrame(solarBodies, f, timelinePanel.animation.frameCount);
+                    viewportPanel.repaint();
+                };
+                refreshOutliner(); timelinePanel.syncUi(); viewportPanel.repaint();
+                setTitle("three_d_java — two atoms + animated electrons (" + scene.objects().size() + " objects)");
+            }
+            public void undo() {
+                restoreState(before);
+                atoms = new java.util.ArrayList<>();
+                solarBodies = new java.util.ArrayList<>();
+                timelinePanel.onFrame = () -> { int f = timelinePanel.animation.currentFrame; if (!solarBodies.isEmpty()) com.threedjava.demo.SolarSystemDemo.applyFrame(solarBodies, f, timelinePanel.animation.frameCount); for (com.threedjava.animation.Atom a : atoms) a.applyFrame(f); viewportPanel.repaint(); };
+                timelinePanel.syncUi(); refreshOutliner(); viewportPanel.repaint();
+            }
+            public String name(){ return "Add Two Atoms"; }
+        });
     }
 
     private void bakeSolarSystemKeyframes() {
@@ -2092,32 +2104,44 @@ public final class MainFrame extends JFrame {
     }
 
     private void addSolarSystemDemo() {
-        scene.clear();
-        atoms = new java.util.ArrayList<>();
-        int frames = Math.max(1, timelinePanel.animation.frameCount);
-        solarBodies = com.threedjava.demo.SolarSystemDemo.create(scene, frames, true);
-        scene.frameAll();
-        if (timelinePanel != null) {
-            timelinePanel.onFrame = () -> {
-                int f = timelinePanel.animation.currentFrame;
-                if (!solarBodies.isEmpty()) com.threedjava.demo.SolarSystemDemo.applyFrame(solarBodies, f, timelinePanel.animation.frameCount);
-                for (com.threedjava.animation.Atom a : atoms) a.applyFrame(f);
-                viewportPanel.repaint();
-            };
-            timelinePanel.animation.currentFrame = 0;
-        }
-        com.threedjava.demo.SolarSystemDemo.applyFrame(solarBodies, 0, frames);
-        viewportPanel.renderer().renderMode = com.threedjava.render.RenderMode.SOLID;
-        viewportPanel.renderer().style.flatFill = true;
-        scene.camera().target = new com.threedjava.math.Vec3(0,0,0);
-        scene.camera().distance = 40;
-        scene.camera().yaw = 35;
-        scene.camera().pitch = 55;
-        viewportPanel.renderer().lights.clear();
-        viewportPanel.renderer().lights.add(com.threedjava.rendering.Light.directional(new com.threedjava.math.Vec3(-0.3,-0.5,-0.8), new com.threedjava.math.Vec3(1.0,0.95,0.85), 1.1));
-        viewportPanel.renderer().lights.add(com.threedjava.rendering.Light.ambient(new com.threedjava.math.Vec3(1,1,1), 0.35));
-        refreshOutliner(); viewportPanel.repaint();
-        setTitle("three_d_java — solar system demo (" + scene.objects().size() + " objects)");
+        final byte[] before = snapshotState();
+        commandStack.execute(new com.threedjava.edit.Command() {
+            public void execute() {
+                scene.clear();
+                atoms = new java.util.ArrayList<>();
+                timelinePanel.animation.clear();
+                int frames = Math.max(1, timelinePanel.animation.frameCount);
+                solarBodies = com.threedjava.demo.SolarSystemDemo.create(scene, frames, true);
+                scene.frameAll();
+                timelinePanel.onFrame = () -> {
+                    int f = timelinePanel.animation.currentFrame;
+                    if (!solarBodies.isEmpty()) com.threedjava.demo.SolarSystemDemo.applyFrame(solarBodies, f, timelinePanel.animation.frameCount);
+                    for (com.threedjava.animation.Atom a : atoms) a.applyFrame(f);
+                    viewportPanel.repaint();
+                };
+                timelinePanel.animation.currentFrame = 0;
+                com.threedjava.demo.SolarSystemDemo.applyFrame(solarBodies, 0, frames);
+                viewportPanel.renderer().renderMode = com.threedjava.render.RenderMode.SOLID;
+                viewportPanel.renderer().style.flatFill = true;
+                scene.camera().target = new com.threedjava.math.Vec3(0,0,0);
+                scene.camera().distance = 40;
+                scene.camera().yaw = 35;
+                scene.camera().pitch = 55;
+                viewportPanel.renderer().lights.clear();
+                viewportPanel.renderer().lights.add(com.threedjava.rendering.Light.directional(new com.threedjava.math.Vec3(-0.3,-0.5,-0.8), new com.threedjava.math.Vec3(1.0,0.95,0.85), 1.1));
+                viewportPanel.renderer().lights.add(com.threedjava.rendering.Light.ambient(new com.threedjava.math.Vec3(1,1,1), 0.35));
+                refreshOutliner(); timelinePanel.syncUi(); viewportPanel.repaint();
+                setTitle("three_d_java — solar system demo (" + scene.objects().size() + " objects)");
+            }
+            public void undo() {
+                restoreState(before);
+                atoms = new java.util.ArrayList<>();
+                solarBodies = new java.util.ArrayList<>();
+                timelinePanel.onFrame = () -> { int f = timelinePanel.animation.currentFrame; if (!solarBodies.isEmpty()) com.threedjava.demo.SolarSystemDemo.applyFrame(solarBodies, f, timelinePanel.animation.frameCount); for (com.threedjava.animation.Atom a : atoms) a.applyFrame(f); viewportPanel.repaint(); };
+                timelinePanel.syncUi(); refreshOutliner(); viewportPanel.repaint();
+            }
+            public String name(){ return "Add Solar System"; }
+        });
     }
 
     private void onChangeNoop() { }
