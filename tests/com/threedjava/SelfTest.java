@@ -777,6 +777,17 @@ public final class SelfTest {
         check(approx(a3.tracks().get("Cube").get(0).transform.position.x, 3.0, 1e-9), "keyframe replace updates value");
         kc2.undo();
         check(approx(a3.tracks().get("Cube").get(0).transform.position.x, 0.0, 1e-9), "keyframe replace undo restores old value");
+
+        // delete keyframe undo restores it
+        com.threedjava.animation.Animation a4 = new com.threedjava.animation.Animation();
+        com.threedjava.scene.Transform dt = new com.threedjava.scene.Transform(new com.threedjava.math.Vec3(7,0,0), com.threedjava.math.Vec3.ZERO, com.threedjava.math.Vec3.ONE);
+        a4.insertKeyframe("Cube", 3, dt);
+        com.threedjava.edit.Command del = new com.threedjava.edit.DeleteKeyframeCommand(a4, "Cube", 3);
+        del.execute();
+        check(!a4.hasTrack("Cube") || a4.tracks().get("Cube").isEmpty(), "delete keyframe removes key");
+        del.undo();
+        check(a4.hasTrack("Cube") && a4.tracks().get("Cube").size() == 1, "delete keyframe undo restores key");
+        check(approx(a4.tracks().get("Cube").get(0).transform.position.x, 7.0, 1e-9), "delete keyframe undo restores value");
     }
 
     private static void testToolbarIcons() {

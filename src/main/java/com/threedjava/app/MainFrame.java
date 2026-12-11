@@ -148,14 +148,17 @@ public final class MainFrame extends JFrame {
         };
         timelinePanel.onInsertKeyframe = () -> {
             SceneObject a = scene.active();
-            if (a != null) timelinePanel.animation.insertKeyframe(a.name, timelinePanel.animation.currentFrame, a.transform);
-            refreshOutliner(); timelinePanel.dopeSheet.repaint(); if (timelinePanel.graphEditor!=null) timelinePanel.graphEditor.repaint();
+            if (a == null) return;
+            commandStack.execute(com.threedjava.edit.InsertKeyframeCommand.capture(
+                    timelinePanel.animation, a.name, timelinePanel.animation.currentFrame, a.transform));
+            refreshOutliner(); timelinePanel.syncUi();
         };
         timelinePanel.onDeleteKeyframe = () -> {
             SceneObject a = scene.active();
-            if (a != null) timelinePanel.animation.removeKeyframe(a.name, timelinePanel.animation.currentFrame);
-            else timelinePanel.animation.removeKeyframe(timelinePanel.animation.currentFrame);
-            refreshOutliner(); timelinePanel.dopeSheet.repaint(); if (timelinePanel.graphEditor!=null) timelinePanel.graphEditor.repaint();
+            com.threedjava.edit.Command cmd = new com.threedjava.edit.DeleteKeyframeCommand(
+                    timelinePanel.animation, a == null ? null : a.name, timelinePanel.animation.currentFrame);
+            commandStack.execute(cmd);
+            refreshOutliner(); timelinePanel.syncUi();
         };
         statusBar.setBorder(BorderFactory.createEmptyBorder(4,8,4,8));
         javax.swing.JPanel south = new javax.swing.JPanel(new BorderLayout());
