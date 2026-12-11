@@ -323,10 +323,13 @@ public final class TransformSession {
     /**
      * Live-preview a numeric value (Blender-like). Resets to the original state then applies
      * the value. For GRAB value is distance along axis; for ROTATE degrees; for SCALE factor.
-     * Object-mode only (element-mode numeric uses command path).
+     * Supports object mode and element mode (selected vertices/edges/faces).
      */
     public void previewNumeric(double value) {
-        if (elementMode) return;
+        if (elementMode) {
+            previewNumericElements(value);
+            return;
+        }
         object.transform.copyFrom(before);
         switch (mode) {
             case GRAB -> {
@@ -358,6 +361,87 @@ public final class TransformSession {
                 }
             }
         }
+    }
+
+    private void previewNumericElements(double value) {
+        // reset affected verts to before state
+        for (int i = 0; i < affectedVerts.length; i++) object.mesh.vertex(affectedVerts[i]).position = beforeLocalPos[i];
+        if (proportional) {
+            for (int i = 0; i < object.mesh.vertexCount() && i < allBeforeLocal.length; i++) object.mesh.vertex(i).position = allBeforeLocal[i];
+        }
+        switch (mode) {
+            case GRAB -> {
+                if (axis == null) { object.mesh.rebuild(); return; }
+                Vec3 d = switch (axis) { case X -> new Vec3(value,0,0); case Y -> new Vec3(0,value,0); case Z -> new Vec3(0,0,value); };
+                if (proportional) {
+                    java.util.HashSet<Integer> selected = new java.util.HashSet<>();
+                    for (int vtx : affectedVerts) selected.add(vtx);
+                    double r = proportionalRadius;
+                    for (int i = 0; i < object.mesh.vertexCount(); i++) {
+                        Vec3 beforeP = allBeforeLocal[i];
+                        double w;
+                        if (selected.contains(i)) w = 1.0;
+                        else { double dd = beforeP.distance(elementCenterLocal); if (dd >= r) continue; double t = 1.0 - (dd / r); w = t*t*(3-2*t); }
+                        object.mesh.vertex(i).position = beforeP.add(d.mul(w));
+                    }
+                } else {
+                    for (int i = 0; i < affectedVerts.length; i++) object.mesh.vertex(affectedVerts[i]).position = beforeLocalPos[i].add(d);
+                }
+            }
+            case ROTATE -> {
+                double ang = value; // radians
+                Vec3 ax = axis == null ? Vec3.UNIT_Z : switch (axis) { case X -> Vec3.UNIT_X; case Y -> Vec3.UNIT_Y; case Z -> Vec3.UNIT_Z; };
+                Vec3 pivotPt = pivotLocal();
+                if (proportional) {
+                    java.util.HashSet<Integer> selected = new java.util.HashSet<>();
+                    for (int vtx : affectedVerts) selected.add(vtx);
+                    double r = proportionalRadius;
+                    for (int i = 0; i < object.mesh.vertexCount(); i++) {
+                        Vec3 beforeP = allBeforeLocal[i];
+                        double w;
+                        if (selected.contains(i)) w = 1.0;
+                        else { double dd = beforeP.distance(elementCenterLocal); if (dd >= r) continue; double t = 1.0 - (dd / r); w = t*t*(3-2*t); }
+                        Vec3 p = beforeP.sub(pivotPt);
+                        Vec3 rr = rotateAroundAxis(p, ax, ang * w);
+                        object.mesh.vertex(i).position = pivotPt.add(rr);
+                    }
+                } else {
+                    for (int i = 0; i < affectedVerts.length; i++) {
+                        Vec3 p = beforeLocalPos[i].sub(pivotPt);
+                        Vec3 rr = rotateAroundAxis(p, ax, ang);
+                        object.mesh.vertex(affectedVerts[i]).position = pivotPt.add(rr);
+                    }
+                }
+            }
+            case SCALE -> {
+                double factor = value;
+                Vec3 s = axis == null ? new Vec3(factor,factor,factor)
+                        : switch (axis) { case X -> new Vec3(factor,1,1); case Y -> new Vec3(1,factor,1); case Z -> new Vec3(1,1,factor); };
+                Vec3 pivotPt = pivotLocal();
+                if (proportional) {
+                    java.util.HashSet<Integer> selected = new java.util.HashSet<>();
+                    for (int vtx : affectedVerts) selected.add(vtx);
+                    double r = proportionalRadius;
+                    for (int i = 0; i < object.mesh.vertexCount(); i++) {
+                        Vec3 beforeP = allBeforeLocal[i];
+                        double w;
+                        if (selected.contains(i)) w = 1.0;
+                        else { double dd = beforeP.distance(elementCenterLocal); if (dd >= r) continue; double t = 1.0 - (dd / r); w = t*t*(3-2*t); }
+                        Vec3 p = beforeP.sub(pivotPt);
+                        double fw = 1.0 + (factor - 1.0) * w;
+                        Vec3 sv = axis == null ? new Vec3(fw,fw,fw)
+                                : switch (axis) { case X -> new Vec3(fw,1,1); case Y -> new Vec3(1,fw,1); case Z -> new Vec3(1,1,fw); };
+                        object.mesh.vertex(i).position = pivotPt.add(new Vec3(p.x*sv.x, p.y*sv.y, p.z*sv.z));
+                    }
+                } else {
+                    for (int i = 0; i < affectedVerts.length; i++) {
+                        Vec3 p = beforeLocalPos[i].sub(pivotPt);
+                        object.mesh.vertex(affectedVerts[i]).position = pivotPt.add(new Vec3(p.x*s.x, p.y*s.y, p.z*s.z));
+                    }
+                }
+            }
+        }
+        object.mesh.rebuild();
     }
 
     // ---------------------------------------------------------------- finish
