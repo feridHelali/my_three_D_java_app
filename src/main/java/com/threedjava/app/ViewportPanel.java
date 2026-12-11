@@ -1153,7 +1153,8 @@ public final class ViewportPanel extends JPanel {
             g2.setColor(new java.awt.Color(230,230,230));
             String header = "View: " + (scene.camera().orthographic ? "Ortho" : "Persp")
                     + "  |  Orient: " + scene.orientation().label()
-                    + "  |  Pivot: " + scene.pivot();
+                    + "  |  Pivot: " + scene.pivot()
+                    + "  |  Snap: " + (snapBase ? "ON" : "OFF");
             g2.drawString(header, 14, 24);
             SceneObject ao = scene.active();
             if (ao != null) {
