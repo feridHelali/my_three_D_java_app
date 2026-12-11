@@ -220,11 +220,19 @@ public final class TransformSession {
             double s = Math.max(0.01, switch (axis) {
                 case X -> before.scale.x; case Y -> before.scale.y; case Z -> before.scale.z;
             } * factor);
-            newScale = switch (axis) {
-                case X -> new Vec3(s, before.scale.y, before.scale.z);
-                case Y -> new Vec3(before.scale.x, s, before.scale.z);
-                case Z -> new Vec3(before.scale.x, before.scale.y, s);
-            };
+            if (planeConstraint) {
+                newScale = switch (axis) {
+                    case X -> new Vec3(before.scale.x, before.scale.y * factor, before.scale.z * factor);
+                    case Y -> new Vec3(before.scale.x * factor, before.scale.y, before.scale.z * factor);
+                    case Z -> new Vec3(before.scale.x * factor, before.scale.y * factor, before.scale.z);
+                };
+            } else {
+                newScale = switch (axis) {
+                    case X -> new Vec3(s, before.scale.y, before.scale.z);
+                    case Y -> new Vec3(before.scale.x, s, before.scale.z);
+                    case Z -> new Vec3(before.scale.x, before.scale.y, s);
+                };
+            }
         } else {
             newScale = before.scale.mul(factor);
         }
@@ -236,6 +244,13 @@ public final class TransformSession {
         Vec3 pivotPt = pivotLocal();
         java.util.function.BiFunction<Vec3, Double, Vec3> scaled = (p, f) -> {
             if (axis == null) return p.mul(f);
+            if (planeConstraint) {
+                return switch (axis) {
+                    case X -> new Vec3(p.x, p.y * f, p.z * f);
+                    case Y -> new Vec3(p.x * f, p.y, p.z * f);
+                    case Z -> new Vec3(p.x * f, p.y * f, p.z);
+                };
+            }
             return switch (axis) {
                 case X -> new Vec3(p.x * f, p.y, p.z);
                 case Y -> new Vec3(p.x, p.y * f, p.z);
@@ -366,6 +381,12 @@ public final class TransformSession {
                 double f = value;
                 if (axis == null) {
                     object.transform.scale = new Vec3(before.scale.x * f, before.scale.y * f, before.scale.z * f);
+                } else if (planeConstraint) {
+                    object.transform.scale = switch (axis) {
+                        case X -> new Vec3(before.scale.x, before.scale.y * f, before.scale.z * f);
+                        case Y -> new Vec3(before.scale.x * f, before.scale.y, before.scale.z * f);
+                        case Z -> new Vec3(before.scale.x * f, before.scale.y * f, before.scale.z);
+                    };
                 } else {
                     object.transform.scale = switch (axis) {
                         case X -> new Vec3(before.scale.x * f, before.scale.y, before.scale.z);
@@ -429,8 +450,14 @@ public final class TransformSession {
             }
             case SCALE -> {
                 double factor = value;
-                Vec3 s = axis == null ? new Vec3(factor,factor,factor)
-                        : switch (axis) { case X -> new Vec3(factor,1,1); case Y -> new Vec3(1,factor,1); case Z -> new Vec3(1,1,factor); };
+                java.util.function.Function<Double, Vec3> scaleVec = (f) -> {
+                    if (axis == null) return new Vec3(f,f,f);
+                    if (planeConstraint) {
+                        return switch (axis) { case X -> new Vec3(1,f,f); case Y -> new Vec3(f,1,f); case Z -> new Vec3(f,f,1); };
+                    }
+                    return switch (axis) { case X -> new Vec3(f,1,1); case Y -> new Vec3(1,f,1); case Z -> new Vec3(1,1,f); };
+                };
+                Vec3 s = scaleVec.apply(factor);
                 Vec3 pivotPt = pivotLocal();
                 if (proportional) {
                     java.util.HashSet<Integer> selected = new java.util.HashSet<>();
@@ -443,8 +470,7 @@ public final class TransformSession {
                         else { double dd = beforeP.distance(elementCenterLocal); if (dd >= r) continue; double t = 1.0 - (dd / r); w = t*t*(3-2*t); }
                         Vec3 p = beforeP.sub(pivotPt);
                         double fw = 1.0 + (factor - 1.0) * w;
-                        Vec3 sv = axis == null ? new Vec3(fw,fw,fw)
-                                : switch (axis) { case X -> new Vec3(fw,1,1); case Y -> new Vec3(1,fw,1); case Z -> new Vec3(1,1,fw); };
+                        Vec3 sv = scaleVec.apply(fw);
                         object.mesh.vertex(i).position = pivotPt.add(new Vec3(p.x*sv.x, p.y*sv.y, p.z*sv.z));
                     }
                 } else {

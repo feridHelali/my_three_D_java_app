@@ -758,7 +758,7 @@ public final class ViewportPanel extends JPanel {
     private void setAxisKey(Axis axis, boolean plane) {
         if (knifeMode || knifeDragging) { knifeAxis = (knifeAxis == axis) ? null : axis; repaint(); return; }
         if (transforming != null) {
-            if (plane && transforming.mode() == com.threedjava.edit.TransformSession.Mode.GRAB) {
+            if (plane && (transforming.mode() == com.threedjava.edit.TransformSession.Mode.GRAB || transforming.mode() == com.threedjava.edit.TransformSession.Mode.SCALE)) {
                 // Shift+X/Y/Z = plane constraint (exclude axis), Blender-like (grab)
                 if (transforming.axis() == axis && transforming.planeConstraint()) transforming.clearAxis();
                 else transforming.setPlaneConstraint(axis);
