@@ -882,6 +882,22 @@ public final class SelfTest {
         check(scene.objects().isEmpty(), "mcp delete_object removes");
         stack.undo();
         check(scene.objects().size() == 1 && "Cube".equals(scene.objects().get(0).name), "mcp delete_object undo restores");
+
+        // new_scene / scene_load undoable via snapshot command
+        java.nio.file.Path tmp = java.nio.file.Files.createTempFile("tdj-test-", ".tdj");
+        com.threedjava.io.SceneIO.save(scene, anim, tmp);
+        mcp.handle("{\"jsonrpc\":\"2.0\",\"id\":11,\"method\":\"tools/call\",\"params\":{\"name\":\"new_scene\",\"arguments\":{}}}");
+        check(scene.objects().isEmpty(), "mcp new_scene clears scene");
+        stack.undo();
+        check(scene.objects().size() == 1, "mcp new_scene undo restores scene");
+
+        mcp.handle("{\"jsonrpc\":\"2.0\",\"id\":12,\"method\":\"tools/call\",\"params\":{\"name\":\"scene_load\",\"arguments\":{\"path\":\"" + tmp.toString().replace("\\", "\\\\") + "\"}}}");
+        check(scene.objects().size() == 1, "mcp scene_load loads scene");
+        mcp.handle("{\"jsonrpc\":\"2.0\",\"id\":13,\"method\":\"tools/call\",\"params\":{\"name\":\"new_scene\",\"arguments\":{}}}");
+        check(scene.objects().isEmpty(), "mcp new_scene after load clears");
+        stack.undo();
+        check(scene.objects().size() == 1, "mcp scene_load/new_scene undo restores");
+        java.nio.file.Files.deleteIfExists(tmp);
     }
 
     private static void testToolbarIcons() {

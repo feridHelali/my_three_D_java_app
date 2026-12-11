@@ -98,6 +98,65 @@ public final class McpServer {
         });
     }
 
+    private byte[] snapshotState() {
+        try {
+            java.nio.file.Path p = java.nio.file.Files.createTempFile("tdj-snap-", ".tdj");
+            com.threedjava.io.SceneIO.save(scene, animation, p);
+            byte[] b = java.nio.file.Files.readAllBytes(p);
+            java.nio.file.Files.deleteIfExists(p);
+            return b;
+        } catch (Exception e) { return new byte[0]; }
+    }
+
+    private void restoreState(byte[] bytes) {
+        if (bytes == null || bytes.length == 0) return;
+        try {
+            java.nio.file.Path p = java.nio.file.Files.createTempFile("tdj-snap-", ".tdj");
+            java.nio.file.Files.write(p, bytes);
+            Scene loaded = com.threedjava.io.SceneIO.load(p, animation);
+            java.nio.file.Files.deleteIfExists(p);
+            applyLoadedScene(loaded);
+        } catch (Exception e) { throw new RuntimeException(e); }
+    }
+
+    private void applyLoadedScene(Scene loaded) {
+        scene.clear();
+        for (SceneObject o : loaded.objects()) scene.add(o);
+        scene.camera().target = loaded.camera().target;
+        scene.camera().distance = loaded.camera().distance;
+        scene.camera().yaw = loaded.camera().yaw;
+        scene.camera().pitch = loaded.camera().pitch;
+        scene.camera().orthographic = loaded.camera().orthographic;
+        scene.camera().orthoScale = loaded.camera().orthoScale;
+        scene.setProportionalEdit(loaded.proportionalEdit());
+        scene.setProportionalRadius(loaded.proportionalRadius());
+        scene.setAutoKey(loaded.autoKey());
+        solarBodies.clear(); onSolarBodies.accept(solarBodies);
+    }
+
+    private void execStateCommand(String name, Runnable applyAfter) {
+        final byte[] before = snapshotState();
+        runUi(() -> {
+            if (commandStack != null) {
+                // apply after once to capture state
+                applyAfter.run();
+                final byte[] after = snapshotState();
+                // replace current undo entry with snapshot command by using a wrapper
+                // easier: execute a command that toggles between before/after
+                // but we already applied after; so push a no-op-like command? not possible.
+                // Instead: restore before, then execute command that applies after.
+                restoreState(before);
+                commandStack.execute(new com.threedjava.edit.Command() {
+                    public void execute(){ restoreState(after); }
+                    public void undo(){ restoreState(before); }
+                    public String name(){ return name; }
+                });
+            } else {
+                applyAfter.run();
+            }
+        });
+    }
+
     public void setRenderStyle(com.threedjava.render.RenderStyle style) { if (style != null) this.renderStyle = style; }
     public com.threedjava.render.RenderStyle getRenderStyle() { return renderStyle; }
 
@@ -663,19 +722,14 @@ public final class McpServer {
                 case "import_gltf" -> { com.threedjava.scene.Scene s2 = com.threedjava.io.GltfImporter.importScene(java.nio.file.Path.of(a.getString("path", "")), a.getString("name", "ImportedGLTF")); SceneObject last=null; for (SceneObject o: s2.objects()) { scene.add(o); last=o; } yield textContent("imported " + (last==null?"(none)":last.name)); }
                 case "scene_save" -> { com.threedjava.io.SceneIO.save(scene, animation, java.nio.file.Path.of(a.getString("path", "scene.tdj"))); yield textContent("ok"); }
                 case "scene_load" -> {
-                    Scene loaded = com.threedjava.io.SceneIO.load(java.nio.file.Path.of(a.getString("path", "scene.tdj")), animation);
-                    scene.clear();
-                    for (SceneObject o : loaded.objects()) scene.add(o);
-                    scene.camera().target = loaded.camera().target;
-                    scene.camera().distance = loaded.camera().distance;
-                    scene.camera().yaw = loaded.camera().yaw;
-                    scene.camera().pitch = loaded.camera().pitch;
-                    scene.camera().orthographic = loaded.camera().orthographic;
-                    scene.camera().orthoScale = loaded.camera().orthoScale;
-                    scene.setProportionalEdit(loaded.proportionalEdit());
-                    scene.setProportionalRadius(loaded.proportionalRadius());
-                    scene.setAutoKey(loaded.autoKey());
-                    solarBodies.clear(); onSolarBodies.accept(solarBodies);
+                    final java.nio.file.Path scenePath = java.nio.file.Path.of(a.getString("path", "scene.tdj"));
+                    execStateCommand("Load Scene", () -> {
+                        try {
+                            Scene loaded = com.threedjava.io.SceneIO.load(scenePath, animation);
+                            applyLoadedScene(loaded);
+                        } catch (Exception e) { throw new RuntimeException(e); }
+                    });
+                    onChange.run();
                     yield textContent("ok");
                 }
                 case "animation_save" -> {
@@ -758,7 +812,12 @@ public final class McpServer {
                     yield textContent("loaded animation " + animPath2.toAbsolutePath());
                 }
                 case "add_two_atoms" -> { com.threedjava.animation.Atom.twoAtoms(scene); onChange.run(); yield textContent("added two atoms + animated electrons (12 each)"); }
-                case "new_scene" -> { scene.clear(); animation.clear(); solarBodies.clear(); onSolarBodies.accept(solarBodies); onChange.run(); yield textContent("new scene"); }
+                case "new_scene" -> {
+                    execStateCommand("New Scene", () -> {
+                        scene.clear(); animation.clear(); solarBodies.clear(); onSolarBodies.accept(solarBodies);
+                    });
+                    onChange.run(); yield textContent("new scene");
+                }
                 case "set_material" -> {
                     SceneObject o = find(a.getString("object","")); if (o==null) yield toolError("object not found");
                     final com.threedjava.math.Vec3 oldAlbedo = o.material.albedo;
