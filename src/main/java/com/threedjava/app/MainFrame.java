@@ -78,7 +78,7 @@ public final class MainFrame extends JFrame {
         scene.addPrimitive(PrimitiveType.CUBE, "Cube");
         scene.frameAll();
 
-        viewportPanel.setOnChange(this::refreshOutliner);
+        // onChange wired after timelinePanel is created
         installContextMenus();
 
         outliner.setRootVisible(true);
@@ -163,6 +163,9 @@ public final class MainFrame extends JFrame {
         timelinePanel.onAddMarker = (frame, name) -> { commandStack.execute(new com.threedjava.edit.AddMarkerCommand(timelinePanel.animation, frame, name)); timelinePanel.syncUi(); };
         timelinePanel.onDeleteMarker = frame -> { commandStack.execute(new com.threedjava.edit.RemoveMarkerCommand(timelinePanel.animation, frame)); timelinePanel.syncUi(); };
         timelinePanel.onClearMarkers = () -> { commandStack.execute(new com.threedjava.edit.ClearMarkersCommand(timelinePanel.animation)); timelinePanel.syncUi(); };
+        timelinePanel.dopeSheet.onDeleteKey = (track, frame) -> { commandStack.execute(new com.threedjava.edit.DeleteKeyframeCommand(timelinePanel.animation, track, frame)); timelinePanel.syncUi(); };
+        timelinePanel.dopeSheet.onDeleteMarker = frame -> { commandStack.execute(new com.threedjava.edit.RemoveMarkerCommand(timelinePanel.animation, frame)); timelinePanel.syncUi(); };
+        timelinePanel.dopeSheet.onCommand = cmd -> { commandStack.execute(cmd); timelinePanel.syncUi(); };
         statusBar.setBorder(BorderFactory.createEmptyBorder(4,8,4,8));
         javax.swing.JPanel south = new javax.swing.JPanel(new BorderLayout());
         south.add(timelinePanel, BorderLayout.CENTER);
@@ -173,7 +176,7 @@ public final class MainFrame extends JFrame {
         refreshOutliner();
         try { keymap.load(keymap.defaultFile()); } catch (Exception ignored) {}
         installViewportKeyBindings();
-        viewportPanel.setOnChange(() -> { updateStatusBar(); });
+        viewportPanel.setOnChange(() -> { refreshOutliner(); timelinePanel.syncUi(); });
         viewportPanel.setAutoKeyContext(timelinePanel.animation, () -> timelinePanel.animation.currentFrame);
         viewportPanel.setOnAutoKey(o -> {
             timelinePanel.syncUi();

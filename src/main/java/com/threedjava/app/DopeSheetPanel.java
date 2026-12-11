@@ -20,6 +20,9 @@ public final class DopeSheetPanel extends JPanel {
     private final Runnable onScrub;
     private final java.util.function.Supplier<String> activeObject;
     public Runnable onInsert = () -> {};
+    public java.util.function.BiConsumer<String, Integer> onDeleteKey = null; // (track, frame)
+    public java.util.function.IntConsumer onDeleteMarker = null;
+    public java.util.function.Consumer<com.threedjava.edit.Command> onCommand = null; // for move etc.
     private String dragTrack;
     private Keyframe dragKey;
     private int dragFrame;
@@ -37,7 +40,8 @@ public final class DopeSheetPanel extends JPanel {
                 com.threedjava.animation.Animation.Marker mk = findMarker(e.getX(), e.getY());
                 if (mk != null) {
                     if (javax.swing.SwingUtilities.isRightMouseButton(e)) {
-                        animation.removeMarker(mk.frame);
+                        if (onDeleteMarker != null) onDeleteMarker.accept(mk.frame);
+                        else animation.removeMarker(mk.frame);
                     } else {
                         String name = javax.swing.JOptionPane.showInputDialog(DopeSheetPanel.this, "Marker name:", mk.name);
                         if (name != null && !name.trim().isEmpty()) { mk.name = name.trim(); }
@@ -49,7 +53,8 @@ public final class DopeSheetPanel extends JPanel {
                 }
                 KeyHit hit = findKey(e.getX(), e.getY());
                 if (hit != null && javax.swing.SwingUtilities.isRightMouseButton(e)) {
-                    animation.removeKeyframe(hit.track, hit.key.frame);
+                    if (onDeleteKey != null) onDeleteKey.accept(hit.track, hit.key.frame);
+                    else animation.removeKeyframe(hit.track, hit.key.frame);
                     if (onScrub != null) onScrub.run();
                     repaint();
                     return;
@@ -75,7 +80,12 @@ public final class DopeSheetPanel extends JPanel {
             @Override public void mouseReleased(MouseEvent e) {
                 if (dragKey != null && dragTrack != null) {
                     int newFrame = frameAt(e.getX());
-                    moveKey(dragTrack, dragKey, newFrame);
+                    int oldFrame = dragKey.frame;
+                    if (onCommand != null && newFrame != oldFrame) {
+                        onCommand.accept(new com.threedjava.edit.MoveKeyframeCommand(animation, dragTrack, oldFrame, newFrame));
+                    } else {
+                        moveKey(dragTrack, dragKey, newFrame);
+                    }
                     dragKey = null; dragTrack = null;
                     if (onScrub != null) onScrub.run();
                     repaint();
@@ -91,12 +101,21 @@ public final class DopeSheetPanel extends JPanel {
 
     private void deleteSelectedKeys() {
         if (selectedKeys.isEmpty()) return;
-        for (Map.Entry<String, List<Keyframe>> en : animation.tracks().entrySet()) {
-            en.getValue().removeIf(k -> selectedKeys.contains(k));
+        if (onCommand != null) {
+            java.util.List<com.threedjava.edit.Command> cmds = new java.util.ArrayList<>();
+            for (Map.Entry<String, List<Keyframe>> en : animation.tracks().entrySet()) {
+                for (Keyframe k : en.getValue()) {
+                    if (selectedKeys.contains(k)) cmds.add(new com.threedjava.edit.DeleteKeyframeCommand(animation, en.getKey(), k.frame));
+                }
+            }
+            if (!cmds.isEmpty()) onCommand.accept(new com.threedjava.edit.CompositeCommand("Delete Keyframes", cmds));
+        } else {
+            for (Map.Entry<String, List<Keyframe>> en : animation.tracks().entrySet()) {
+                en.getValue().removeIf(k -> selectedKeys.contains(k));
+            }
+            animation.keyframes().removeIf(k -> selectedKeys.contains(k));
         }
-        animation.keyframes().removeIf(k -> selectedKeys.contains(k));
         selectedKeys.clear();
-        if (onInsert != null) { /* no-op */ }
         repaint();
     }
 
