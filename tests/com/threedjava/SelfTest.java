@@ -235,6 +235,53 @@ public final class SelfTest {
             java.nio.file.Files.deleteIfExists(gan);
             java.nio.file.Files.deleteIfExists(gan.resolveSibling(gan.getFileName().toString().replaceFirst("\\.gltf$", "") + ".bin"));
 
+            // glTF transform round-trip (preserve TRS on top-level node)
+            com.threedjava.scene.Scene trsScene = new com.threedjava.scene.Scene();
+            com.threedjava.scene.SceneObject trsObj = trsScene.addMesh("TrsCube", com.threedjava.mesh.PrimitiveFactory.cube(1));
+            trsObj.transform.position = new com.threedjava.math.Vec3(5, 6, 7);
+            trsObj.transform.rotation = new com.threedjava.math.Vec3(0, 0, 0.5);
+            trsObj.transform.scale = new com.threedjava.math.Vec3(2, 3, 4);
+            java.nio.file.Path gtrs = java.nio.file.Files.createTempFile("tdj_trs", ".gltf");
+            com.threedjava.io.GltfExporter.exportScene(trsScene, gtrs, "trs", null);
+            com.threedjava.io.GltfImporter.ImportResult trsIr = com.threedjava.io.GltfImporter.importSceneWithAnimation(gtrs, "trs");
+            check(!trsIr.scene.objects().isEmpty(), "glTF TRS import has object");
+            com.threedjava.scene.SceneObject trsIn = trsIr.scene.objects().get(0);
+            check(Math.abs(trsIn.transform.position.x - 5.0) < 1e-3 && Math.abs(trsIn.transform.position.y - 6.0) < 1e-3, "glTF TRS position preserved");
+            check(Math.abs(trsIn.transform.scale.y - 3.0) < 1e-3, "glTF TRS scale preserved");
+            // local mesh vertex should remain near unit cube (not baked to world)
+            com.threedjava.math.Vec3 bmin = trsIn.mesh.bounds().min();
+            com.threedjava.math.Vec3 bmax = trsIn.mesh.bounds().max();
+            check(Math.abs(bmin.x + 0.5) < 1e-3 && Math.abs(bmax.x - 0.5) < 1e-3, "glTF TRS keeps mesh local (not baked)");
+            java.nio.file.Files.deleteIfExists(gtrs);
+            java.nio.file.Files.deleteIfExists(gtrs.resolveSibling(gtrs.getFileName().toString().replaceFirst("\\\\.gltf$", "") + ".bin"));
+
+            // glTF embedded texture (data URI) round-trip
+            java.awt.image.BufferedImage texImg = new java.awt.image.BufferedImage(2,2,java.awt.image.BufferedImage.TYPE_INT_ARGB);
+            texImg.setRGB(0,0,0xFFFF0000); texImg.setRGB(1,0,0xFF00FF00); texImg.setRGB(0,1,0xFF0000FF); texImg.setRGB(1,1,0xFFFFFFFF);
+            java.io.ByteArrayOutputStream baos = new java.io.ByteArrayOutputStream();
+            javax.imageio.ImageIO.write(texImg, "png", baos);
+            String texB64 = java.util.Base64.getEncoder().encodeToString(baos.toByteArray());
+            String gltfTex = "{\n" +
+                " \"asset\":{\"version\":\"2.0\"},\n" +
+                " \"buffers\":[{\"uri\":\"data:application/octet-stream;base64," + b64 + "\",\"byteLength\":48}],\n" +
+                " \"bufferViews\":[{\"buffer\":0,\"byteOffset\":0,\"byteLength\":36},{\"buffer\":0,\"byteOffset\":36,\"byteLength\":12}],\n" +
+                " \"accessors\":[{\"bufferView\":0,\"componentType\":5126,\"count\":3,\"type\":\"VEC3\"},{\"bufferView\":1,\"componentType\":5125,\"count\":3,\"type\":\"SCALAR\"}],\n" +
+                " \"images\":[{\"uri\":\"data:image/png;base64," + texB64 + "\"}],\n" +
+                " \"textures\":[{\"source\":0}],\n" +
+                " \"materials\":[{\"pbrMetallicRoughness\":{\"baseColorFactor\":[1,1,1,1],\"baseColorTexture\":{\"index\":0}}}],\n" +
+                " \"meshes\":[{\"primitives\":[{\"attributes\":{\"POSITION\":0},\"indices\":1,\"material\":0}]}],\n" +
+                " \"nodes\":[{\"mesh\":0,\"name\":\"TexNode\"}],\n" +
+                " \"scenes\":[{\"nodes\":[0]}],\"scene\":0\n" +
+                "}";
+            java.nio.file.Path gtp = java.nio.file.Files.createTempFile("tdj_tex", ".gltf");
+            java.nio.file.Files.writeString(gtp, gltfTex);
+            com.threedjava.io.GltfImporter.ImportResult texIr = com.threedjava.io.GltfImporter.importSceneWithAnimation(gtp, "tex");
+            check(!texIr.scene.objects().isEmpty(), "glTF textured import has object");
+            com.threedjava.scene.SceneObject texObj = texIr.scene.objects().get(0);
+            check(texObj.material.texture != null, "glTF embedded texture imported");
+            check(texObj.material.texture.getWidth() == 2 && texObj.material.texture.getHeight() == 2, "glTF embedded texture size");
+            java.nio.file.Files.deleteIfExists(gtp);
+
             // MTL read
             java.nio.file.Path mtlp = java.nio.file.Files.createTempFile("tdj", ".mtl");
             java.nio.file.Files.writeString(mtlp, "newmtl m1\nKd 0.1 0.2 0.3\nmap_Kd tex.png\n");

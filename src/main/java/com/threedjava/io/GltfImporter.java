@@ -245,18 +245,20 @@ public final class GltfImporter {
         if (node == null) return;
         double[] local = nodeMatrix(node);
         double[] world = mul4(parent, local);
+        boolean preserveTrs = isIdentity(parent) && node.get("matrix") == null;
         if (node.get("mesh") instanceof Json.Num mn) {
             int mi = (int) mn.value();
             if (mi >= 0 && mi < meshes.items().size()) {
                 Mesh out = new Mesh();
                 Json.Obj meshObj = asObj(meshes.items().get(mi));
-                appendMesh(meshObj, accessors, bufferViews, bufferData, world, out);
+                appendMesh(meshObj, accessors, bufferViews, bufferData, preserveTrs ? identity4() : world, out);
                 if (out.vertexCount() > 0) {
                     out.rebuild();
                     String nname = node.getString("name", null);
                     String mname = meshObj == null ? null : meshObj.getString("name", null);
                     String name = nname != null ? nname : (mname != null ? mname : (baseName == null ? "ImportedGLTF" : baseName));
                     com.threedjava.scene.SceneObject so = new com.threedjava.scene.SceneObject(nextId.getAndIncrement(), name, out);
+                    if (preserveTrs) applyTrsToTransform(so.transform, node);
                     applyFirstMaterial(so, meshObj, materials, textures, images, base, bufferData, bufferViews);
                     scene.add(so);
                 }
@@ -319,13 +321,17 @@ public final class GltfImporter {
                 int bvIndex = (int) bvNum.value();
                 if (bvIndex >= 0 && bvIndex < bufferViews.items().size()) {
                     Json.Obj bv = asObj(bufferViews.items().get(bvIndex));
-                    int bufIndex = bv.get("buffer") instanceof Json.Num n ? (int) n.value() : 0;
-                    int bvOffset = bv.get("byteOffset") instanceof Json.Num n ? (int) n.value() : 0;
-                    int bvLen = bv.get("byteLength") instanceof Json.Num n ? (int) n.value() : 0;
+                    int bufIndex = bv != null && bv.get("buffer") instanceof Json.Num n ? (int) n.value() : 0;
+                    int bvOffset = bv != null && bv.get("byteOffset") instanceof Json.Num n ? (int) n.value() : 0;
+                    int bvLen = bv != null && bv.get("byteLength") instanceof Json.Num n ? (int) n.value() : -1;
                     if (bufIndex >= 0 && bufIndex < bufferData.size()) {
                         byte[] src = bufferData.get(bufIndex);
-                        bytes = new byte[Math.max(0, Math.min(bvLen, src.length - bvOffset))];
-                        System.arraycopy(src, bvOffset, bytes, 0, bytes.length);
+                        if (bvLen < 0) bvLen = Math.max(0, src.length - bvOffset);
+                        int len = Math.max(0, Math.min(bvLen, src.length - bvOffset));
+                        if (len > 0 && bvOffset >= 0 && bvOffset < src.length) {
+                            bytes = new byte[len];
+                            System.arraycopy(src, bvOffset, bytes, 0, bytes.length);
+                        }
                     }
                 }
             }
@@ -496,6 +502,25 @@ public final class GltfImporter {
     }
 
     private static double[] identity4() { return new double[]{1,0,0,0, 0,1,0,0, 0,0,1,0, 0,0,0,1}; }
+
+    private static boolean isIdentity(double[] m) {
+        if (m == null) return true;
+        double[] id = identity4();
+        for (int i = 0; i < 16; i++) if (Math.abs(m[i] - id[i]) > 1e-9) return false;
+        return true;
+    }
+
+    private static void applyTrsToTransform(com.threedjava.scene.Transform t, Json.Obj node) {
+        Json.Arr tr = arr(node.get("translation"));
+        if (tr.items().size() >= 3) t.position = new com.threedjava.math.Vec3(((Json.Num)tr.items().get(0)).value(), ((Json.Num)tr.items().get(1)).value(), ((Json.Num)tr.items().get(2)).value());
+        Json.Arr sc = arr(node.get("scale"));
+        if (sc.items().size() >= 3) t.scale = new com.threedjava.math.Vec3(((Json.Num)sc.items().get(0)).value(), ((Json.Num)sc.items().get(1)).value(), ((Json.Num)sc.items().get(2)).value());
+        Json.Arr rot = arr(node.get("rotation"));
+        if (rot.items().size() >= 4) {
+            double[] e = quatToEuler(((Json.Num)rot.items().get(0)).value(), ((Json.Num)rot.items().get(1)).value(), ((Json.Num)rot.items().get(2)).value(), ((Json.Num)rot.items().get(3)).value());
+            t.rotation = new com.threedjava.math.Vec3(e[0], e[1], e[2]);
+        }
+    }
 
     private static double[] nodeMatrix(Json.Obj node) {
         if (node.get("matrix") instanceof Json.Arr m && m.items().size() == 16) {
