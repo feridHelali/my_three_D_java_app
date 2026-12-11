@@ -282,6 +282,20 @@ public final class SelfTest {
             check(texObj.material.texture.getWidth() == 2 && texObj.material.texture.getHeight() == 2, "glTF embedded texture size");
             java.nio.file.Files.deleteIfExists(gtp);
 
+        // S34 boolean disjoint fast path
+        com.threedjava.mesh.Mesh da = com.threedjava.mesh.PrimitiveFactory.cube(1);
+        com.threedjava.mesh.Mesh db = com.threedjava.mesh.PrimitiveFactory.cube(1);
+        for (int i=0;i<db.vertexCount();i++){ com.threedjava.mesh.Vertex v=db.vertex(i); v.position = v.position.add(new com.threedjava.math.Vec3(10,0,0)); }
+        db.rebuild();
+        com.threedjava.mesh.Mesh daT = da.copy(); com.threedjava.mesh.MeshOps.triangulate(daT);
+        com.threedjava.mesh.Mesh dbT = db.copy(); com.threedjava.mesh.MeshOps.triangulate(dbT);
+        com.threedjava.mesh.Mesh dUnion = com.threedjava.mesh.MeshOps.booleanOp(da, db, com.threedjava.mesh.MeshOps.BooleanOp.UNION);
+        check(dUnion.faceCount() == daT.faceCount() + dbT.faceCount(), "boolean disjoint union merges faces");
+        com.threedjava.mesh.Mesh dDiff = com.threedjava.mesh.MeshOps.booleanOp(da, db, com.threedjava.mesh.MeshOps.BooleanOp.DIFFERENCE);
+        check(dDiff.faceCount() == daT.faceCount(), "boolean disjoint difference keeps A");
+        com.threedjava.mesh.Mesh dInt = com.threedjava.mesh.MeshOps.booleanOp(da, db, com.threedjava.mesh.MeshOps.BooleanOp.INTERSECT);
+        check(dInt.faceCount() == 0, "boolean disjoint intersect empty");
+
         // S34 edge bevel MVP (safe mode: bevel faces adjacent to selected edges)
         com.threedjava.mesh.Mesh eb = com.threedjava.mesh.PrimitiveFactory.cube(2);
         eb.rebuild();
