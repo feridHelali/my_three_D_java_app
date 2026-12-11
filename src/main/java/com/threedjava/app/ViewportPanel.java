@@ -439,6 +439,8 @@ public final class ViewportPanel extends JPanel {
         bind(root, "ctrl T", () -> { SceneObject obj = scene.active(); if (obj!=null){ execute(new com.threedjava.edit.MeshEditCommand(obj, "Triangulate", m -> com.threedjava.mesh.MeshOps.triangulate(m))); } });
         bind(root, "B", () -> { if (transforming != null || sliding) return; circleSelectMode = false; lassoSelectMode = false; lassoActive = false; lassoPoints.clear(); toolManager.setActiveTool(new com.threedjava.edit.tools.SelectTool()); repaint(); onChange.run(); });
         bind(root, "C", () -> { if (transforming != null || sliding) return; circleSelectMode = !circleSelectMode; lassoSelectMode = false; toolManager.setActiveTool(new com.threedjava.edit.tools.SelectTool()); repaint(); onChange.run(); });
+        bind(root, "OPEN_BRACKET", () -> { if (circleSelectMode) { circleRadius = Math.max(6, circleRadius - 4); repaint(); onChange.run(); } });
+        bind(root, "CLOSE_BRACKET", () -> { if (circleSelectMode) { circleRadius = Math.min(400, circleRadius + 4); repaint(); onChange.run(); } });
         bind(root, "shift J", () -> { if (transforming != null || sliding) return; lassoSelectMode = !lassoSelectMode; circleSelectMode = false; lassoActive = false; lassoPoints.clear(); toolManager.setActiveTool(new com.threedjava.edit.tools.SelectTool()); repaint(); onChange.run(); });
         bind(root, "ctrl F", () -> faceMenu());
     }
