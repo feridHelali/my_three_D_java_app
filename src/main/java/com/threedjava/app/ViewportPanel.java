@@ -295,6 +295,10 @@ public final class ViewportPanel extends JPanel {
         // snap toggle
         bind(root, "shift S", () -> { snapBase = !snapBase; repaint(); onChange.run(); });
         bind(root, "shift TAB", () -> { snapBase = !snapBase; repaint(); onChange.run(); });
+        // undo/redo (also available via menus)
+        bind(root, "control Z", () -> { undo(); });
+        bind(root, "control shift Z", () -> { redo(); });
+        bind(root, "control Y", () -> { redo(); });
         // clear transforms (object mode)
         bind(root, "alt G", () -> clearObjectTransform(true, false, false));
         bind(root, "alt R", () -> clearObjectTransform(false, true, false));
