@@ -1720,7 +1720,7 @@ public final class MainFrame extends JFrame {
         scene.setAutoKey(loaded.autoKey());
         solarBodies.clear();
         if (atoms != null) atoms.clear();
-        refreshOutliner(); timelinePanel.syncUi(); viewportPanel.repaint();
+        refreshOutliner(); timelinePanel.syncUi(); timelinePanel.onFrame.run(); viewportPanel.repaint();
     }
 
     private void executeStateCommand(String name, Runnable applyAfter) {
