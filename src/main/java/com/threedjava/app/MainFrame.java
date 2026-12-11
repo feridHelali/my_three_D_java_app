@@ -2452,7 +2452,9 @@ public final class MainFrame extends JFrame {
         renameBtn.addActionListener(e -> { SceneObject o=scene.active(); if(o==null) return; String n = JOptionPane.showInputDialog(this, "Name:", o.name); if(n!=null && !n.trim().isEmpty()){ o.name=n.trim(); refreshOutliner(); refreshProps(); }});
         javax.swing.JButton transformBtn = new javax.swing.JButton("Set Transform...");
         transformBtn.addActionListener(e -> setTransformDialog());
-        p.add(visBtn); p.add(wireBtn); p.add(renameBtn); p.add(transformBtn);
+        javax.swing.JButton normalsBtn = new javax.swing.JButton("Recalc Normals");
+        normalsBtn.addActionListener(e -> { SceneObject o=scene.active(); if(o==null) return; viewportPanel.execute(new com.threedjava.edit.MeshEditCommand(o, "Recalculate Normals", m -> com.threedjava.mesh.MeshOps.recalculateNormals(m))); });
+        p.add(visBtn); p.add(wireBtn); p.add(renameBtn); p.add(transformBtn); p.add(normalsBtn);
         javax.swing.JButton modBtn = new javax.swing.JButton("Manage Modifiers...");
         modBtn.addActionListener(e -> manageModifiers());
         javax.swing.JButton applyMods = new javax.swing.JButton("Apply Modifiers");
