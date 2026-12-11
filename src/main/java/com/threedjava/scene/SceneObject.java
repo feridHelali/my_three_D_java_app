@@ -56,5 +56,8 @@ public final class SceneObject {
         return world;
     }
 
-    @Override public String toString() { return (visible ? "" : "[H] ") + name + " (#" + id + ")"; }
+    @Override public String toString() {
+        String mods = modifiers.isEmpty() ? "" : " [" + modifiers.size() + "M]";
+        return (visible ? "" : "[H] ") + name + mods + " (#" + id + ")";
+    }
 }
