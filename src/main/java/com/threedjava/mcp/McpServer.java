@@ -355,7 +355,15 @@ public final class McpServer {
         Json.Obj a = args instanceof Json.Obj ao ? ao : new Json.Obj(Map.of());
         try {
             Json.Obj res = switch (name) {
-                case "add_primitive" -> { SceneObject o = scene.addPrimitive(PrimitiveType.valueOf(a.getString("type", "CUBE")), a.getString("name", "object")); yield textContent("added " + o.name); }
+                case "add_primitive" -> {
+                    final PrimitiveType type = PrimitiveType.valueOf(a.getString("type", "CUBE"));
+                    final String objName = a.getString("name", "object");
+                    com.threedjava.edit.AddPrimitiveCommand cmd = new com.threedjava.edit.AddPrimitiveCommand(scene, type, objName);
+                    execCommand(cmd);
+                    SceneObject o = cmd.created();
+                    onChange.run();
+                    yield textContent("added " + (o == null ? objName : o.name));
+                }
                 case "list_objects" -> { StringBuilder sb = new StringBuilder(); for (SceneObject o : scene.objects()) sb.append(o.name).append(" (").append(o.mesh.vertexCount()).append("v/").append(o.mesh.faceCount()).append("f, vis=").append(o.visible).append(", sel=").append(o.selected).append(", mods=").append(o.modifiers.size()).append(")\n"); yield textContent(sb.toString().trim()); }
                 case "scene_info" -> {
                     SceneObject active = scene.active();
