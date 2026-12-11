@@ -786,6 +786,10 @@ public final class SelfTest {
         check(aM.markers().isEmpty(), "clear markers command");
         ms.undo();
         check(aM.markers().size() == 1, "undo clear markers restores");
+        ms.execute(new com.threedjava.edit.RenameMarkerCommand(aM, 10, "Z"));
+        check("Z".equals(aM.markers().get(0).name), "rename marker command");
+        ms.undo();
+        check("A".equals(aM.markers().get(0).name), "undo rename marker restores");
 
         // replacing existing keyframe restores old value on undo
         com.threedjava.animation.Animation a3 = new com.threedjava.animation.Animation();

@@ -22,6 +22,7 @@ public final class DopeSheetPanel extends JPanel {
     public Runnable onInsert = () -> {};
     public java.util.function.BiConsumer<String, Integer> onDeleteKey = null; // (track, frame)
     public java.util.function.IntConsumer onDeleteMarker = null;
+    public java.util.function.BiConsumer<Integer, String> onRenameMarker = null; // (frame, newName)
     public java.util.function.Consumer<com.threedjava.edit.Command> onCommand = null; // for move etc.
     private String dragTrack;
     private Keyframe dragKey;
@@ -44,7 +45,11 @@ public final class DopeSheetPanel extends JPanel {
                         else animation.removeMarker(mk.frame);
                     } else {
                         String name = javax.swing.JOptionPane.showInputDialog(DopeSheetPanel.this, "Marker name:", mk.name);
-                        if (name != null && !name.trim().isEmpty()) { mk.name = name.trim(); }
+                        if (name != null && !name.trim().isEmpty()) {
+                            String nm = name.trim();
+                            if (onRenameMarker != null) onRenameMarker.accept(mk.frame, nm);
+                            else mk.name = nm;
+                        }
                         animation.setCurrentFrame(mk.frame);
                     }
                     if (onScrub != null) onScrub.run();

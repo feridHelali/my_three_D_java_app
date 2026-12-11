@@ -165,6 +165,7 @@ public final class MainFrame extends JFrame {
         timelinePanel.onClearMarkers = () -> { commandStack.execute(new com.threedjava.edit.ClearMarkersCommand(timelinePanel.animation)); timelinePanel.syncUi(); };
         timelinePanel.dopeSheet.onDeleteKey = (track, frame) -> { commandStack.execute(new com.threedjava.edit.DeleteKeyframeCommand(timelinePanel.animation, track, frame)); timelinePanel.syncUi(); };
         timelinePanel.dopeSheet.onDeleteMarker = frame -> { commandStack.execute(new com.threedjava.edit.RemoveMarkerCommand(timelinePanel.animation, frame)); timelinePanel.syncUi(); };
+        timelinePanel.dopeSheet.onRenameMarker = (frame, name) -> { commandStack.execute(new com.threedjava.edit.RenameMarkerCommand(timelinePanel.animation, frame, name)); timelinePanel.syncUi(); };
         timelinePanel.dopeSheet.onCommand = cmd -> { commandStack.execute(cmd); timelinePanel.syncUi(); };
         statusBar.setBorder(BorderFactory.createEmptyBorder(4,8,4,8));
         javax.swing.JPanel south = new javax.swing.JPanel(new BorderLayout());
