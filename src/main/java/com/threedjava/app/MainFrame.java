@@ -1732,6 +1732,10 @@ public final class MainFrame extends JFrame {
         scene.setAutoKey(loaded.autoKey());
         solarBodies.clear();
         if (atoms != null) atoms.clear();
+        SceneObject sel = null;
+        for (SceneObject o : scene.objects()) if (o.selected) { sel = o; break; }
+        if (sel != null) scene.setActive(sel);
+        else if (!scene.objects().isEmpty()) { scene.setActive(scene.objects().get(0)); scene.objects().get(0).selected = true; }
         refreshOutliner(); timelinePanel.syncUi(); timelinePanel.onFrame.run(); viewportPanel.repaint();
     }
 
