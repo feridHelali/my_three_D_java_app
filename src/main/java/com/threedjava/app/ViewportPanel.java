@@ -370,13 +370,13 @@ public final class ViewportPanel extends JPanel {
         bind(root, "NUMPAD5", () -> { scene.camera().orthographic = !scene.camera().orthographic; repaint(); onChange.run(); });
         bind(root, "DELETE", () -> { if (transforming != null || sliding || knifeMode || knifeDragging) return; deleteSelected(); });
         bind(root, "K", () -> { if (transforming != null || sliding) return; knifeMode = !knifeMode; knifeDragging = false; knifeAxis = null; repaint(); onChange.run(); });
-        bind(root, "I", () -> insetSelectedFaces());
+        bind(root, "I", () -> { if (transforming != null || sliding) return; insetSelectedFaces(); });
         bind(root, "ctrl R", () -> { if (transforming != null || sliding) return; loopCutSelectedEdge(); });
         bind(root, "A", () -> { if (transforming != null || sliding) return; toggleSelectAll(); });
         bind(root, "alt A", () -> { scene.clearSelection(); repaint(); onChange.run(); });
-        bind(root, "M", () -> mergeSelectedVerticesMenu());
-        bind(root, "P", () -> separateMenu());
-        bind(root, "shift V", () -> edgeSlidePrompt());
+        bind(root, "M", () -> { if (transforming != null || sliding) return; mergeSelectedVerticesMenu(); });
+        bind(root, "P", () -> { if (transforming != null || sliding) return; separateMenu(); });
+        bind(root, "shift V", () -> { if (transforming != null || sliding) return; edgeSlidePrompt(); });
         bind(root, "ctrl L", () -> { SceneObject obj = scene.active(); if (obj!=null && scene.editMode()==com.threedjava.scene.EditMode.EDIT){ execute(new com.threedjava.edit.MeshEditCommand(obj, "Select Linked", m -> com.threedjava.mesh.MeshOps.selectLinked(m))); } });
         bind(root, "L", () -> { SceneObject obj = scene.active(); if (obj!=null && scene.editMode()==com.threedjava.scene.EditMode.EDIT){ execute(new com.threedjava.edit.MeshEditCommand(obj, "Select Linked", m -> com.threedjava.mesh.MeshOps.selectLinked(m))); } });
         bind(root, "ctrl I", () -> invertSelection());
