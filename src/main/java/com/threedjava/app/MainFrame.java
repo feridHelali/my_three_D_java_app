@@ -1447,6 +1447,12 @@ public final class MainFrame extends JFrame {
                     com.threedjava.mesh.Mesh ma = aa.mesh.copy(); com.threedjava.mesh.MeshOps.applyTransform(ma, aa.modelMatrix());
                     com.threedjava.mesh.Mesh mb = bb.mesh.copy(); com.threedjava.mesh.MeshOps.applyTransform(mb, bb.modelMatrix());
                     com.threedjava.mesh.Mesh out = com.threedjava.mesh.MeshOps.booleanOp(ma, mb, op);
+                    if (out == null || out.faceCount() == 0) {
+                        JOptionPane.showMessageDialog(MainFrame.this, "Boolean produced empty result (MVP limitation). Mesh unchanged.");
+                        aa.mesh = before.copy(); aa.transform.copyFrom(beforeT); aa.mesh.rebuild();
+                        refreshOutliner(); viewportPanel.repaint();
+                        return;
+                    }
                     aa.mesh = out;
                     aa.transform.position = new com.threedjava.math.Vec3(0,0,0);
                     aa.transform.rotation = new com.threedjava.math.Vec3(0,0,0);
@@ -1455,6 +1461,8 @@ public final class MainFrame extends JFrame {
                     refreshOutliner(); viewportPanel.repaint();
                 } catch (Exception ex) {
                     JOptionPane.showMessageDialog(MainFrame.this, "Boolean failed: " + ex.getMessage());
+                    aa.mesh = before.copy(); aa.transform.copyFrom(beforeT); aa.mesh.rebuild();
+                    refreshOutliner(); viewportPanel.repaint();
                 }
             }
             public void undo() { aa.mesh = before.copy(); aa.transform.copyFrom(beforeT); aa.mesh.rebuild(); refreshOutliner(); viewportPanel.repaint(); }
