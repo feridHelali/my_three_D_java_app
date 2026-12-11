@@ -1291,7 +1291,7 @@ public final class MainFrame extends JFrame {
     private void duplicateSelected() {
         SceneObject obj = scene.active();
         if (obj == null) return;
-        viewportPanel.execute(new com.threedjava.edit.DuplicateObjectCommand(scene, obj));
+        viewportPanel.execute(new com.threedjava.edit.DuplicateObjectCommand(scene, obj, timelinePanel.animation));
         // Blender-like: immediately enter Grab so user can place the duplicate
         viewportPanel.activateTransformTool(com.threedjava.edit.TransformSession.Mode.GRAB);
         refreshOutliner();
