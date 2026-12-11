@@ -295,6 +295,8 @@ public final class ViewportPanel extends JPanel {
         // snap toggle
         bind(root, "shift S", () -> { snapBase = !snapBase; repaint(); onChange.run(); });
         bind(root, "shift TAB", () -> { snapBase = !snapBase; repaint(); onChange.run(); });
+        bind(root, "o", () -> { scene.setProportionalEdit(!scene.proportionalEdit()); repaint(); onChange.run(); });
+        bind(root, "O", () -> { scene.setProportionalEdit(!scene.proportionalEdit()); repaint(); onChange.run(); });
         // undo/redo (also available via menus)
         bind(root, "control Z", () -> { undo(); });
         bind(root, "control shift Z", () -> { redo(); });
