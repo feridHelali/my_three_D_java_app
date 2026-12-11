@@ -292,6 +292,10 @@ public final class ViewportPanel extends JPanel {
         // snap toggle
         bind(root, "shift S", () -> { snapBase = !snapBase; repaint(); onChange.run(); });
         bind(root, "shift TAB", () -> { snapBase = !snapBase; repaint(); onChange.run(); });
+        // clear transforms (object mode)
+        bind(root, "alt G", () -> clearObjectTransform(true, false, false));
+        bind(root, "alt R", () -> clearObjectTransform(false, true, false));
+        bind(root, "alt S", () -> clearObjectTransform(false, false, true));
         // confirm/cancel
         bind(root, "ENTER", () -> {
             if (sliding) {
@@ -758,6 +762,22 @@ public final class ViewportPanel extends JPanel {
             });
         }
         repaint(); onChange.run();
+    }
+
+    private void clearObjectTransform(boolean loc, boolean rot, boolean scl) {
+        SceneObject obj = scene.active();
+        if (obj == null || scene.editMode() != com.threedjava.scene.EditMode.OBJECT) return;
+        final com.threedjava.scene.Transform before = obj.transform.copy();
+        final com.threedjava.scene.Transform after = obj.transform.copy();
+        if (loc) after.position = com.threedjava.math.Vec3.ZERO;
+        if (rot) after.rotation = com.threedjava.math.Vec3.ZERO;
+        if (scl) after.scale = new com.threedjava.math.Vec3(1,1,1);
+        boolean changed = before.position.distance(after.position) > 1e-12
+                || before.rotation.distance(after.rotation) > 1e-12
+                || before.scale.distance(after.scale) > 1e-12;
+        if (!changed) return;
+        execute(new com.threedjava.edit.TransformCommand(obj, before, after,
+                (loc?"Clear Location":rot?"Clear Rotation":"Clear Scale") + " " + obj.name));
     }
 
     private void previewNumericIfPossible() {
