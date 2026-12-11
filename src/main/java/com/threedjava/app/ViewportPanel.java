@@ -316,6 +316,7 @@ public final class ViewportPanel extends JPanel {
         bind(root, "3", () -> { scene.setEditMode(com.threedjava.scene.EditMode.EDIT); scene.setElementMode(com.threedjava.scene.ElementMode.FACE); repaint(); onChange.run(); });
         bind(root, "F", () -> frameAll());
         bind(root, "PERIOD", () -> frameSelected());
+        bind(root, "shift C", () -> { scene.cursor().cursorToOrigin(); repaint(); onChange.run(); });
         bind(root, "DELETE", () -> deleteSelected());
         bind(root, "BACK_SPACE", () -> deleteSelected());
         bind(root, "K", () -> { knifeMode = !knifeMode; knifeDragging = false; knifeAxis = null; repaint(); });
