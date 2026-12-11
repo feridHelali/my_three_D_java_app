@@ -2,7 +2,7 @@
 
 ## Landed (pushed)
 - Modal transform UX: live mode/axis/plane/snap/numeric overlay + status hints, axis toggle, plane constraint (Grab), numeric preview (object+element), empty/invalid numeric reset, confirm/cancel flow.
-- Workflow/parity: duplicate-then-grab (Shift+D), clear transforms (Alt+G/R/S), hide/unhide (H/Alt+H/Shift+H), box select add/subtract, viewport add menu (Shift+A), select linked (L/Ctrl+L), grow/shrink (Ctrl+=/- and Ctrl+Numpad +/-), numpad view presets.
+- Workflow/parity: duplicate-then-grab (Shift+D), clear transforms (Alt+G/R/S), hide/unhide (H/Alt+H/Shift+H), box select add/subtract, circle select MVP (C), viewport add menu (Shift+A), select linked (L/Ctrl+L), grow/shrink (Ctrl+=/- and Ctrl+Numpad +/-), numpad view presets.
 - UI: status shows sel/total + edit V/E/F selected counts, transform readout in properties, modifier stack list controls (toggle/remove/up/down/apply all), hidden/modifier markers in outliner, snap/header hints.
 - Hardening: guards during active transform for disruptive commands, SelfTests for numeric preview/reset/plane constraint (`410 passed / 0 failed`).
 
