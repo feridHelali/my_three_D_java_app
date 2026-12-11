@@ -131,7 +131,7 @@ public final class GltfExporter {
             double[] rot = eulerToQuat(obj.transform.rotation.x, obj.transform.rotation.y, obj.transform.rotation.z);
             nodesJson.add(String.format(java.util.Locale.US, "{\"name\":%s,\"mesh\":%d,\"translation\":[%f,%f,%f],\"rotation\":[%f,%f,%f,%f],\"scale\":[%f,%f,%f]}",
                     jsonStr(obj.name), objIndex, tr[0],tr[1],tr[2], rot[0],rot[1],rot[2],rot[3], sc[0],sc[1],sc[2]));
-            nodeIndexByName.put(obj.name, objIndex);
+            nodeIndexByName.putIfAbsent(obj.name, objIndex);
             rootNodes.add(objIndex);
             objIndex++;
         }
