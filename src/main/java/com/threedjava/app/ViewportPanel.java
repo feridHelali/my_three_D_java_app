@@ -134,6 +134,11 @@ public final class ViewportPanel extends JPanel {
                     }
                     return;
                 }
+                if ((circleSelectMode || lassoSelectMode) && e.getButton() == MouseEvent.BUTTON3) {
+                    circleSelectMode = false; lassoSelectMode = false; lassoActive = false; lassoPoints.clear();
+                    repaint(); onChange.run();
+                    return;
+                }
                 if (e.getButton() == MouseEvent.BUTTON1 && !isPanGesture(e)) {
                     com.threedjava.render.Gizmo.Handle h = gizmo.hitTest(
                             e.getX(), e.getY(), Math.max(1, getWidth()), Math.max(1, getHeight()), scene.camera());
