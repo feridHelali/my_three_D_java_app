@@ -728,7 +728,8 @@ public final class MeshOps {
     }
 
     private static boolean pointInsideMesh(com.threedjava.math.Vec3 p, Mesh mesh) {
-        // odd-even ray cast along +X
+        // odd-even ray cast along oblique direction to avoid axis-aligned degeneracy
+        final com.threedjava.math.Vec3 dir = new com.threedjava.math.Vec3(1.0, 0.123456789, 0.314159265).normalized();
         int hits = 0;
         for (Face f : mesh.faces()) {
             if (f.verts.length < 3) continue;
@@ -736,15 +737,14 @@ public final class MeshOps {
                 com.threedjava.math.Vec3 a=mesh.vertex(f.verts[0]).position;
                 com.threedjava.math.Vec3 b=mesh.vertex(f.verts[i]).position;
                 com.threedjava.math.Vec3 c=mesh.vertex(f.verts[i+1]).position;
-                Double t = rayTriangleX(p, a,b,c);
+                Double t = rayTriangle(p, dir, a,b,c);
                 if (t != null && t > 1e-8) hits++;
             }
         }
         return (hits % 2) == 1;
     }
 
-    private static Double rayTriangleX(com.threedjava.math.Vec3 orig, com.threedjava.math.Vec3 a, com.threedjava.math.Vec3 b, com.threedjava.math.Vec3 c) {
-        com.threedjava.math.Vec3 dir = new com.threedjava.math.Vec3(1,0,0);
+    private static Double rayTriangle(com.threedjava.math.Vec3 orig, com.threedjava.math.Vec3 dir, com.threedjava.math.Vec3 a, com.threedjava.math.Vec3 b, com.threedjava.math.Vec3 c) {
         com.threedjava.math.Vec3 e1=b.sub(a), e2=c.sub(a);
         com.threedjava.math.Vec3 h = dir.cross(e2);
         double det = e1.dot(h);

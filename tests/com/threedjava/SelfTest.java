@@ -282,6 +282,17 @@ public final class SelfTest {
             check(texObj.material.texture.getWidth() == 2 && texObj.material.texture.getHeight() == 2, "glTF embedded texture size");
             java.nio.file.Files.deleteIfExists(gtp);
 
+        // S34 boolean MVP smoke
+        com.threedjava.mesh.Mesh ba = com.threedjava.mesh.PrimitiveFactory.cube(2);
+        com.threedjava.mesh.Mesh bb2 = com.threedjava.mesh.PrimitiveFactory.cube(2);
+        // offset bb2
+        for (int i=0;i<bb2.vertexCount();i++) { com.threedjava.mesh.Vertex v=bb2.vertex(i); v.position = v.position.add(new com.threedjava.math.Vec3(1,0,0)); }
+        bb2.rebuild();
+        com.threedjava.mesh.Mesh bu = com.threedjava.mesh.MeshOps.booleanOp(ba, bb2, com.threedjava.mesh.MeshOps.BooleanOp.UNION);
+        check(bu.faceCount() > 0 && bu.vertexCount() > 0, "boolean union produces mesh");
+        com.threedjava.mesh.Mesh bd = com.threedjava.mesh.MeshOps.booleanOp(ba, bb2, com.threedjava.mesh.MeshOps.BooleanOp.DIFFERENCE);
+        check(bd.faceCount() > 0 && bd.vertexCount() > 0, "boolean difference produces mesh");
+
         // S34 robustness guards
         com.threedjava.mesh.Mesh bm = com.threedjava.mesh.PrimitiveFactory.cube(1);
         int bv = bm.vertexCount(); int bf = bm.faceCount();
