@@ -2350,8 +2350,19 @@ public final class MainFrame extends JFrame {
                 public void undo(){ java.util.Collections.swap(o.modifiers, idx, idx+1); viewportPanel.repaint(); refreshOutliner(); refreshProps(); refreshList.run(); list.setSelectedIndex(idx); }
             });
         });
+        javax.swing.JButton applyAll = new javax.swing.JButton("Apply All");
+        applyAll.addActionListener(e -> {
+            SceneObject o = scene.active(); if (o == null || o.modifiers.isEmpty()) return;
+            final com.threedjava.mesh.Mesh before = o.mesh.copy();
+            final java.util.List<com.threedjava.mesh.Modifier> mods = new java.util.ArrayList<>(o.modifiers);
+            commandStack.execute(new com.threedjava.edit.Command() {
+                public String name(){ return "Apply Modifiers"; }
+                public void execute(){ o.mesh = o.evaluatedMesh(); o.modifiers.clear(); viewportPanel.repaint(); refreshOutliner(); refreshProps(); refreshList.run(); }
+                public void undo(){ o.mesh = before.copy(); o.modifiers.clear(); o.modifiers.addAll(mods); viewportPanel.repaint(); refreshOutliner(); refreshProps(); refreshList.run(); }
+            });
+        });
         javax.swing.JPanel btns = new javax.swing.JPanel(new java.awt.GridLayout(0, 3, 4, 4));
-        btns.add(refresh); btns.add(toggle); btns.add(remove); btns.add(up); btns.add(down);
+        btns.add(refresh); btns.add(toggle); btns.add(remove); btns.add(up); btns.add(down); btns.add(applyAll);
         javax.swing.JButton manage = new javax.swing.JButton("Manage...");
         manage.addActionListener(e -> { manageModifiers(); refreshList.run(); });
         btns.add(manage);
