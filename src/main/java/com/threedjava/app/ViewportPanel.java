@@ -624,6 +624,7 @@ public final class ViewportPanel extends JPanel {
         if (sliding) { cancelSlide(); return; }
         if (transforming != null) { transforming.cancel(); transforming = null; numericInput.setLength(0); gizmo.setActiveHandle(com.threedjava.render.Gizmo.Handle.NONE); setCursor(Cursor.getDefaultCursor()); repaint(); onChange.run(); }
         if (knifeMode || knifeDragging) { knifeMode = false; knifeDragging = false; knifeAxis = null; repaint(); onChange.run(); }
+        if (boxSelecting || pendingSelectClick) { boxSelecting = false; pendingSelectClick = false; repaint(); onChange.run(); }
     }
 
     private void applyKnifeCut(int x0, int y0, int x1, int y1) {
