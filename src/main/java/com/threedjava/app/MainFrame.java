@@ -1786,6 +1786,7 @@ public final class MainFrame extends JFrame {
                 o.material.albedo = md.kd;
                 if (ftex != null) { o.material.texturePath = ftexPath; o.material.texture = ftex; }
             });
+            scene.frameAll();
             refreshOutliner(); viewportPanel.repaint();
         } catch (Exception ex) {
             JOptionPane.showMessageDialog(this, "Import failed: " + ex.getMessage(), "Error", JOptionPane.ERROR_MESSAGE);
@@ -1800,6 +1801,7 @@ public final class MainFrame extends JFrame {
             String name = chooser.getSelectedFile().getName().replaceFirst("\\.[^.]+$", "");
             final String stlName = name.isEmpty() ? "ImportedSTL" : name;
             executeStateCommand("Import STL", () -> scene.addMesh(stlName, mesh.copy()));
+            scene.frameAll();
             refreshOutliner(); viewportPanel.repaint();
         } catch (Exception ex) {
             JOptionPane.showMessageDialog(this, "Import failed: " + ex.getMessage(), "Error", JOptionPane.ERROR_MESSAGE);
@@ -1832,6 +1834,7 @@ public final class MainFrame extends JFrame {
                     timelinePanel.onFrame.run();
                 }
             });
+            scene.frameAll();
             refreshOutliner(); viewportPanel.repaint();
         } catch (Exception ex) {
             JOptionPane.showMessageDialog(this, "Import failed: " + ex.getMessage(), "Error", JOptionPane.ERROR_MESSAGE);
