@@ -282,6 +282,21 @@ public final class SelfTest {
             check(texObj.material.texture.getWidth() == 2 && texObj.material.texture.getHeight() == 2, "glTF embedded texture size");
             java.nio.file.Files.deleteIfExists(gtp);
 
+        // S34 boolean kernel sanity (overlapping, no degenerate)
+        com.threedjava.mesh.Mesh bkA = com.threedjava.mesh.PrimitiveFactory.cube(2);
+        com.threedjava.mesh.Mesh bkB = com.threedjava.mesh.PrimitiveFactory.cube(2);
+        for (int i=0;i<bkB.vertexCount();i++){ com.threedjava.mesh.Vertex v=bkB.vertex(i); v.position = v.position.add(new com.threedjava.math.Vec3(1,0.5,0)); }
+        bkB.rebuild();
+        com.threedjava.mesh.Mesh bkU = com.threedjava.mesh.MeshOps.booleanOp(bkA, bkB, com.threedjava.mesh.MeshOps.BooleanOp.UNION);
+        com.threedjava.mesh.Mesh bkD = com.threedjava.mesh.MeshOps.booleanOp(bkA, bkB, com.threedjava.mesh.MeshOps.BooleanOp.DIFFERENCE);
+        com.threedjava.mesh.Mesh bkI = com.threedjava.mesh.MeshOps.booleanOp(bkA, bkB, com.threedjava.mesh.MeshOps.BooleanOp.INTERSECT);
+        check(bkU.faceCount() > 0 && bkU.vertexCount() > 0, "boolean kernel union non-empty");
+        check(bkD.faceCount() > 0 && bkD.vertexCount() > 0, "boolean kernel difference non-empty");
+        check(bkI.faceCount() > 0 && bkI.vertexCount() > 0, "boolean kernel intersect non-empty");
+        checkNoDegenerate(bkU, "boolean kernel union");
+        checkNoDegenerate(bkD, "boolean kernel difference");
+        checkNoDegenerate(bkI, "boolean kernel intersect");
+
         // S34 boolean disjoint fast path
         com.threedjava.mesh.Mesh da = com.threedjava.mesh.PrimitiveFactory.cube(1);
         com.threedjava.mesh.Mesh db = com.threedjava.mesh.PrimitiveFactory.cube(1);
