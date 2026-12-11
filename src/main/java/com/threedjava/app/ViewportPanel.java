@@ -343,7 +343,7 @@ public final class ViewportPanel extends JPanel {
         bind(root, "PERIOD", () -> frameSelected());
         bind(root, "DECIMAL", () -> frameSelected());
         bind(root, "shift C", () -> { scene.cursor().cursorToOrigin(); repaint(); onChange.run(); });
-        bind(root, "DELETE", () -> deleteSelected());
+        bind(root, "DELETE", () -> { if (transforming != null || sliding || knifeMode || knifeDragging) return; deleteSelected(); });
         bind(root, "K", () -> { knifeMode = !knifeMode; knifeDragging = false; knifeAxis = null; repaint(); });
         bind(root, "I", () -> insetSelectedFaces());
         bind(root, "ctrl R", () -> loopCutSelectedEdge());
