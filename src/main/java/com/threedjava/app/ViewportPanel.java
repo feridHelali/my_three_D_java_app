@@ -297,6 +297,7 @@ public final class ViewportPanel extends JPanel {
         bind(root, "shift TAB", () -> { snapBase = !snapBase; repaint(); onChange.run(); });
         bind(root, "o", () -> { scene.setProportionalEdit(!scene.proportionalEdit()); repaint(); onChange.run(); });
         bind(root, "O", () -> { scene.setProportionalEdit(!scene.proportionalEdit()); repaint(); onChange.run(); });
+        bind(root, "shift A", () -> showAddMenu());
         // undo/redo (also available via menus)
         bind(root, "control Z", () -> { undo(); });
         bind(root, "control shift Z", () -> { redo(); });
@@ -790,6 +791,24 @@ public final class ViewportPanel extends JPanel {
         repaint(); onChange.run();
     }
 
+    private void showAddMenu() {
+        javax.swing.JPopupMenu menu = new javax.swing.JPopupMenu("Add");
+        java.util.function.Consumer<com.threedjava.mesh.PrimitiveType> add = (type) -> {
+            javax.swing.JMenuItem it = new javax.swing.JMenuItem(type.label());
+            it.addActionListener(e -> execute(new com.threedjava.edit.AddPrimitiveCommand(scene, type, type.label())));
+            menu.add(it);
+        };
+        add.accept(com.threedjava.mesh.PrimitiveType.CUBE);
+        add.accept(com.threedjava.mesh.PrimitiveType.PLANE);
+        add.accept(com.threedjava.mesh.PrimitiveType.CYLINDER);
+        add.accept(com.threedjava.mesh.PrimitiveType.UV_SPHERE);
+        add.accept(com.threedjava.mesh.PrimitiveType.ICO_SPHERE);
+        add.accept(com.threedjava.mesh.PrimitiveType.CONE);
+        add.accept(com.threedjava.mesh.PrimitiveType.TORUS);
+        add.accept(com.threedjava.mesh.PrimitiveType.GRID);
+        menu.show(this, Math.max(0, getWidth() / 2 - 40), Math.max(0, getHeight() / 2 - 40));
+    }
+
     private void clearObjectTransform(boolean loc, boolean rot, boolean scl) {
         SceneObject obj = scene.active();
         if (obj == null || scene.editMode() != com.threedjava.scene.EditMode.OBJECT) return;
@@ -1029,7 +1048,7 @@ public final class ViewportPanel extends JPanel {
             }
             if (transforming.snap()) sb.append(" SNAP");
             if (numericInput.length() > 0) sb.append(" | Value: ").append(numericInput);
-            sb.append(" | LMB/Enter confirm, RMB/Esc cancel");
+            sb.append(" | LMB/Enter confirm, RMB/Esc cancel, Shift snap-invert");
         }
         if (knifeMode) sb.append(" | KNIFE").append(knifeAxis == null ? "" : " axis=" + knifeAxis).append(" (LMB drag, Enter confirm)");
         if (sliding) sb.append(" | EDGE SLIDE factor=").append(String.format(java.util.Locale.ROOT, "%.3f", slideFactor));
@@ -1099,7 +1118,7 @@ public final class ViewportPanel extends JPanel {
                 String num = numericInput.length() > 0 ? "  Value: " + numericInput : "";
                 String snap = transforming.snap() ? "  SNAP" : "";
                 String pe = scene.proportionalEdit() ? String.format("  PE radius=%.3f", scene.proportionalRadius()) : "";
-                g2.drawString(transforming.mode() + axis + num + snap + pe + "  (LMB/Enter confirm, RMB/Esc cancel, X/Y/Z axis, Shift+X/Y/Z plane)", 10, getHeight() - 10);
+                g2.drawString(transforming.mode() + axis + num + snap + pe + "  (LMB/Enter confirm, RMB/Esc cancel, X/Y/Z axis, Shift+X/Y/Z plane, Shift snap-invert)", 10, getHeight() - 10);
             }
             gizmo.render(g2, w, h, scene.camera());
             if (boxSelecting) {
