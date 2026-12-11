@@ -2419,7 +2419,15 @@ public final class MainFrame extends JFrame {
         String ak = scene.autoKey() ? "ON" : "OFF";
         int selCount = scene.selectedObjects().size();
         int objCount = scene.objects().size();
-        statusBar.setText("Mode: " + mode + em + " | Orient: " + scene.orientation().label() + " | Pivot: " + scene.pivot() + " | PE: " + pe + " | AutoKey: " + ak + " | Active: " + name + " | Sel: " + selCount + "/" + objCount + " | Snap: " + snap + " | Wire: " + overlay + " | " + hint);
+        String elemSel = "";
+        if (scene.editMode() == com.threedjava.scene.EditMode.EDIT && a != null) {
+            int sv=0,se=0,sf=0;
+            for (com.threedjava.mesh.Vertex v : a.mesh.vertices()) if (v.selected) sv++;
+            for (com.threedjava.mesh.Edge e : a.mesh.edges()) if (e.selected) se++;
+            for (com.threedjava.mesh.Face f : a.mesh.faces()) if (f.selected) sf++;
+            elemSel = " | V/E/F sel: " + sv + "/" + se + "/" + sf;
+        }
+        statusBar.setText("Mode: " + mode + em + " | Orient: " + scene.orientation().label() + " | Pivot: " + scene.pivot() + " | PE: " + pe + " | AutoKey: " + ak + " | Active: " + name + " | Sel: " + selCount + "/" + objCount + elemSel + " | Snap: " + snap + " | Wire: " + overlay + " | " + hint);
         syncViewportHeader();
     }
 
