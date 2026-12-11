@@ -812,6 +812,9 @@ public final class MeshOps {
         if (taRef[0].faceCount() == 0) return op == BooleanOp.UNION ? tbRef[0] : taRef[0].copy();
         if (tbRef[0].faceCount() == 0) return taRef[0].copy();
         triangulate(taRef[0]); triangulate(tbRef[0]);
+        mergeVerticesByDistance(taRef[0], 1e-8);
+        mergeVerticesByDistance(tbRef[0], 1e-8);
+        cleanDegenerate(taRef[0]); cleanDegenerate(tbRef[0]);
         // disjoint fast path
         com.threedjava.math.Bounds ba = taRef[0].bounds();
         com.threedjava.math.Bounds bb = tbRef[0].bounds();
