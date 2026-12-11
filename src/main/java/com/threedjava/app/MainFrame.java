@@ -1166,16 +1166,17 @@ public final class MainFrame extends JFrame {
 
     private void setTransformDialog() {
         SceneObject o = scene.active(); if (o == null) return;
-        javax.swing.JTextField px = new javax.swing.JTextField(String.valueOf(o.transform.position.x));
-        javax.swing.JTextField py = new javax.swing.JTextField(String.valueOf(o.transform.position.y));
-        javax.swing.JTextField pz = new javax.swing.JTextField(String.valueOf(o.transform.position.z));
-        javax.swing.JTextField rx = new javax.swing.JTextField(String.valueOf(o.transform.rotation.x));
-        javax.swing.JTextField ry = new javax.swing.JTextField(String.valueOf(o.transform.rotation.y));
-        javax.swing.JTextField rz = new javax.swing.JTextField(String.valueOf(o.transform.rotation.z));
-        javax.swing.JTextField sx = new javax.swing.JTextField(String.valueOf(o.transform.scale.x));
-        javax.swing.JTextField sy = new javax.swing.JTextField(String.valueOf(o.transform.scale.y));
-        javax.swing.JTextField sz = new javax.swing.JTextField(String.valueOf(o.transform.scale.z));
-        Object[] msg = {"Pos X",px,"Pos Y",py,"Pos Z",pz,"Rot X",rx,"Rot Y",ry,"Rot Z",rz,"Scale X",sx,"Scale Y",sy,"Scale Z",sz};
+        java.util.function.DoubleFunction<String> fmt = v -> String.format(java.util.Locale.ROOT, "%.4f", v);
+        javax.swing.JTextField px = new javax.swing.JTextField(fmt.apply(o.transform.position.x));
+        javax.swing.JTextField py = new javax.swing.JTextField(fmt.apply(o.transform.position.y));
+        javax.swing.JTextField pz = new javax.swing.JTextField(fmt.apply(o.transform.position.z));
+        javax.swing.JTextField rx = new javax.swing.JTextField(fmt.apply(o.transform.rotation.x));
+        javax.swing.JTextField ry = new javax.swing.JTextField(fmt.apply(o.transform.rotation.y));
+        javax.swing.JTextField rz = new javax.swing.JTextField(fmt.apply(o.transform.rotation.z));
+        javax.swing.JTextField sx = new javax.swing.JTextField(fmt.apply(o.transform.scale.x));
+        javax.swing.JTextField sy = new javax.swing.JTextField(fmt.apply(o.transform.scale.y));
+        javax.swing.JTextField sz = new javax.swing.JTextField(fmt.apply(o.transform.scale.z));
+        Object[] msg = {"Pos X",px,"Pos Y",py,"Pos Z",pz,"Rot X (rad)",rx,"Rot Y (rad)",ry,"Rot Z (rad)",rz,"Scale X",sx,"Scale Y",sy,"Scale Z",sz};
         if (JOptionPane.showConfirmDialog(this, msg, "Set Transform", JOptionPane.OK_CANCEL_OPTION) != JOptionPane.OK_OPTION) return;
         try {
             final com.threedjava.scene.Transform before = o.transform.copy();
