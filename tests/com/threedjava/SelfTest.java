@@ -769,6 +769,24 @@ public final class SelfTest {
         check(approx(ao.transform.position.x, 3.0, 1e-9), "autokey composite redo reapplies transform");
         check(a2.hasTrack("Cube") && a2.tracks().get("Cube").size() == 1, "autokey composite redo restores keyframe");
 
+        // marker commands undo/redo
+        com.threedjava.animation.Animation aM = new com.threedjava.animation.Animation();
+        com.threedjava.edit.CommandStack ms = new com.threedjava.edit.CommandStack();
+        ms.execute(new com.threedjava.edit.AddMarkerCommand(aM, 10, "A"));
+        check(aM.markers().size() == 1 && "A".equals(aM.markers().get(0).name), "add marker command");
+        ms.execute(new com.threedjava.edit.AddMarkerCommand(aM, 10, "B")); // replace
+        check(aM.markers().size() == 1 && "B".equals(aM.markers().get(0).name), "add marker replaces same frame");
+        ms.undo();
+        check(aM.markers().size() == 1 && "A".equals(aM.markers().get(0).name), "undo marker replace restores previous");
+        ms.execute(new com.threedjava.edit.RemoveMarkerCommand(aM, 10));
+        check(aM.markers().isEmpty(), "remove marker command");
+        ms.undo();
+        check(aM.markers().size() == 1 && "A".equals(aM.markers().get(0).name), "undo remove marker restores");
+        ms.execute(new com.threedjava.edit.ClearMarkersCommand(aM));
+        check(aM.markers().isEmpty(), "clear markers command");
+        ms.undo();
+        check(aM.markers().size() == 1, "undo clear markers restores");
+
         // replacing existing keyframe restores old value on undo
         com.threedjava.animation.Animation a3 = new com.threedjava.animation.Animation();
         a3.insertKeyframe("Cube", 5, beforeT);

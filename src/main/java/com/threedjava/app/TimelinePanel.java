@@ -38,6 +38,10 @@ public final class TimelinePanel extends JPanel {
     public Runnable onInsertKeyframe = () -> { };
     /** callback to delete keyframe for current selection. */
     public Runnable onDeleteKeyframe = () -> { };
+    /** callback for marker mutations (wired by MainFrame for undo support). */
+    public java.util.function.BiConsumer<Integer, String> onAddMarker = null;
+    public java.util.function.IntConsumer onDeleteMarker = null;
+    public Runnable onClearMarkers = null;
     public DopeSheetPanel dopeSheet;
     public GraphEditorPanel graphEditor;
     public String activeObjectName = null;
@@ -97,11 +101,17 @@ public final class TimelinePanel extends JPanel {
         markerBtn.addActionListener(e -> {
             String name = javax.swing.JOptionPane.showInputDialog(TimelinePanel.this, "Marker name:", "Marker");
             if (name == null) return;
-            animation.addMarker(animation.currentFrame, name.trim().isEmpty() ? "Marker" : name.trim());
-            dopeSheet.repaint(); updateLabel();
+            String nm = name.trim().isEmpty() ? "Marker" : name.trim();
+            if (onAddMarker != null) onAddMarker.accept(animation.currentFrame, nm);
+            else animation.addMarker(animation.currentFrame, nm);
+            syncUi();
         });
         JButton delMarkerBtn = iconBtn("⚐ Del Marker", "Remove marker at current frame");
-        delMarkerBtn.addActionListener(e -> { animation.removeMarker(animation.currentFrame); dopeSheet.repaint(); updateLabel(); });
+        delMarkerBtn.addActionListener(e -> {
+            if (onDeleteMarker != null) onDeleteMarker.accept(animation.currentFrame);
+            else animation.removeMarker(animation.currentFrame);
+            syncUi();
+        });
         JButton prevMarker = iconBtn("◀⚑", "Previous marker");
         prevMarker.addActionListener(e -> jumpMarker(-1));
         JButton nextMarker = iconBtn("⚑▶", "Next marker");

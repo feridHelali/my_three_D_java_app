@@ -160,6 +160,9 @@ public final class MainFrame extends JFrame {
             commandStack.execute(cmd);
             refreshOutliner(); timelinePanel.syncUi();
         };
+        timelinePanel.onAddMarker = (frame, name) -> { commandStack.execute(new com.threedjava.edit.AddMarkerCommand(timelinePanel.animation, frame, name)); timelinePanel.syncUi(); };
+        timelinePanel.onDeleteMarker = frame -> { commandStack.execute(new com.threedjava.edit.RemoveMarkerCommand(timelinePanel.animation, frame)); timelinePanel.syncUi(); };
+        timelinePanel.onClearMarkers = () -> { commandStack.execute(new com.threedjava.edit.ClearMarkersCommand(timelinePanel.animation)); timelinePanel.syncUi(); };
         statusBar.setBorder(BorderFactory.createEmptyBorder(4,8,4,8));
         javax.swing.JPanel south = new javax.swing.JPanel(new BorderLayout());
         south.add(timelinePanel, BorderLayout.CENTER);
@@ -763,9 +766,9 @@ public final class MainFrame extends JFrame {
         animMenu.addSeparator();
         animMenu.add(item("Toggle Auto Key (MVP)", 0, 0, e -> { scene.setAutoKey(!scene.autoKey()); updateStatusBar(); }));
         animMenu.addSeparator();
-        animMenu.add(item("Add Marker", 0, 0, e -> { String name = JOptionPane.showInputDialog(this, "Marker name:", "Marker"); if(name!=null){ timelinePanel.animation.addMarker(timelinePanel.animation.currentFrame, name.trim().isEmpty()?"Marker":name.trim()); timelinePanel.syncUi(); } }));
-        animMenu.add(item("Delete Marker at Frame", 0, 0, e -> { timelinePanel.animation.removeMarker(timelinePanel.animation.currentFrame); timelinePanel.syncUi(); }));
-        animMenu.add(item("Clear Markers", 0, 0, e -> { timelinePanel.animation.markers().clear(); timelinePanel.syncUi(); }));
+        animMenu.add(item("Add Marker", 0, 0, e -> { String name = JOptionPane.showInputDialog(this, "Marker name:", "Marker"); if(name!=null){ String nm = name.trim().isEmpty()?"Marker":name.trim(); commandStack.execute(new com.threedjava.edit.AddMarkerCommand(timelinePanel.animation, timelinePanel.animation.currentFrame, nm)); timelinePanel.syncUi(); } }));
+        animMenu.add(item("Delete Marker at Frame", 0, 0, e -> { commandStack.execute(new com.threedjava.edit.RemoveMarkerCommand(timelinePanel.animation, timelinePanel.animation.currentFrame)); timelinePanel.syncUi(); }));
+        animMenu.add(item("Clear Markers", 0, 0, e -> { commandStack.execute(new com.threedjava.edit.ClearMarkersCommand(timelinePanel.animation)); timelinePanel.syncUi(); }));
         animMenu.addSeparator();
         JMenu interpMenu = new JMenu("Interpolation");
         for (com.threedjava.animation.Interpolation ip : com.threedjava.animation.Interpolation.values()) {
