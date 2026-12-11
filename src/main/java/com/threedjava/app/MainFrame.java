@@ -2556,7 +2556,10 @@ public final class MainFrame extends JFrame {
         StringBuilder mods = new StringBuilder("Modifiers: ");
         if (o.modifiers.isEmpty()) mods.append("(none)");
         else for (int i=0;i<o.modifiers.size();i++) { if(i>0) mods.append(", "); mods.append(o.modifiers.get(i).name()); }
-        propMods.setText(mods.toString());
+        int keyCount = 0;
+        java.util.List<com.threedjava.animation.Keyframe> track = timelinePanel.animation.tracks().get(o.name);
+        if (track != null) keyCount = track.size();
+        propMods.setText(mods.toString() + "  |  Keys: " + keyCount);
         refreshModifierList.run();
     }
 
