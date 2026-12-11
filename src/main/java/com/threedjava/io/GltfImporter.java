@@ -21,13 +21,26 @@ public final class GltfImporter {
 
     private GltfImporter() { }
 
-    public static com.threedjava.scene.Scene importScene(Path path, String baseName) throws IOException {
+    public static final class ImportResult {
+        public final com.threedjava.scene.Scene scene;
+        public final com.threedjava.animation.Animation animation;
+        public ImportResult(com.threedjava.scene.Scene scene, com.threedjava.animation.Animation animation) {
+            this.scene = scene;
+            this.animation = animation;
+        }
+    }
+
+    public static ImportResult importSceneWithAnimation(Path path, String baseName) throws IOException {
         if (path.toString().toLowerCase().endsWith(".glb")) {
-            return importGlbScene(path, baseName);
+            return importGlbSceneWithAnimation(path, baseName);
         }
         String text = Files.readString(path, StandardCharsets.UTF_8);
         Json.Obj obj = (Json.Obj) Json.parse(text);
         return importFromObjToScene(obj, path.getParent(), new byte[0], baseName);
+    }
+
+    public static com.threedjava.scene.Scene importScene(Path path, String baseName) throws IOException {
+        return importSceneWithAnimation(path, baseName).scene;
     }
 
     public static Mesh importMesh(Path path) throws IOException {
@@ -113,7 +126,7 @@ public final class GltfImporter {
         return importMesh(path);
     }
 
-    private static com.threedjava.scene.Scene importGlbScene(Path path, String baseName) throws IOException {
+    private static ImportResult importGlbSceneWithAnimation(Path path, String baseName) throws IOException {
         byte[] bytes = Files.readAllBytes(path);
         ByteBuffer bb = ByteBuffer.wrap(bytes).order(ByteOrder.LITTLE_ENDIAN);
         int magic = bb.getInt();
@@ -138,8 +151,12 @@ public final class GltfImporter {
         return importFromObjToScene(obj, path.getParent(), bin, baseName);
     }
 
+    private static com.threedjava.scene.Scene importGlbScene(Path path, String baseName) throws IOException {
+        return importGlbSceneWithAnimation(path, baseName).scene;
+    }
+
     private static Mesh importFromObj(Json.Obj obj, Path base, byte[] embeddedBin) throws IOException {
-        com.threedjava.scene.Scene s = importFromObjToScene(obj, base, embeddedBin, "ImportedGLTF");
+        com.threedjava.scene.Scene s = importFromObjToScene(obj, base, embeddedBin, "ImportedGLTF").scene;
         Mesh out = new Mesh();
         for (com.threedjava.scene.SceneObject o : s.objects()) {
             int b = out.vertexCount();
@@ -159,7 +176,7 @@ public final class GltfImporter {
         return out;
     }
 
-    private static com.threedjava.scene.Scene importFromObjToScene(Json.Obj obj, Path base, byte[] embeddedBin, String baseName) throws IOException {
+    private static ImportResult importFromObjToScene(Json.Obj obj, Path base, byte[] embeddedBin, String baseName) throws IOException {
         Json.Arr buffers = arr(obj.get("buffers"));
         Json.Arr bufferViews = arr(obj.get("bufferViews"));
         Json.Arr accessors = arr(obj.get("accessors"));
@@ -204,7 +221,8 @@ public final class GltfImporter {
                 }
             }
         }
-        return scene;
+        com.threedjava.animation.Animation anim = parseAnimations(obj, nodes, accessors, bufferViews, bufferData);
+        return new ImportResult(scene, anim);
     }
 
     private static void walkNode(int nodeIndex, Json.Arr nodes, Json.Arr meshes, Json.Arr accessors, Json.Arr bufferViews, List<byte[]> bufferData, double[] parent, Mesh out) throws IOException {
@@ -316,6 +334,113 @@ public final class GltfImporter {
                 if (bi != null) { so.material.texture = bi; if (so.material.texturePath == null) so.material.texturePath = "(embedded glTF)"; }
             }
         } catch (Exception ignored) {}
+    }
+
+    private static com.threedjava.animation.Animation parseAnimations(Json.Obj root, Json.Arr nodes, Json.Arr accessors, Json.Arr bufferViews, List<byte[]> bufferData) throws IOException {
+        Json.Arr animations = arr(root.get("animations"));
+        if (animations.items().isEmpty()) return null;
+        // MVP: import first animation
+        Json.Obj animObj = asObj(animations.items().get(0));
+        if (animObj == null) return null;
+        com.threedjava.animation.Animation anim = new com.threedjava.animation.Animation();
+        anim.fps = 24;
+        Json.Arr samplers = arr(animObj.get("samplers"));
+        Json.Arr channels = arr(animObj.get("channels"));
+        for (Json ch : channels.items()) {
+            Json.Obj chObj = asObj(ch); if (chObj == null) continue;
+            Json.Obj target = asObj(chObj.get("target")); if (target == null) continue;
+            if (!(target.get("node") instanceof Json.Num nn)) continue;
+            int nodeIndex = (int) nn.value();
+            String path = target.getString("path", "");
+            int samplerIndex = chObj.get("sampler") instanceof Json.Num sn ? (int) sn.value() : -1;
+            if (samplerIndex < 0 || samplerIndex >= samplers.items().size()) continue;
+            Json.Obj sampler = asObj(samplers.items().get(samplerIndex)); if (sampler == null) continue;
+            if (!(sampler.get("input") instanceof Json.Num inN) || !(sampler.get("output") instanceof Json.Num outN)) continue;
+            float[] times = readFloatAccessor(accessors, bufferViews, bufferData, (int) inN.value());
+            float[] values = readFloatAccessor(accessors, bufferViews, bufferData, (int) outN.value());
+            String nodeName = null;
+            if (nodeIndex >= 0 && nodeIndex < nodes.items().size()) {
+                Json.Obj node = asObj(nodes.items().get(nodeIndex));
+                if (node != null) nodeName = node.getString("name", null);
+            }
+            if (nodeName == null) nodeName = "Node_" + nodeIndex;
+            // Build keyframes per time sample; merge with existing track keyframes for same frame.
+            java.util.List<com.threedjava.animation.Keyframe> track = anim.tracks().computeIfAbsent(nodeName, k -> new java.util.ArrayList<>());
+            for (int i = 0; i < times.length; i++) {
+                int frame = Math.round(times[i] * anim.fps);
+                com.threedjava.animation.Keyframe kf = null;
+                for (com.threedjava.animation.Keyframe existing : track) { if (existing.frame == frame) { kf = existing; break; } }
+                if (kf == null) {
+                    com.threedjava.scene.Transform t = new com.threedjava.scene.Transform();
+                    // seed from node TRS if present
+                    Json.Obj node = (nodeIndex >= 0 && nodeIndex < nodes.items().size()) ? asObj(nodes.items().get(nodeIndex)) : null;
+                    if (node != null) seedTransformFromNode(node, t);
+                    kf = new com.threedjava.animation.Keyframe(frame, t);
+                    track.add(kf);
+                }
+                applyChannelToTransform(kf.transform, path, values, i);
+            }
+            track.sort(java.util.Comparator.comparingInt(k -> k.frame));
+        }
+        if (anim.tracks().isEmpty()) return null;
+        // set frameCount to cover animation
+        int maxFrame = 0;
+        for (java.util.List<com.threedjava.animation.Keyframe> t : anim.tracks().values())
+            for (com.threedjava.animation.Keyframe k : t) maxFrame = Math.max(maxFrame, k.frame);
+        anim.frameCount = Math.max(anim.frameCount, maxFrame + 1);
+        // keep legacy keyframes in sync with first track
+        java.util.List<com.threedjava.animation.Keyframe> first = anim.tracks().values().iterator().next();
+        for (com.threedjava.animation.Keyframe k : first) anim.insertKeyframe(k.frame, k.transform);
+        return anim;
+    }
+
+    private static void seedTransformFromNode(Json.Obj node, com.threedjava.scene.Transform t) {
+        Json.Arr tr = arr(node.get("translation"));
+        if (tr.items().size() >= 3) t.position = new com.threedjava.math.Vec3(((Json.Num)tr.items().get(0)).value(), ((Json.Num)tr.items().get(1)).value(), ((Json.Num)tr.items().get(2)).value());
+        Json.Arr sc = arr(node.get("scale"));
+        if (sc.items().size() >= 3) t.scale = new com.threedjava.math.Vec3(((Json.Num)sc.items().get(0)).value(), ((Json.Num)sc.items().get(1)).value(), ((Json.Num)sc.items().get(2)).value());
+        Json.Arr rot = arr(node.get("rotation"));
+        if (rot.items().size() >= 4) {
+            double[] e = quatToEuler(((Json.Num)rot.items().get(0)).value(), ((Json.Num)rot.items().get(1)).value(), ((Json.Num)rot.items().get(2)).value(), ((Json.Num)rot.items().get(3)).value());
+            t.rotation = new com.threedjava.math.Vec3(e[0], e[1], e[2]);
+        }
+    }
+
+    private static void applyChannelToTransform(com.threedjava.scene.Transform t, String path, float[] values, int sampleIndex) {
+        switch (path) {
+            case "translation" -> {
+                int i = sampleIndex * 3;
+                if (i + 2 < values.length) t.position = new com.threedjava.math.Vec3(values[i], values[i+1], values[i+2]);
+            }
+            case "scale" -> {
+                int i = sampleIndex * 3;
+                if (i + 2 < values.length) t.scale = new com.threedjava.math.Vec3(values[i], values[i+1], values[i+2]);
+            }
+            case "rotation" -> {
+                int i = sampleIndex * 4;
+                if (i + 3 < values.length) {
+                    double[] e = quatToEuler(values[i], values[i+1], values[i+2], values[i+3]);
+                    t.rotation = new com.threedjava.math.Vec3(e[0], e[1], e[2]);
+                }
+            }
+            default -> { }
+        }
+    }
+
+    // Quaternion (x,y,z,w) to Euler degrees XYZ
+    private static double[] quatToEuler(double x, double y, double z, double w) {
+        // XYZ order
+        double sinrCosp = 2 * (w * x + y * z);
+        double cosrCosp = 1 - 2 * (x * x + y * y);
+        double rx = Math.atan2(sinrCosp, cosrCosp);
+        double sinp = 2 * (w * y - z * x);
+        double ry;
+        if (Math.abs(sinp) >= 1) ry = Math.copySign(Math.PI / 2, sinp);
+        else ry = Math.asin(sinp);
+        double sinyCosp = 2 * (w * z + x * y);
+        double cosyCosp = 1 - 2 * (y * y + z * z);
+        double rz = Math.atan2(sinyCosp, cosyCosp);
+        return new double[]{Math.toDegrees(rx), Math.toDegrees(ry), Math.toDegrees(rz)};
     }
 
     private static void appendMesh(Json.Obj meshObj, Json.Arr accessors, Json.Arr bufferViews, List<byte[]> bufferData, double[] matrix, Mesh out) throws IOException {

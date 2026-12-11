@@ -216,6 +216,25 @@ public final class SelfTest {
             check(gm2.faceCount() == 1, "GLB import face count");
             java.nio.file.Files.deleteIfExists(gb);
 
+            // glTF animation round-trip (TRS tracks)
+            com.threedjava.scene.Scene animScene = new com.threedjava.scene.Scene();
+            com.threedjava.scene.SceneObject animObj = animScene.addMesh("AnimCube", com.threedjava.mesh.PrimitiveFactory.cube(1));
+            com.threedjava.animation.Animation anim = new com.threedjava.animation.Animation();
+            anim.fps = 24;
+            com.threedjava.scene.Transform t0 = animObj.transform.copy(); t0.position = new com.threedjava.math.Vec3(0,0,0);
+            com.threedjava.scene.Transform t1 = animObj.transform.copy(); t1.position = new com.threedjava.math.Vec3(3,0,0);
+            anim.insertKeyframe("AnimCube", 0, t0);
+            anim.insertKeyframe("AnimCube", 12, t1);
+            java.nio.file.Path gan = java.nio.file.Files.createTempFile("tdj_anim", ".gltf");
+            com.threedjava.io.GltfExporter.exportScene(animScene, gan, "anim", anim);
+            com.threedjava.io.GltfImporter.ImportResult ir = com.threedjava.io.GltfImporter.importSceneWithAnimation(gan, "anim");
+            check(ir.animation != null, "glTF animation imported");
+            check(ir.animation != null && ir.animation.hasTrack("AnimCube"), "glTF animation track by node name");
+            com.threedjava.scene.Transform at = ir.animation == null ? new com.threedjava.scene.Transform() : ir.animation.sample("AnimCube", 12);
+            check(Math.abs(at.position.x - 3.0) < 1e-3, "glTF animation translation keyframe round-trip");
+            java.nio.file.Files.deleteIfExists(gan);
+            java.nio.file.Files.deleteIfExists(gan.resolveSibling(gan.getFileName().toString().replaceFirst("\\.gltf$", "") + ".bin"));
+
             // MTL read
             java.nio.file.Path mtlp = java.nio.file.Files.createTempFile("tdj", ".mtl");
             java.nio.file.Files.writeString(mtlp, "newmtl m1\nKd 0.1 0.2 0.3\nmap_Kd tex.png\n");

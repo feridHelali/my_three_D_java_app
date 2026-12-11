@@ -1803,8 +1803,25 @@ public final class MainFrame extends JFrame {
         if (chooser.showOpenDialog(this) != JFileChooser.APPROVE_OPTION) return;
         try {
             String name = chooser.getSelectedFile().getName().replaceFirst("\\.[^.]+$", "");
-            com.threedjava.scene.Scene imported = com.threedjava.io.GltfImporter.importScene(chooser.getSelectedFile().toPath(), name.isEmpty() ? "ImportedGLTF" : name);
-            executeStateCommand("Import glTF", () -> { for (SceneObject o : imported.objects()) { SceneObject c = scene.addMesh(o.name, o.mesh.copy()); c.transform.copyFrom(o.transform); c.material = o.material; c.visible=o.visible; c.smoothShading=o.smoothShading; } });
+            com.threedjava.io.GltfImporter.ImportResult imported = com.threedjava.io.GltfImporter.importSceneWithAnimation(
+                    chooser.getSelectedFile().toPath(), name.isEmpty() ? "ImportedGLTF" : name);
+            executeStateCommand("Import glTF", () -> {
+                for (SceneObject o : imported.scene.objects()) {
+                    SceneObject c = scene.addMesh(o.name, o.mesh.copy());
+                    c.transform.copyFrom(o.transform);
+                    c.material = o.material; c.visible=o.visible; c.smoothShading=o.smoothShading;
+                }
+                if (imported.animation != null) {
+                    for (java.util.Map.Entry<String, java.util.List<com.threedjava.animation.Keyframe>> en : imported.animation.tracks().entrySet()) {
+                        for (com.threedjava.animation.Keyframe k : en.getValue()) {
+                            timelinePanel.animation.insertKeyframe(en.getKey(), k.frame, k.transform);
+                        }
+                    }
+                    timelinePanel.animation.frameCount = Math.max(timelinePanel.animation.frameCount, imported.animation.frameCount);
+                    timelinePanel.animation.fps = imported.animation.fps > 0 ? imported.animation.fps : timelinePanel.animation.fps;
+                    timelinePanel.syncUi();
+                }
+            });
             refreshOutliner(); viewportPanel.repaint();
         } catch (Exception ex) {
             JOptionPane.showMessageDialog(this, "Import failed: " + ex.getMessage(), "Error", JOptionPane.ERROR_MESSAGE);
@@ -1843,7 +1860,7 @@ public final class MainFrame extends JFrame {
         chooser.setSelectedFile(new File("scene.gltf"));
         if (chooser.showSaveDialog(this) != JFileChooser.APPROVE_OPTION) return;
         try {
-            com.threedjava.io.GltfExporter.exportScene(scene, chooser.getSelectedFile().toPath(), "scene");
+            com.threedjava.io.GltfExporter.exportScene(scene, chooser.getSelectedFile().toPath(), "scene", timelinePanel.animation);
             JOptionPane.showMessageDialog(this, "Exported glTF scene:\n" + chooser.getSelectedFile());
         } catch (Exception ex) {
             JOptionPane.showMessageDialog(this, "Export failed: " + ex.getMessage(), "Error", JOptionPane.ERROR_MESSAGE);
@@ -1855,7 +1872,7 @@ public final class MainFrame extends JFrame {
         chooser.setSelectedFile(new File("scene.glb"));
         if (chooser.showSaveDialog(this) != JFileChooser.APPROVE_OPTION) return;
         try {
-            com.threedjava.io.GltfExporter.exportSceneGlb(scene, chooser.getSelectedFile().toPath(), "scene");
+            com.threedjava.io.GltfExporter.exportSceneGlb(scene, chooser.getSelectedFile().toPath(), "scene", timelinePanel.animation);
             JOptionPane.showMessageDialog(this, "Exported GLB scene:\n" + chooser.getSelectedFile());
         } catch (Exception ex) {
             JOptionPane.showMessageDialog(this, "Export failed: " + ex.getMessage(), "Error", JOptionPane.ERROR_MESSAGE);

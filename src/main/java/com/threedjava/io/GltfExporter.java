@@ -26,6 +26,10 @@ public final class GltfExporter {
     }
 
     public static void exportScene(com.threedjava.scene.Scene scene, Path out, String name) throws IOException {
+        exportScene(scene, out, name, null);
+    }
+
+    public static void exportScene(com.threedjava.scene.Scene scene, Path out, String name, com.threedjava.animation.Animation animation) throws IOException {
         List<byte[]> chunks = new ArrayList<>();
         List<String> bufferViews = new ArrayList<>();
         List<String> accessors = new ArrayList<>();
@@ -36,6 +40,7 @@ public final class GltfExporter {
         List<String> imagesJson = new ArrayList<>();
         java.util.Map<String,Integer> imageIndex = new java.util.HashMap<>();
         List<Integer> rootNodes = new ArrayList<>();
+        java.util.Map<String,Integer> nodeIndexByName = new java.util.HashMap<>();
         String baseName = out.getFileName().toString().replaceAll("\\.gltf$", "");
         int byteOffset = 0;
         int objIndex = 0;
@@ -126,6 +131,7 @@ public final class GltfExporter {
             double[] rot = eulerToQuat(obj.transform.rotation.x, obj.transform.rotation.y, obj.transform.rotation.z);
             nodesJson.add(String.format(java.util.Locale.US, "{\"name\":%s,\"mesh\":%d,\"translation\":[%f,%f,%f],\"rotation\":[%f,%f,%f,%f],\"scale\":[%f,%f,%f]}",
                     jsonStr(obj.name), objIndex, tr[0],tr[1],tr[2], rot[0],rot[1],rot[2],rot[3], sc[0],sc[1],sc[2]));
+            nodeIndexByName.put(obj.name, objIndex);
             rootNodes.add(objIndex);
             objIndex++;
         }
@@ -133,6 +139,83 @@ public final class GltfExporter {
             // empty scene
             export(new Mesh(), out, name == null ? "Empty" : name);
             return;
+        }
+
+        List<String> animationsJson = new ArrayList<>();
+        if (animation != null && animation.tracks() != null && !animation.tracks().isEmpty()) {
+            List<String> samplers = new ArrayList<>();
+            List<String> channels = new ArrayList<>();
+            double fps = animation.fps <= 0 ? 24.0 : animation.fps;
+            for (java.util.Map.Entry<String, java.util.List<com.threedjava.animation.Keyframe>> en : animation.tracks().entrySet()) {
+                Integer nodeIndex = nodeIndexByName.get(en.getKey());
+                java.util.List<com.threedjava.animation.Keyframe> keys = en.getValue();
+                if (nodeIndex == null || keys == null || keys.isEmpty()) continue;
+                keys = new java.util.ArrayList<>(keys);
+                keys.sort(java.util.Comparator.comparingInt(k -> k.frame));
+
+                List<Float> times = new ArrayList<>();
+                List<Float> trans = new ArrayList<>();
+                List<Float> rots = new ArrayList<>();
+                List<Float> scales = new ArrayList<>();
+                float minT = Float.MAX_VALUE, maxT = -Float.MAX_VALUE;
+                for (com.threedjava.animation.Keyframe k : keys) {
+                    float t = (float) (k.frame / fps);
+                    minT = Math.min(minT, t); maxT = Math.max(maxT, t);
+                    times.add(t);
+                    com.threedjava.scene.Transform tf = k.transform == null ? new com.threedjava.scene.Transform() : k.transform;
+                    trans.add((float) tf.position.x); trans.add((float) tf.position.y); trans.add((float) tf.position.z);
+                    double[] q = eulerToQuat(tf.rotation.x, tf.rotation.y, tf.rotation.z);
+                    rots.add((float) q[0]); rots.add((float) q[1]); rots.add((float) q[2]); rots.add((float) q[3]);
+                    scales.add((float) tf.scale.x); scales.add((float) tf.scale.y); scales.add((float) tf.scale.z);
+                }
+                if (times.isEmpty()) continue;
+                if (minT == Float.MAX_VALUE) { minT = 0; maxT = 0; }
+
+                int timeBv = bufferViews.size();
+                byte[] timeBin = floatsToBytes(times);
+                chunks.add(timeBin);
+                bufferViews.add("{\"buffer\":0,\"byteOffset\":" + byteOffset + ",\"byteLength\":" + timeBin.length + "}");
+                byteOffset += timeBin.length;
+                int timeAcc = accessors.size();
+                accessors.add(String.format(java.util.Locale.US, "{\"bufferView\":%d,\"componentType\":5126,\"count\":%d,\"type\":\"SCALAR\",\"min\":[%f],\"max\":[%f]}", timeBv, times.size(), minT, maxT));
+
+                int transBv = bufferViews.size();
+                byte[] transBin = floatsToBytes(trans);
+                chunks.add(transBin);
+                bufferViews.add("{\"buffer\":0,\"byteOffset\":" + byteOffset + ",\"byteLength\":" + transBin.length + "}");
+                byteOffset += transBin.length;
+                int transAcc = accessors.size();
+                accessors.add(String.format(java.util.Locale.US, "{\"bufferView\":%d,\"componentType\":5126,\"count\":%d,\"type\":\"VEC3\"}", transBv, times.size()));
+
+                int rotBv = bufferViews.size();
+                byte[] rotBin = floatsToBytes(rots);
+                chunks.add(rotBin);
+                bufferViews.add("{\"buffer\":0,\"byteOffset\":" + byteOffset + ",\"byteLength\":" + rotBin.length + "}");
+                byteOffset += rotBin.length;
+                int rotAcc = accessors.size();
+                accessors.add(String.format(java.util.Locale.US, "{\"bufferView\":%d,\"componentType\":5126,\"count\":%d,\"type\":\"VEC4\"}", rotBv, times.size()));
+
+                int sclBv = bufferViews.size();
+                byte[] sclBin = floatsToBytes(scales);
+                chunks.add(sclBin);
+                bufferViews.add("{\"buffer\":0,\"byteOffset\":" + byteOffset + ",\"byteLength\":" + sclBin.length + "}");
+                byteOffset += sclBin.length;
+                int sclAcc = accessors.size();
+                accessors.add(String.format(java.util.Locale.US, "{\"bufferView\":%d,\"componentType\":5126,\"count\":%d,\"type\":\"VEC3\"}", sclBv, times.size()));
+
+                int s0 = samplers.size();
+                samplers.add("{\"input\":" + timeAcc + ",\"output\":" + transAcc + ",\"interpolation\":\"LINEAR\"}");
+                channels.add("{\"sampler\":" + s0 + ",\"target\":{\"node\":" + nodeIndex + ",\"path\":\"translation\"}}");
+                int s1 = samplers.size();
+                samplers.add("{\"input\":" + timeAcc + ",\"output\":" + rotAcc + ",\"interpolation\":\"LINEAR\"}");
+                channels.add("{\"sampler\":" + s1 + ",\"target\":{\"node\":" + nodeIndex + ",\"path\":\"rotation\"}}");
+                int s2 = samplers.size();
+                samplers.add("{\"input\":" + timeAcc + ",\"output\":" + sclAcc + ",\"interpolation\":\"LINEAR\"}");
+                channels.add("{\"sampler\":" + s2 + ",\"target\":{\"node\":" + nodeIndex + ",\"path\":\"scale\"}}");
+            }
+            if (!channels.isEmpty()) {
+                animationsJson.add("{\"name\":\"Animation\",\"samplers\":[" + String.join(",", samplers) + "],\"channels\":[" + String.join(",", channels) + "]}");
+            }
         }
 
         int total = 0; for (byte[] b : chunks) total += b.length;
@@ -153,7 +236,12 @@ public final class GltfExporter {
         if (!imagesJson.isEmpty()) json.append("  \"images\": [").append(String.join(",\n    ", imagesJson)).append("],\n");
         json.append("  \"buffers\": [{\"uri\": ").append(jsonStr(base + ".bin")).append(", \"byteLength\": ").append(total).append("}],\n");
         json.append("  \"bufferViews\": [\n    ").append(String.join(",\n    ", bufferViews)).append("\n  ],\n");
-        json.append("  \"accessors\": [\n    ").append(String.join(",\n    ", accessors)).append("\n  ]\n");
+        json.append("  \"accessors\": [\n    ").append(String.join(",\n    ", accessors)).append("\n  ]");
+        if (!animationsJson.isEmpty()) {
+            json.append(",\n  \"animations\": [\n    ").append(String.join(",\n    ", animationsJson)).append("\n  ]\n");
+        } else {
+            json.append("\n");
+        }
         json.append("}\n");
         Files.writeString(out, json.toString(), StandardCharsets.UTF_8);
     }
@@ -197,11 +285,15 @@ public final class GltfExporter {
     }
 
     public static void exportSceneGlb(com.threedjava.scene.Scene scene, Path out, String name) throws IOException {
+        exportSceneGlb(scene, out, name, null);
+    }
+
+    public static void exportSceneGlb(com.threedjava.scene.Scene scene, Path out, String name, com.threedjava.animation.Animation animation) throws IOException {
         Path tmpDir = Files.createTempDirectory("tdj-glb-");
         String base = out.getFileName().toString().replaceAll("\\.glb$", "");
         Path tmpGltf = tmpDir.resolve(base + ".gltf");
         try {
-            exportScene(scene, tmpGltf, name);
+            exportScene(scene, tmpGltf, name, animation);
             String json = Files.readString(tmpGltf, StandardCharsets.UTF_8);
             // If textures were exported as external PNGs, embed as data URIs in JSON for GLB portability.
             json = embedExternalImagesAsDataUris(json, tmpDir);
