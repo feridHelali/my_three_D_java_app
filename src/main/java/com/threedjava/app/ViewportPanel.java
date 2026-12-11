@@ -1305,12 +1305,14 @@ public final class ViewportPanel extends JPanel {
         if (g0 instanceof java.awt.Graphics2D g2) {
             // top-left Blender-like viewport header
             g2.setColor(new java.awt.Color(35,35,35,170));
-            g2.fillRoundRect(8, 8, 520, 22, 8, 8);
+            g2.fillRoundRect(8, 8, 640, 22, 8, 8);
             g2.setColor(new java.awt.Color(230,230,230));
             String header = "View: " + (scene.camera().orthographic ? "Ortho" : "Persp")
                     + "  |  Orient: " + scene.orientation().label()
                     + "  |  Pivot: " + scene.pivot()
-                    + "  |  Snap: " + (snapBase ? "ON" : "OFF");
+                    + "  |  Snap: " + (snapBase ? "ON" : "OFF")
+                    + (circleSelectMode ? "  |  CIRCLE" : "")
+                    + (lassoSelectMode ? "  |  LASSO" : "");
             g2.drawString(header, 14, 24);
             SceneObject ao = scene.active();
             if (ao != null) {
