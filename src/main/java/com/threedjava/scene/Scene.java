@@ -48,7 +48,14 @@ public final class Scene {
 
     public SceneObject addMesh(String name, com.threedjava.mesh.Mesh mesh) {
         mesh.rebuild();
-        return add(new SceneObject(ids.next(), name, mesh));
+        String unique = name == null || name.isBlank() ? "Object" : name;
+        boolean exists = true;
+        while (exists) {
+            exists = false;
+            for (SceneObject o : objects) { if (o.name != null && o.name.equals(unique)) { exists = true; break; } }
+            if (exists) unique = unique + "_1";
+        }
+        return add(new SceneObject(ids.next(), unique, mesh));
     }
 
     /** Duplicate an object (mesh + transform) with a new id. */
