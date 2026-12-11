@@ -1281,6 +1281,15 @@ public final class MainFrame extends JFrame {
         });
     }
 
+    private static void setModifierEnabled(com.threedjava.mesh.Modifier m, boolean enabled) {
+        try {
+            java.lang.reflect.Field f = m.getClass().getField("enabled");
+            f.setBoolean(m, enabled);
+        } catch (Exception ignored) {
+            // fallback: no-op
+        }
+    }
+
     private void manageModifiers() {
         SceneObject o = scene.active();
         if (o == null) return;
@@ -2284,14 +2293,68 @@ public final class MainFrame extends JFrame {
         javax.swing.JList<String> list = new javax.swing.JList<>(model);
         p.add(new javax.swing.JLabel("Modifiers (active object)"), java.awt.BorderLayout.NORTH);
         p.add(new javax.swing.JScrollPane(list), java.awt.BorderLayout.CENTER);
+        Runnable refreshList = () -> {
+            model.clear();
+            SceneObject o = scene.active();
+            if (o != null) {
+                for (int i = 0; i < o.modifiers.size(); i++) {
+                    com.threedjava.mesh.Modifier m = o.modifiers.get(i);
+                    model.addElement((i + 1) + ". " + m.name() + (m.enabled() ? "" : " (off)"));
+                }
+            }
+        };
         javax.swing.JButton refresh = new javax.swing.JButton("Refresh");
-        refresh.addActionListener(e -> { model.clear(); SceneObject o = scene.active(); if (o!=null) for (com.threedjava.mesh.Modifier m : o.modifiers) model.addElement(m.name()); });
-        javax.swing.JPanel btns = new javax.swing.JPanel();
-        btns.add(refresh);
+        refresh.addActionListener(e -> refreshList.run());
+        javax.swing.JButton toggle = new javax.swing.JButton("Toggle");
+        toggle.addActionListener(e -> {
+            SceneObject o = scene.active(); int idx = list.getSelectedIndex();
+            if (o == null || idx < 0 || idx >= o.modifiers.size()) return;
+            com.threedjava.mesh.Modifier m = o.modifiers.get(idx);
+            final boolean before = m.enabled(); final boolean after = !before;
+            commandStack.execute(new com.threedjava.edit.Command() {
+                public String name(){ return "Toggle Modifier"; }
+                public void execute(){ setModifierEnabled(m, after); viewportPanel.repaint(); refreshOutliner(); refreshProps(); refreshList.run(); }
+                public void undo(){ setModifierEnabled(m, before); viewportPanel.repaint(); refreshOutliner(); refreshProps(); refreshList.run(); }
+            });
+        });
+        javax.swing.JButton remove = new javax.swing.JButton("Remove");
+        remove.addActionListener(e -> {
+            SceneObject o = scene.active(); int idx = list.getSelectedIndex();
+            if (o == null || idx < 0 || idx >= o.modifiers.size()) return;
+            final com.threedjava.mesh.Modifier m = o.modifiers.get(idx); final int at = idx;
+            commandStack.execute(new com.threedjava.edit.Command() {
+                public String name(){ return "Remove Modifier"; }
+                public void execute(){ o.modifiers.remove(m); viewportPanel.repaint(); refreshOutliner(); refreshProps(); refreshList.run(); }
+                public void undo(){ o.modifiers.add(Math.min(at, o.modifiers.size()), m); viewportPanel.repaint(); refreshOutliner(); refreshProps(); refreshList.run(); }
+            });
+        });
+        javax.swing.JButton up = new javax.swing.JButton("Up");
+        up.addActionListener(e -> {
+            SceneObject o = scene.active(); int idx = list.getSelectedIndex();
+            if (o == null || idx <= 0 || idx >= o.modifiers.size()) return;
+            commandStack.execute(new com.threedjava.edit.Command() {
+                public String name(){ return "Move Modifier Up"; }
+                public void execute(){ java.util.Collections.swap(o.modifiers, idx, idx-1); viewportPanel.repaint(); refreshOutliner(); refreshProps(); refreshList.run(); list.setSelectedIndex(idx-1); }
+                public void undo(){ java.util.Collections.swap(o.modifiers, idx, idx-1); viewportPanel.repaint(); refreshOutliner(); refreshProps(); refreshList.run(); list.setSelectedIndex(idx); }
+            });
+        });
+        javax.swing.JButton down = new javax.swing.JButton("Down");
+        down.addActionListener(e -> {
+            SceneObject o = scene.active(); int idx = list.getSelectedIndex();
+            if (o == null || idx < 0 || idx >= o.modifiers.size()-1) return;
+            commandStack.execute(new com.threedjava.edit.Command() {
+                public String name(){ return "Move Modifier Down"; }
+                public void execute(){ java.util.Collections.swap(o.modifiers, idx, idx+1); viewportPanel.repaint(); refreshOutliner(); refreshProps(); refreshList.run(); list.setSelectedIndex(idx+1); }
+                public void undo(){ java.util.Collections.swap(o.modifiers, idx, idx+1); viewportPanel.repaint(); refreshOutliner(); refreshProps(); refreshList.run(); list.setSelectedIndex(idx); }
+            });
+        });
+        javax.swing.JPanel btns = new javax.swing.JPanel(new java.awt.GridLayout(0, 3, 4, 4));
+        btns.add(refresh); btns.add(toggle); btns.add(remove); btns.add(up); btns.add(down);
         javax.swing.JButton manage = new javax.swing.JButton("Manage...");
-        manage.addActionListener(e -> manageModifiers());
+        manage.addActionListener(e -> { manageModifiers(); refreshList.run(); });
         btns.add(manage);
         p.add(btns, java.awt.BorderLayout.SOUTH);
+        refreshList.run();
         return p;
     }
 
