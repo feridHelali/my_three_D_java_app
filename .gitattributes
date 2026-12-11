@@ -1,0 +1,23 @@
+# Cross-platform line-ending policy (Windows + Ubuntu parity).
+# Text files are stored with LF in the repository.
+* text=auto
+
+# Shell/Python scripts MUST stay LF, otherwise an Ubuntu checkout of a
+# Windows-cloned repo fails with "$'\r': command not found".
+*.sh    text eol=lf
+*.bash  text eol=lf
+*.py    text eol=lf
+*.ps1   text eol=lf
+
+# Windows-only launchers keep CRLF for cmd.exe/legacy Notepad.
+*.bat   text eol=crlf
+*.cmd   text eol=crlf
+
+# Binary assets: never touch.
+*.png   binary
+*.jpg   binary
+*.jpeg  binary
+*.gif   binary
+*.ico   binary
+*.jar   binary
+*.zip   binary
