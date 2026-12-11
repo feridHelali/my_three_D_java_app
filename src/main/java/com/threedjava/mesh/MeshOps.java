@@ -601,7 +601,7 @@ public final class MeshOps {
         mesh.rebuild();
     }
 
-    /** Simple decimate: collapse shortest edges until target ratio of faces remains (0.1..1). */
+    /** Decimate (QEM-lite MVP): collapse lowest-error edges until target ratio of faces remains. */
     public static void decimate(Mesh mesh, double ratio) {
         if (mesh == null) return;
         mesh.rebuild();
@@ -611,12 +611,18 @@ public final class MeshOps {
         while (mesh.faceCount() > targetFaces && guard-- > 0) {
             mesh.rebuild();
             if (mesh.edges().isEmpty()) break;
-            Edge best = null; double bestLen = Double.MAX_VALUE;
+            double[][] quadrics = buildVertexQuadrics(mesh);
+            Edge best = null; double bestCost = Double.MAX_VALUE;
             for (Edge e : mesh.edges()) {
-                com.threedjava.math.Vec3 a = mesh.vertex(e.a).position;
-                com.threedjava.math.Vec3 b = mesh.vertex(e.b).position;
-                double d = a.sub(b).length();
-                if (d < bestLen) { bestLen = d; best = e; }
+                if (e.a < 0 || e.b < 0 || e.a >= mesh.vertexCount() || e.b >= mesh.vertexCount()) continue;
+                com.threedjava.math.Vec3 pa = mesh.vertex(e.a).position;
+                com.threedjava.math.Vec3 pb = mesh.vertex(e.b).position;
+                com.threedjava.math.Vec3 mid = pa.add(pb).mul(0.5);
+                double cost = quadricCost(quadrics, e.a, mid) + quadricCost(quadrics, e.b, mid);
+                // small bias toward shorter edges for stability
+                cost += pa.sub(pb).length() * 1e-6;
+                if (Double.isNaN(cost) || Double.isInfinite(cost)) cost = Double.MAX_VALUE;
+                if (cost < bestCost) { bestCost = cost; best = e; }
             }
             if (best == null) break;
             collapseEdge(mesh, best.a, best.b);
@@ -626,6 +632,39 @@ public final class MeshOps {
         cleanDegenerate(mesh);
         deleteLooseVertices(mesh);
         mesh.rebuild();
+    }
+
+    private static double[][] buildVertexQuadrics(Mesh mesh) {
+        double[][] q = new double[Math.max(0, mesh.vertexCount())][10];
+        for (Face f : mesh.faces()) {
+            if (f.verts == null || f.verts.length < 3) continue;
+            com.threedjava.math.Vec3 p0 = mesh.vertex(f.verts[0]).position;
+            com.threedjava.math.Vec3 p1 = mesh.vertex(f.verts[1]).position;
+            com.threedjava.math.Vec3 p2 = mesh.vertex(f.verts[2]).position;
+            com.threedjava.math.Vec3 n = p1.sub(p0).cross(p2.sub(p0));
+            double len = n.length();
+            if (len < 1e-12) continue;
+            n = n.mul(1.0 / len);
+            double a = n.x, b = n.y, c = n.z, d = -n.dot(p0);
+            double[] kp = new double[]{a*a, a*b, a*c, a*d, b*b, b*c, b*d, c*c, c*d, d*d};
+            for (int vi : f.verts) {
+                if (vi < 0 || vi >= q.length) continue;
+                double[] qv = q[vi];
+                for (int i = 0; i < 10; i++) qv[i] += kp[i];
+            }
+        }
+        return q;
+    }
+
+    private static double quadricCost(double[][] quadrics, int vi, com.threedjava.math.Vec3 p) {
+        if (quadrics == null || vi < 0 || vi >= quadrics.length) return 0;
+        double[] q = quadrics[vi];
+        double x = p.x, y = p.y, z = p.z;
+        double v = q[0]*x*x + 2*q[1]*x*y + 2*q[2]*x*z + 2*q[3]*x
+                + q[4]*y*y + 2*q[5]*y*z + 2*q[6]*y
+                + q[7]*z*z + 2*q[8]*z
+                + q[9];
+        return Math.max(0, v);
     }
 
     private static void collapseEdge(Mesh mesh, int vKeep, int vRemove) {
