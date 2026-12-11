@@ -2411,7 +2411,9 @@ public final class MainFrame extends JFrame {
         wireBtn.addActionListener(e -> { SceneObject o=scene.active(); if(o==null) return; final boolean old=o.showWire; commandStack.execute(new com.threedjava.edit.Command(){ public void execute(){ o.showWire=!old; viewportPanel.repaint(); refreshProps(); refreshOutliner(); } public void undo(){ o.showWire=old; viewportPanel.repaint(); refreshProps(); refreshOutliner(); } public String name(){ return "Toggle Wire"; } }); });
         javax.swing.JButton renameBtn = new javax.swing.JButton("Rename...");
         renameBtn.addActionListener(e -> { SceneObject o=scene.active(); if(o==null) return; String n = JOptionPane.showInputDialog(this, "Name:", o.name); if(n!=null && !n.trim().isEmpty()){ o.name=n.trim(); refreshOutliner(); refreshProps(); }});
-        p.add(visBtn); p.add(wireBtn); p.add(renameBtn);
+        javax.swing.JButton transformBtn = new javax.swing.JButton("Set Transform...");
+        transformBtn.addActionListener(e -> setTransformDialog());
+        p.add(visBtn); p.add(wireBtn); p.add(renameBtn); p.add(transformBtn);
         javax.swing.JButton modBtn = new javax.swing.JButton("Manage Modifiers...");
         modBtn.addActionListener(e -> manageModifiers());
         javax.swing.JButton applyMods = new javax.swing.JButton("Apply Modifiers");
