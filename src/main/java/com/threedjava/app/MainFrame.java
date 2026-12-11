@@ -1827,7 +1827,9 @@ public final class MainFrame extends JFrame {
                     }
                     timelinePanel.animation.frameCount = Math.max(timelinePanel.animation.frameCount, imported.animation.frameCount);
                     timelinePanel.animation.fps = imported.animation.fps > 0 ? imported.animation.fps : timelinePanel.animation.fps;
+                    timelinePanel.animation.currentFrame = 0;
                     timelinePanel.syncUi();
+                    timelinePanel.onFrame.run();
                 }
             });
             refreshOutliner(); viewportPanel.repaint();
@@ -1869,7 +1871,8 @@ public final class MainFrame extends JFrame {
         if (chooser.showSaveDialog(this) != JFileChooser.APPROVE_OPTION) return;
         try {
             com.threedjava.io.GltfExporter.exportScene(scene, chooser.getSelectedFile().toPath(), "scene", timelinePanel.animation);
-            JOptionPane.showMessageDialog(this, "Exported glTF scene:\n" + chooser.getSelectedFile());
+            int tracks = timelinePanel.animation == null ? 0 : timelinePanel.animation.tracks().size();
+            JOptionPane.showMessageDialog(this, "Exported glTF scene (" + tracks + " animation track(s)):\n" + chooser.getSelectedFile());
         } catch (Exception ex) {
             JOptionPane.showMessageDialog(this, "Export failed: " + ex.getMessage(), "Error", JOptionPane.ERROR_MESSAGE);
         }
@@ -1881,7 +1884,8 @@ public final class MainFrame extends JFrame {
         if (chooser.showSaveDialog(this) != JFileChooser.APPROVE_OPTION) return;
         try {
             com.threedjava.io.GltfExporter.exportSceneGlb(scene, chooser.getSelectedFile().toPath(), "scene", timelinePanel.animation);
-            JOptionPane.showMessageDialog(this, "Exported GLB scene:\n" + chooser.getSelectedFile());
+            int tracks = timelinePanel.animation == null ? 0 : timelinePanel.animation.tracks().size();
+            JOptionPane.showMessageDialog(this, "Exported GLB scene (" + tracks + " animation track(s)):\n" + chooser.getSelectedFile());
         } catch (Exception ex) {
             JOptionPane.showMessageDialog(this, "Export failed: " + ex.getMessage(), "Error", JOptionPane.ERROR_MESSAGE);
         }
