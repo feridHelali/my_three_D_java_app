@@ -171,7 +171,7 @@ public final class ViewportPanel extends JPanel {
                 if (transforming != null) {
                     commitTransformWithAutoKey();
                 } else if (boxSelecting && e.getButton() == MouseEvent.BUTTON1) {
-                    boxSelect(boxX1, boxY1, boxX2, boxY2, e.isShiftDown());
+                    boxSelect(boxX1, boxY1, boxX2, boxY2, e.isShiftDown(), e.isControlDown());
                     boxSelecting = false; pendingSelectClick = false;
                     repaint(); onChange.run();
                 } else if (pendingSelectClick && e.getButton() == MouseEvent.BUTTON1) {
@@ -403,7 +403,7 @@ public final class ViewportPanel extends JPanel {
         });
     }
 
-    private void boxSelect(int x1, int y1, int x2, int y2, boolean additive) {
+    private void boxSelect(int x1, int y1, int x2, int y2, boolean additive, boolean subtract) {
         int minX = Math.min(x1,x2), maxX = Math.max(x1,x2);
         int minY = Math.min(y1,y2), maxY = Math.max(y1,y2);
         viewport.resize(Math.max(1, getWidth()), Math.max(1, getHeight()));
@@ -411,7 +411,7 @@ public final class ViewportPanel extends JPanel {
         if (scene.editMode() == com.threedjava.scene.EditMode.EDIT) {
             SceneObject obj = scene.active();
             if (obj == null) return;
-            if (!additive) {
+            if (!additive && !subtract) {
                 for (com.threedjava.mesh.Vertex v : obj.mesh.vertices()) v.selected = false;
                 for (com.threedjava.mesh.Edge ed : obj.mesh.edges()) ed.selected = false;
                 for (com.threedjava.mesh.Face f : obj.mesh.faces()) f.selected = false;
@@ -421,7 +421,7 @@ public final class ViewportPanel extends JPanel {
             if (em == com.threedjava.scene.ElementMode.VERTEX) {
                 for (com.threedjava.mesh.Vertex v : obj.mesh.vertices()) {
                     com.threedjava.render.ScreenPoint sp = viewport.projectToScreen(v.position, vp, model);
-                    if (!sp.behindCamera && sp.x >= minX && sp.x <= maxX && sp.y >= minY && sp.y <= maxY) v.selected = true;
+                    if (!sp.behindCamera && sp.x >= minX && sp.x <= maxX && sp.y >= minY && sp.y <= maxY) v.selected = !subtract;
                 }
             } else if (em == com.threedjava.scene.ElementMode.EDGE) {
                 for (com.threedjava.mesh.Edge ed : obj.mesh.edges()) {
@@ -429,7 +429,7 @@ public final class ViewportPanel extends JPanel {
                     com.threedjava.render.ScreenPoint b = viewport.projectToScreen(obj.mesh.vertex(ed.b).position, vp, model);
                     if (a.behindCamera || b.behindCamera) continue;
                     double mx = (a.x+b.x)*0.5, my = (a.y+b.y)*0.5;
-                    if (mx >= minX && mx <= maxX && my >= minY && my <= maxY) ed.selected = true;
+                    if (mx >= minX && mx <= maxX && my >= minY && my <= maxY) ed.selected = !subtract;
                 }
             } else {
                 for (com.threedjava.mesh.Face f : obj.mesh.faces()) {
@@ -437,16 +437,17 @@ public final class ViewportPanel extends JPanel {
                     for (int vi : f.verts) c = c.add(obj.mesh.vertex(vi).position);
                     c = c.mul(1.0 / f.verts.length);
                     com.threedjava.render.ScreenPoint sp = viewport.projectToScreen(c, vp, model);
-                    if (!sp.behindCamera && sp.x >= minX && sp.x <= maxX && sp.y >= minY && sp.y <= maxY) f.selected = true;
+                    if (!sp.behindCamera && sp.x >= minX && sp.x <= maxX && sp.y >= minY && sp.y <= maxY) f.selected = !subtract;
                 }
             }
         } else {
-            if (!additive) scene.clearSelection();
+            if (!additive && !subtract) scene.clearSelection();
             for (SceneObject obj : scene.objects()) {
                 com.threedjava.math.Vec3 center = obj.mesh.bounds().center();
                 com.threedjava.render.ScreenPoint sp = viewport.projectToScreen(center, vp, obj.modelMatrix());
                 if (!sp.behindCamera && sp.x >= minX && sp.x <= maxX && sp.y >= minY && sp.y <= maxY) {
-                    obj.selected = true; scene.setActive(obj);
+                    obj.selected = !subtract;
+                    if (!subtract) scene.setActive(obj);
                 }
             }
         }
@@ -1115,7 +1116,7 @@ public final class ViewportPanel extends JPanel {
             sb.append(" | LMB/Enter confirm, RMB/Esc cancel, Shift snap-invert");
         }
         if (knifeMode) sb.append(" | KNIFE").append(knifeAxis == null ? "" : " axis=" + knifeAxis).append(" (LMB drag, Enter confirm)");
-        if (boxSelecting) sb.append(" | BOX SELECT (Shift add, Esc cancel)");
+        if (boxSelecting) sb.append(" | BOX SELECT (Shift add, Ctrl subtract, Esc cancel)");
         if (sliding) sb.append(" | EDGE SLIDE factor=").append(String.format(java.util.Locale.ROOT, "%.3f", slideFactor));
         if (!sliding && numericInput.length() > 0 && transforming == null) sb.append(" | num=").append(numericInput);
         return sb.toString();
