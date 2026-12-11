@@ -678,6 +678,7 @@ public final class MeshOps {
         Mesh out = new Mesh();
         java.util.function.BiConsumer<Mesh,Boolean> appendA = (src, invert) -> {
             for (Face f : src.faces()) {
+                if (faceArea(src, f) < 1e-10) continue;
                 com.threedjava.math.Vec3 c = faceCenter(src, f);
                 boolean insideB = pointInsideMesh(c, tb);
                 boolean keep = switch (op) {
@@ -702,6 +703,7 @@ public final class MeshOps {
         };
         java.util.function.BiConsumer<Mesh,Boolean> appendB = (src, invert) -> {
             for (Face f : src.faces()) {
+                if (faceArea(src, f) < 1e-10) continue;
                 com.threedjava.math.Vec3 c = faceCenter(src, f);
                 boolean insideA = pointInsideMesh(c, ta);
                 boolean keep = switch (op) {
@@ -736,6 +738,16 @@ public final class MeshOps {
     private static com.threedjava.math.Vec3 faceCenter(Mesh m, Face f) {
         double x=0,y=0,z=0; for (int vi : f.verts) { com.threedjava.math.Vec3 p=m.vertex(vi).position; x+=p.x; y+=p.y; z+=p.z; }
         double n = Math.max(1, f.verts.length); return new com.threedjava.math.Vec3(x/n,y/n,z/n);
+    }
+
+    private static double faceArea(Mesh m, Face f) {
+        if (f == null || f.verts == null || f.verts.length < 3) return 0;
+        com.threedjava.math.Vec3 p0 = m.vertex(f.verts[0]).position;
+        com.threedjava.math.Vec3 area = com.threedjava.math.Vec3.ZERO;
+        for (int i = 1; i < f.verts.length - 1; i++) {
+            area = area.add(m.vertex(f.verts[i]).position.sub(p0).cross(m.vertex(f.verts[i + 1]).position.sub(p0)));
+        }
+        return area.length() * 0.5;
     }
 
     private static boolean pointInsideMesh(com.threedjava.math.Vec3 p, Mesh mesh) {
