@@ -1137,13 +1137,21 @@ public final class ViewportPanel extends JPanel {
     public void bevelSelected() {
         SceneObject obj = scene.active();
         if (obj == null) return;
-        String s = javax.swing.JOptionPane.showInputDialog(this, "Bevel amount,height:", "0.1,0.05");
+        boolean edgeMode = scene.elementMode() == com.threedjava.scene.ElementMode.EDGE;
+        boolean hasSelectedEdges = false;
+        if (obj.mesh != null) for (com.threedjava.mesh.Edge e : obj.mesh.edges()) if (e.selected) { hasSelectedEdges = true; break; }
+        String prompt = (edgeMode || hasSelectedEdges) ? "Bevel (edge mode) amount,height:" : "Bevel amount,height:";
+        String s = javax.swing.JOptionPane.showInputDialog(this, prompt, "0.1,0.05");
         if (s == null) return;
         try {
             String[] p = s.split(",");
             final double amount = Double.parseDouble(p[0].trim());
             final double height = p.length > 1 ? Double.parseDouble(p[1].trim()) : 0.0;
-            execute(new com.threedjava.edit.MeshEditCommand(obj, "Bevel", m -> com.threedjava.mesh.MeshOps.bevelSelectedFaces(m, amount, height)));
+            final boolean useEdge = edgeMode || hasSelectedEdges;
+            execute(new com.threedjava.edit.MeshEditCommand(obj, "Bevel", m -> {
+                if (useEdge) com.threedjava.mesh.MeshOps.bevelSelectedEdges(m, amount, height);
+                else com.threedjava.mesh.MeshOps.bevelSelectedFaces(m, amount, height);
+            }));
         } catch (Exception ignored) {}
     }
 

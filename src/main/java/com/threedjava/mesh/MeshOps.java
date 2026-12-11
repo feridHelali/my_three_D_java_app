@@ -1453,6 +1453,29 @@ public final class MeshOps {
     }
 
     /** Basic bevel for selected faces: inset + offset along normal (chamfer). */
+    /**
+     * MVP edge bevel mode: bevels faces adjacent to selected edges.
+     * (Full edge-strip bevel topology is follow-up; this keeps mesh safe and gives a useful result.)
+     */
+    public static void bevelSelectedEdges(Mesh mesh, double amount, double height) {
+        if (mesh == null) return;
+        mesh.rebuild();
+        java.util.Set<Long> selectedEdges = new java.util.HashSet<>();
+        for (Edge e : mesh.edges()) if (e.selected) selectedEdges.add(Mesh.edgeKey(e.a, e.b));
+        if (selectedEdges.isEmpty()) { bevelSelectedFaces(mesh, amount, height); return; }
+        boolean any = false;
+        for (Face f : mesh.faces()) {
+            boolean adj = false;
+            for (int i = 0; i < f.verts.length && !adj; i++) {
+                int a = f.verts[i], b = f.verts[(i + 1) % f.verts.length];
+                if (selectedEdges.contains(Mesh.edgeKey(a, b))) adj = true;
+            }
+            f.selected = adj;
+            any |= adj;
+        }
+        if (any) bevelSelectedFaces(mesh, amount, height);
+    }
+
     public static void bevelSelectedFaces(Mesh mesh, double amount, double height) {
         if (mesh == null || Double.isNaN(amount) || Double.isNaN(height)) return;
         amount = Math.max(0.0, Math.min(0.49, amount));

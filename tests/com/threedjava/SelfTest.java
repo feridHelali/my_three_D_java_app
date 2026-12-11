@@ -282,6 +282,14 @@ public final class SelfTest {
             check(texObj.material.texture.getWidth() == 2 && texObj.material.texture.getHeight() == 2, "glTF embedded texture size");
             java.nio.file.Files.deleteIfExists(gtp);
 
+        // S34 edge bevel MVP (safe mode: bevel faces adjacent to selected edges)
+        com.threedjava.mesh.Mesh eb = com.threedjava.mesh.PrimitiveFactory.cube(2);
+        eb.rebuild();
+        if (!eb.edges().isEmpty()) eb.edges().get(0).selected = true;
+        com.threedjava.mesh.MeshOps.bevelSelectedEdges(eb, 0.1, 0.0);
+        check(eb.faceCount() > 0 && eb.vertexCount() > 0, "edge bevel MVP produces mesh");
+        checkNoDegenerate(eb, "edge bevel MVP");
+
         // S34 boolean MVP smoke
         com.threedjava.mesh.Mesh ba = com.threedjava.mesh.PrimitiveFactory.cube(2);
         com.threedjava.mesh.Mesh bb2 = com.threedjava.mesh.PrimitiveFactory.cube(2);
