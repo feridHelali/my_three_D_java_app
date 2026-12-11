@@ -79,6 +79,10 @@ public final class ViewportPanel extends JPanel {
     private boolean boxSelecting;
     private boolean pendingSelectClick;
     private int boxX1, boxY1, boxX2, boxY2;
+    // circle select (C)
+    private boolean circleSelectMode;
+    private int circleRadius = 24;
+    private int circleX, circleY;
     // knife (interactive)
     private boolean knifeMode;
     private final StringBuilder numericInput = new StringBuilder();
@@ -152,9 +156,15 @@ public final class ViewportPanel extends JPanel {
                         }
                     } else {
                         // Select tool: defer pick to release; drag becomes box select
-                        boxSelecting = false;
-                        pendingSelectClick = true;
-                        boxX1 = boxX2 = e.getX(); boxY1 = boxY2 = e.getY();
+                        if (circleSelectMode) {
+                            boxSelecting = false; pendingSelectClick = false;
+                            circleX = e.getX(); circleY = e.getY();
+                            applyCircleSelect(circleX, circleY, e.isShiftDown(), e.isControlDown());
+                        } else {
+                            boxSelecting = false;
+                            pendingSelectClick = true;
+                            boxX1 = boxX2 = e.getX(); boxY1 = boxY2 = e.getY();
+                        }
                     }
                 }
             }
@@ -211,6 +221,9 @@ public final class ViewportPanel extends JPanel {
                 } else if (isPanGesture(e)) {
                     scene.camera().pan(dx, dy, 0.002);
                     setCursor(Cursor.getPredefinedCursor(Cursor.MOVE_CURSOR));
+                } else if (circleSelectMode && (e.getModifiersEx() & InputEvent.BUTTON1_DOWN_MASK) != 0 && transformMode() == null) {
+                    circleX = e.getX(); circleY = e.getY();
+                    applyCircleSelect(circleX, circleY, e.isShiftDown(), e.isControlDown());
                 } else if ((e.getModifiersEx() & InputEvent.BUTTON1_DOWN_MASK) != 0 && transformMode() == null) {
                     // box select in select tool
                     boxX2 = e.getX(); boxY2 = e.getY();
@@ -219,6 +232,12 @@ public final class ViewportPanel extends JPanel {
                 repaint(); onChange.run();
             }
             @Override public void mouseWheelMoved(MouseWheelEvent e) {
+                if (circleSelectMode) {
+                    int delta = e.getWheelRotation() < 0 ? 4 : -4;
+                    circleRadius = Math.max(6, Math.min(400, circleRadius + delta));
+                    repaint(); onChange.run();
+                    return;
+                }
                 if (transforming != null && scene.proportionalEdit()) {
                     double factor = e.getWheelRotation() < 0 ? 1.1 : 0.9;
                     scene.setProportionalRadius(scene.proportionalRadius() * factor);
@@ -391,7 +410,8 @@ public final class ViewportPanel extends JPanel {
         bind(root, "E", () -> { if (transforming != null || sliding) return; extrudeSelected(); });
         bind(root, "W", () -> specialsMenu());
         bind(root, "ctrl T", () -> { SceneObject obj = scene.active(); if (obj!=null){ execute(new com.threedjava.edit.MeshEditCommand(obj, "Triangulate", m -> com.threedjava.mesh.MeshOps.triangulate(m))); } });
-        bind(root, "B", () -> { if (transforming != null || sliding) return; toolManager.setActiveTool(new com.threedjava.edit.tools.SelectTool()); repaint(); onChange.run(); });
+        bind(root, "B", () -> { if (transforming != null || sliding) return; circleSelectMode = false; toolManager.setActiveTool(new com.threedjava.edit.tools.SelectTool()); repaint(); onChange.run(); });
+        bind(root, "C", () -> { if (transforming != null || sliding) return; circleSelectMode = !circleSelectMode; toolManager.setActiveTool(new com.threedjava.edit.tools.SelectTool()); repaint(); onChange.run(); });
         bind(root, "ctrl F", () -> faceMenu());
     }
 
@@ -401,6 +421,54 @@ public final class ViewportPanel extends JPanel {
         root.getActionMap().put(name, new AbstractAction() {
             @Override public void actionPerformed(java.awt.event.ActionEvent e) { action.run(); }
         });
+    }
+
+    private void applyCircleSelect(int cx, int cy, boolean additive, boolean subtract) {
+        viewport.resize(Math.max(1, getWidth()), Math.max(1, getHeight()));
+        com.threedjava.math.Mat4 vp = viewport.viewProjection();
+        double r2 = (double) circleRadius * circleRadius;
+        if (scene.editMode() == com.threedjava.scene.EditMode.EDIT) {
+            SceneObject obj = scene.active();
+            if (obj == null) return;
+            Mat4 model = obj.modelMatrix();
+            com.threedjava.scene.ElementMode em = scene.elementMode();
+            if (em == com.threedjava.scene.ElementMode.VERTEX) {
+                for (com.threedjava.mesh.Vertex v : obj.mesh.vertices()) {
+                    com.threedjava.render.ScreenPoint sp = viewport.projectToScreen(v.position, vp, model);
+                    if (sp.behindCamera) continue;
+                    double dx = sp.x - cx, dy = sp.y - cy;
+                    if (dx*dx + dy*dy <= r2) v.selected = !subtract;
+                    else if (!additive && !subtract) { /* leave as is? no, circle paint shouldn't clear others */ }
+                }
+            } else if (em == com.threedjava.scene.ElementMode.EDGE) {
+                for (com.threedjava.mesh.Edge ed : obj.mesh.edges()) {
+                    com.threedjava.render.ScreenPoint a = viewport.projectToScreen(obj.mesh.vertex(ed.a).position, vp, model);
+                    com.threedjava.render.ScreenPoint b = viewport.projectToScreen(obj.mesh.vertex(ed.b).position, vp, model);
+                    if (a.behindCamera || b.behindCamera) continue;
+                    double mx = (a.x+b.x)*0.5, my = (a.y+b.y)*0.5;
+                    double dx = mx - cx, dy = my - cy;
+                    if (dx*dx + dy*dy <= r2) ed.selected = !subtract;
+                }
+            } else {
+                for (com.threedjava.mesh.Face f : obj.mesh.faces()) {
+                    com.threedjava.math.Vec3 c = com.threedjava.math.Vec3.ZERO;
+                    for (int vi : f.verts) c = c.add(obj.mesh.vertex(vi).position);
+                    c = c.mul(1.0 / f.verts.length);
+                    com.threedjava.render.ScreenPoint sp = viewport.projectToScreen(c, vp, model);
+                    if (sp.behindCamera) continue;
+                    double dx = sp.x - cx, dy = sp.y - cy;
+                    if (dx*dx + dy*dy <= r2) f.selected = !subtract;
+                }
+            }
+        } else {
+            for (SceneObject obj : scene.objects()) {
+                com.threedjava.math.Vec3 center = obj.mesh.bounds().center();
+                com.threedjava.render.ScreenPoint sp = viewport.projectToScreen(center, vp, obj.modelMatrix());
+                if (sp.behindCamera) continue;
+                double dx = sp.x - cx, dy = sp.y - cy;
+                if (dx*dx + dy*dy <= r2) { obj.selected = !subtract; if (!subtract) scene.setActive(obj); }
+            }
+        }
     }
 
     private void boxSelect(int x1, int y1, int x2, int y2, boolean additive, boolean subtract) {
@@ -626,6 +694,7 @@ public final class ViewportPanel extends JPanel {
         if (transforming != null) { transforming.cancel(); transforming = null; numericInput.setLength(0); gizmo.setActiveHandle(com.threedjava.render.Gizmo.Handle.NONE); setCursor(Cursor.getDefaultCursor()); repaint(); onChange.run(); }
         if (knifeMode || knifeDragging) { knifeMode = false; knifeDragging = false; knifeAxis = null; repaint(); onChange.run(); }
         if (boxSelecting || pendingSelectClick) { boxSelecting = false; pendingSelectClick = false; repaint(); onChange.run(); }
+        if (circleSelectMode) { circleSelectMode = false; repaint(); onChange.run(); }
     }
 
     private void applyKnifeCut(int x0, int y0, int x1, int y1) {
@@ -1117,6 +1186,7 @@ public final class ViewportPanel extends JPanel {
         }
         if (knifeMode) sb.append(" | KNIFE").append(knifeAxis == null ? "" : " axis=" + knifeAxis).append(" (LMB drag, Enter confirm)");
         if (boxSelecting) sb.append(" | BOX SELECT (Shift add, Ctrl subtract, Esc cancel)");
+        if (circleSelectMode) sb.append(" | CIRCLE SELECT r=").append(circleRadius).append(" (LMB paint, Wheel size, Esc exit)");
         if (sliding) sb.append(" | EDGE SLIDE factor=").append(String.format(java.util.Locale.ROOT, "%.3f", slideFactor));
         if (!sliding && numericInput.length() > 0 && transforming == null) sb.append(" | num=").append(numericInput);
         return sb.toString();
@@ -1195,6 +1265,11 @@ public final class ViewportPanel extends JPanel {
                 g2.fillRect(minX, minY, maxX - minX, maxY - minY);
                 g2.setColor(new java.awt.Color(100, 160, 255, 200));
                 g2.drawRect(minX, minY, maxX - minX, maxY - minY);
+            }
+            if (circleSelectMode) {
+                g2.setColor(new java.awt.Color(255, 200, 80, 200));
+                g2.drawOval(circleX - circleRadius, circleY - circleRadius, circleRadius * 2, circleRadius * 2);
+                g2.drawString("CIRCLE SELECT (LMB paint, Shift add, Ctrl subtract, Esc exit)", 10, getHeight() - 26);
             }
             if (knifeMode || knifeDragging) {
                 g2.setColor(new java.awt.Color(255, 220, 80));
