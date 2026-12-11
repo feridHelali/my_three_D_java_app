@@ -301,6 +301,7 @@ public final class ViewportPanel extends JPanel {
         bind(root, "h", () -> { if (transforming == null && !sliding) hideSelectedObjects(); });
         bind(root, "H", () -> { if (transforming == null && !sliding) hideSelectedObjects(); });
         bind(root, "alt H", () -> { if (transforming == null && !sliding) unhideAllObjects(); });
+        bind(root, "shift H", () -> { if (transforming == null && !sliding) hideUnselectedObjects(); });
         // undo/redo (also available via menus)
         bind(root, "control Z", () -> { undo(); });
         bind(root, "control shift Z", () -> { redo(); });
@@ -822,6 +823,18 @@ public final class ViewportPanel extends JPanel {
         execute(new com.threedjava.edit.Command() {
             public String name() { return "Unhide All"; }
             public void execute() { for (SceneObject o : objs) o.visible = true; }
+            public void undo() { for (int i = 0; i < objs.size(); i++) objs.get(i).visible = before[i]; }
+        });
+    }
+
+    private void hideUnselectedObjects() {
+        if (scene.editMode() != com.threedjava.scene.EditMode.OBJECT) return;
+        java.util.List<SceneObject> objs = new java.util.ArrayList<>(scene.objects());
+        final boolean[] before = new boolean[objs.size()];
+        for (int i = 0; i < objs.size(); i++) before[i] = objs.get(i).visible;
+        execute(new com.threedjava.edit.Command() {
+            public String name() { return "Hide Unselected"; }
+            public void execute() { for (SceneObject o : objs) if (!o.selected) o.visible = false; }
             public void undo() { for (int i = 0; i < objs.size(); i++) objs.get(i).visible = before[i]; }
         });
     }
