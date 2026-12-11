@@ -707,24 +707,41 @@ public final class MeshOps {
     private static void splitMeshByPlanes(Mesh mesh, Mesh cutter, int maxFaces) {
         if (mesh == null || cutter == null) return;
         mesh.rebuild(); cutter.rebuild();
-        // collect cutter planes (point, normal)
+        // collect cutter planes (point, normal, bounds)
         java.util.ArrayList<com.threedjava.math.Vec3[]> planes = new java.util.ArrayList<>();
+        java.util.ArrayList<double[]> planeBounds = new java.util.ArrayList<>();
         for (Face cf : cutter.faces()) {
             if (cf.verts == null || cf.verts.length < 3) continue;
             com.threedjava.math.Vec3 p0 = cutter.vertex(cf.verts[0]).position;
             com.threedjava.math.Vec3 n = cf.normal;
             if (n == null || n.length() < 1e-9) continue;
             planes.add(new com.threedjava.math.Vec3[]{p0, n.normalized()});
+            double minX=Double.POSITIVE_INFINITY,minY=Double.POSITIVE_INFINITY,minZ=Double.POSITIVE_INFINITY;
+            double maxX=Double.NEGATIVE_INFINITY,maxY=Double.NEGATIVE_INFINITY,maxZ=Double.NEGATIVE_INFINITY;
+            for (int vi : cf.verts) {
+                com.threedjava.math.Vec3 p = cutter.vertex(vi).position;
+                if (p.x<minX) minX=p.x; if (p.y<minY) minY=p.y; if (p.z<minZ) minZ=p.z;
+                if (p.x>maxX) maxX=p.x; if (p.y>maxY) maxY=p.y; if (p.z>maxZ) maxZ=p.z;
+            }
+            double eps = 1e-6;
+            planeBounds.add(new double[]{minX-eps,minY-eps,minZ-eps,maxX+eps,maxY+eps,maxZ+eps});
         }
         java.util.List<int[]> faces = new java.util.ArrayList<>();
         for (Face f : mesh.faces()) faces.add(f.verts.clone());
-        for (com.threedjava.math.Vec3[] plane : planes) {
+        for (int pi = 0; pi < planes.size(); pi++) {
             if (faces.size() > maxFaces) break;
-            java.util.List<int[]> next = new java.util.ArrayList<>(faces.size() + 8);
+            java.util.List<int[]> next = new java.util.ArrayList<>(faces.size() + 4);
+            com.threedjava.math.Vec3[] plane = planes.get(pi);
+            double[] bb = planeBounds.get(pi);
             com.threedjava.math.Vec3 p0 = plane[0];
             com.threedjava.math.Vec3 n = plane[1];
             for (int[] v : faces) {
                 if (v == null || v.length < 3) continue;
+                // AABB overlap check (skip planes far away)
+                double fminX=Double.POSITIVE_INFINITY,fminY=Double.POSITIVE_INFINITY,fminZ=Double.POSITIVE_INFINITY;
+                double fmaxX=Double.NEGATIVE_INFINITY,fmaxY=Double.NEGATIVE_INFINITY,fmaxZ=Double.NEGATIVE_INFINITY;
+                for (int vi : v) { com.threedjava.math.Vec3 p=mesh.vertex(vi).position; if(p.x<fminX)fminX=p.x; if(p.y<fminY)fminY=p.y; if(p.z<fminZ)fminZ=p.z; if(p.x>fmaxX)fmaxX=p.x; if(p.y>fmaxY)fmaxY=p.y; if(p.z>fmaxZ)fmaxZ=p.z; }
+                if (fmaxX < bb[0] || fminX > bb[3] || fmaxY < bb[1] || fminY > bb[4] || fmaxZ < bb[2] || fminZ > bb[5]) { next.add(v); continue; }
                 double[] d = new double[v.length];
                 boolean hasPos=false, hasNeg=false;
                 for (int i=0;i<v.length;i++) { d[i] = n.dot(mesh.vertex(v[i]).position.sub(p0)); if (d[i]>1e-6) hasPos=true; if (d[i]<-1e-6) hasNeg=true; }
@@ -741,10 +758,10 @@ public final class MeshOps {
                         double t = da / (da - db);
                         com.threedjava.math.Vec3 pa = mesh.vertex(a).position;
                         com.threedjava.math.Vec3 pb = mesh.vertex(b).position;
-                        com.threedjava.math.Vec3 pi = pa.add(pb.sub(pa).mul(t));
-                        int vi = mesh.addVertex(pi.x, pi.y, pi.z);
-                        outPos.add(vi);
-                        outNeg.add(vi);
+                        com.threedjava.math.Vec3 ip = pa.add(pb.sub(pa).mul(t));
+                        int newVi = mesh.addVertex(ip.x, ip.y, ip.z);
+                        outPos.add(newVi);
+                        outNeg.add(newVi);
                     }
                 }
                 if (outPos.size() >= 3) next.add(outPos.stream().mapToInt(Integer::intValue).toArray());
