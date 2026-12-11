@@ -704,6 +704,68 @@ public final class MeshOps {
         mesh.rebuild();
     }
 
+    private static void splitMeshByPlanes(Mesh mesh, Mesh cutter, int maxFaces) {
+        if (mesh == null || cutter == null) return;
+        mesh.rebuild(); cutter.rebuild();
+        // collect cutter planes (point, normal)
+        java.util.ArrayList<com.threedjava.math.Vec3[]> planes = new java.util.ArrayList<>();
+        for (Face cf : cutter.faces()) {
+            if (cf.verts == null || cf.verts.length < 3) continue;
+            com.threedjava.math.Vec3 p0 = cutter.vertex(cf.verts[0]).position;
+            com.threedjava.math.Vec3 n = cf.normal;
+            if (n == null || n.length() < 1e-9) continue;
+            planes.add(new com.threedjava.math.Vec3[]{p0, n.normalized()});
+        }
+        java.util.List<int[]> faces = new java.util.ArrayList<>();
+        for (Face f : mesh.faces()) faces.add(f.verts.clone());
+        for (com.threedjava.math.Vec3[] plane : planes) {
+            if (faces.size() > maxFaces) break;
+            java.util.List<int[]> next = new java.util.ArrayList<>(faces.size() + 8);
+            com.threedjava.math.Vec3 p0 = plane[0];
+            com.threedjava.math.Vec3 n = plane[1];
+            for (int[] v : faces) {
+                if (v == null || v.length < 3) continue;
+                double[] d = new double[v.length];
+                boolean hasPos=false, hasNeg=false;
+                for (int i=0;i<v.length;i++) { d[i] = n.dot(mesh.vertex(v[i]).position.sub(p0)); if (d[i]>1e-6) hasPos=true; if (d[i]<-1e-6) hasNeg=true; }
+                if (!(hasPos && hasNeg)) { next.add(v); continue; }
+                java.util.ArrayList<Integer> outPos = new java.util.ArrayList<>();
+                java.util.ArrayList<Integer> outNeg = new java.util.ArrayList<>();
+                for (int i=0;i<v.length;i++) {
+                    int a = v[i], b = v[(i+1)%v.length];
+                    double da=d[i], db=d[(i+1)%v.length];
+                    boolean aPos = da >= -1e-6, aNeg = da <= 1e-6;
+                    if (aPos) outPos.add(a);
+                    if (aNeg) outNeg.add(a);
+                    if ((da > 1e-6 && db < -1e-6) || (da < -1e-6 && db > 1e-6)) {
+                        double t = da / (da - db);
+                        com.threedjava.math.Vec3 pa = mesh.vertex(a).position;
+                        com.threedjava.math.Vec3 pb = mesh.vertex(b).position;
+                        com.threedjava.math.Vec3 pi = pa.add(pb.sub(pa).mul(t));
+                        int vi = mesh.addVertex(pi.x, pi.y, pi.z);
+                        outPos.add(vi);
+                        outNeg.add(vi);
+                    }
+                }
+                if (outPos.size() >= 3) next.add(outPos.stream().mapToInt(Integer::intValue).toArray());
+                if (outNeg.size() >= 3) next.add(outNeg.stream().mapToInt(Integer::intValue).toArray());
+                if (outPos.size() < 3 && outNeg.size() < 3) next.add(v);
+            }
+            faces = next;
+        }
+        mesh.clearFaces();
+        for (int[] f : faces) {
+            if (f == null || f.length < 3) continue;
+            boolean bad=false; for(int i=0;i<f.length;i++) for(int j=i+1;j<f.length;j++) if(f[i]==f[j]) { bad=true; break; }
+            if (!bad) {
+                try { mesh.addFace(f); } catch (Exception ignored) {}
+            }
+        }
+        mergeVerticesByDistance(mesh, 1e-6);
+        cleanDegenerate(mesh);
+        mesh.rebuild();
+    }
+
     public enum BooleanOp { UNION, DIFFERENCE, INTERSECT }
 
     /** Naive boolean MVP (centroid classification, closed meshes). Not a full CSG kernel. */
@@ -714,6 +776,13 @@ public final class MeshOps {
         if (ta.faceCount() == 0) return op == BooleanOp.UNION ? tb : ta.copy();
         if (tb.faceCount() == 0) return ta.copy();
         triangulate(ta); triangulate(tb);
+        // MVP face-split pass: split faces by the other mesh's planes for better classification
+        int maxFaces = 4000;
+        if (ta.faceCount() * tb.faceCount() <= 20000) {
+            splitMeshByPlanes(ta, tb, maxFaces);
+            splitMeshByPlanes(tb, ta, maxFaces);
+            triangulate(ta); triangulate(tb);
+        }
         Mesh out = new Mesh();
         java.util.function.BiConsumer<Mesh,Boolean> appendA = (src, invert) -> {
             for (Face f : src.faces()) {
