@@ -1464,25 +1464,30 @@ public final class MainFrame extends JFrame {
         final com.threedjava.math.Vec3 posBefore = target.transform.position;
         final com.threedjava.math.Vec3 rotBefore = target.transform.rotation;
         final com.threedjava.math.Vec3 sclBefore = target.transform.scale;
+        final com.threedjava.mesh.Mesh after = merged.copy();
         commandStack.execute(new com.threedjava.edit.Command() {
             private boolean first = true;
             @Override public void execute() {
                 if (first) { first = false;
-                    target.mesh = merged.copy();
+                    target.mesh = after.copy();
                     target.transform.position = new com.threedjava.math.Vec3(0,0,0);
                     target.transform.rotation = new com.threedjava.math.Vec3(0,0,0);
                     target.transform.scale = new com.threedjava.math.Vec3(1,1,1);
                     for (SceneObject o : others) scene.remove(o);
                     return;
                 }
-                // redo not fully supported for this compound; keep simple
-                target.mesh = merged.copy();
-                for (SceneObject o : others) scene.remove(o);
+                target.mesh = after.copy();
+                target.transform.position = new com.threedjava.math.Vec3(0,0,0);
+                target.transform.rotation = new com.threedjava.math.Vec3(0,0,0);
+                target.transform.scale = new com.threedjava.math.Vec3(1,1,1);
+                for (SceneObject o : others) if (scene.objects().contains(o)) scene.remove(o);
+                refreshOutliner(); viewportPanel.repaint();
             }
             @Override public void undo() {
                 target.mesh = before.copy();
                 target.transform.position = posBefore; target.transform.rotation = rotBefore; target.transform.scale = sclBefore;
                 for (SceneObject o : others) if (!scene.objects().contains(o)) scene.add(o);
+                refreshOutliner(); viewportPanel.repaint();
             }
             @Override public String name() { return "Join"; }
         });
