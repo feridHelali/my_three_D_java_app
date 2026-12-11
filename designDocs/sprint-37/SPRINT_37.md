@@ -113,3 +113,8 @@ Sprints 1-36 delivered a capable wireframe mesh editor (primitives, edit mode, m
 - Add "Frame Selected" shortcut (`.` / Numpad .) and `Shift+C` cursor-to-origin in viewport.
 - Object-mode delete confirmation option / undo naming polish.
 - More SelfTest coverage for new command flows (duplicate+grab cancel safety, axis toggle state).
+
+### S37.1/S37.4 follow-up (continued)
+- [x] Numeric input during transform/slide now refreshes status bar live (onChange on key typed/backspace).
+- [x] `Shift+Tab` toggles snap (in addition to Shift+S) and refreshes status.
+- [x] `Home` frames all; `Numpad .` (`DECIMAL`) frames selected (in addition to `.` / `F` behavior).

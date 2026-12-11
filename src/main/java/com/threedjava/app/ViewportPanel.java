@@ -251,13 +251,13 @@ public final class ViewportPanel extends JPanel {
                 if ((c >= '0' && c <= '9') || c == '.' || c == '-') {
                     numericInput.append(c);
                     if (sliding && numericInput.length() > 0) {
-                        try { slideFactor = Double.parseDouble(numericInput.toString()); if (slideObject!=null && slideBefore!=null){ slideObject.mesh = slideBefore.copy(); final double f=slideFactor; com.threedjava.mesh.MeshOps.edgeSlideSelected(slideObject.mesh, f); slideObject.mesh.rebuild(); repaint(); onChange.run(); } } catch (Exception ignored) {}
+                        try { slideFactor = Double.parseDouble(numericInput.toString()); if (slideObject!=null && slideBefore!=null){ slideObject.mesh = slideBefore.copy(); final double f=slideFactor; com.threedjava.mesh.MeshOps.edgeSlideSelected(slideObject.mesh, f); slideObject.mesh.rebuild(); repaint(); onChange.run(); } } catch (Exception ignored) { repaint(); onChange.run(); }
                     } else {
-                        repaint();
+                        repaint(); onChange.run();
                     }
                 } else if (c == '\b') {
                     if (numericInput.length() > 0) numericInput.setLength(numericInput.length()-1);
-                    repaint();
+                    repaint(); onChange.run();
                 } else if (c == '\n' || c == '\r') {
                     if (sliding) {
                         if (numericInput.length() > 0) { try { slideFactor = Double.parseDouble(numericInput.toString()); } catch (Exception ignored) {} }
@@ -287,7 +287,8 @@ public final class ViewportPanel extends JPanel {
         bind(root, "Y", () -> setAxisKey(Axis.Y));
         bind(root, "Z", () -> setAxisKey(Axis.Z));
         // snap toggle
-        bind(root, "shift S", () -> { snapBase = !snapBase; });
+        bind(root, "shift S", () -> { snapBase = !snapBase; repaint(); onChange.run(); });
+        bind(root, "shift TAB", () -> { snapBase = !snapBase; repaint(); onChange.run(); });
         // confirm/cancel
         bind(root, "ENTER", () -> {
             if (sliding) {
@@ -315,7 +316,9 @@ public final class ViewportPanel extends JPanel {
         bind(root, "2", () -> { scene.setEditMode(com.threedjava.scene.EditMode.EDIT); scene.setElementMode(com.threedjava.scene.ElementMode.EDGE); repaint(); onChange.run(); });
         bind(root, "3", () -> { scene.setEditMode(com.threedjava.scene.EditMode.EDIT); scene.setElementMode(com.threedjava.scene.ElementMode.FACE); repaint(); onChange.run(); });
         bind(root, "F", () -> frameAll());
+        bind(root, "HOME", () -> frameAll());
         bind(root, "PERIOD", () -> frameSelected());
+        bind(root, "DECIMAL", () -> frameSelected());
         bind(root, "shift C", () -> { scene.cursor().cursorToOrigin(); repaint(); onChange.run(); });
         bind(root, "DELETE", () -> deleteSelected());
         bind(root, "BACK_SPACE", () -> deleteSelected());
