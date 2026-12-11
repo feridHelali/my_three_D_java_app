@@ -56,5 +56,5 @@ public final class SceneObject {
         return world;
     }
 
-    @Override public String toString() { return name + " (#" + id + ")"; }
+    @Override public String toString() { return (visible ? "" : "[H] ") + name + " (#" + id + ")"; }
 }
