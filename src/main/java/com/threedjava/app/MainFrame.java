@@ -2616,6 +2616,8 @@ public final class MainFrame extends JFrame {
             objNode.add(new javax.swing.tree.DefaultMutableTreeNode("Vertices: " + o.mesh.vertexCount()));
             objNode.add(new javax.swing.tree.DefaultMutableTreeNode("Edges: " + o.mesh.edgeCount()));
             objNode.add(new javax.swing.tree.DefaultMutableTreeNode("Faces: " + o.mesh.faceCount()));
+            int keys = timelinePanel.animation.tracks().get(o.name) == null ? 0 : timelinePanel.animation.tracks().get(o.name).size();
+            if (keys > 0) objNode.add(new javax.swing.tree.DefaultMutableTreeNode("Keyframes: " + keys));
             outlinerRoot.add(objNode);
         }
         outlinerTreeModel.reload();
