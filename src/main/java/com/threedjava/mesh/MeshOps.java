@@ -1451,12 +1451,17 @@ public final class MeshOps {
     public static void bevelFace(Mesh mesh, int faceIndex, double amount, double height) {
         mesh.rebuild();
         if (faceIndex < 0 || faceIndex >= mesh.faceCount()) return;
+        if (Double.isNaN(amount) || Double.isNaN(height) || Double.isInfinite(amount) || Double.isInfinite(height)) return;
+        amount = Math.max(0.0, Math.min(0.49, amount));
+        if (amount <= 1e-9 && Math.abs(height) <= 1e-9) return;
         Face f = mesh.face(faceIndex);
         int[] orig = f.verts.clone();
         int n = orig.length;
         if (n < 3) return;
         Vec3 center = f.center;
-        Vec3 offset = f.normal.mul(height);
+        Vec3 normal = f.normal == null ? new Vec3(0,0,1) : f.normal;
+        if (normal.length() < 1e-9) normal = new Vec3(0,0,1);
+        Vec3 offset = normal.mul(height);
         int[] inner = new int[n];
         for (int i = 0; i < n; i++) {
             Vec3 p = mesh.vertex(orig[i]).position;
@@ -1557,6 +1562,9 @@ public final class MeshOps {
     public static int knifePlane(Mesh mesh, Vec3 planePoint, Vec3 planeNormal) { return knifePlane(mesh, planePoint, planeNormal, false); }
 
     public static int knifePlane(Mesh mesh, Vec3 planePoint, Vec3 planeNormal, boolean selectedOnly) {
+        if (mesh == null || planePoint == null || planeNormal == null) return 0;
+        if (planeNormal.length() < 1e-9 || Double.isNaN(planeNormal.x) || Double.isNaN(planeNormal.y) || Double.isNaN(planeNormal.z)) return 0;
+        if (Double.isNaN(planePoint.x) || Double.isNaN(planePoint.y) || Double.isNaN(planePoint.z)) return 0;
         mesh.rebuild();
         Vec3 n = planeNormal.normalized();
         java.util.List<int[]> newFaces = new java.util.ArrayList<>();

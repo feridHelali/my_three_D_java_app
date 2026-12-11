@@ -282,6 +282,18 @@ public final class SelfTest {
             check(texObj.material.texture.getWidth() == 2 && texObj.material.texture.getHeight() == 2, "glTF embedded texture size");
             java.nio.file.Files.deleteIfExists(gtp);
 
+        // S34 robustness guards
+        com.threedjava.mesh.Mesh bm = com.threedjava.mesh.PrimitiveFactory.cube(1);
+        int bv = bm.vertexCount(); int bf = bm.faceCount();
+        com.threedjava.mesh.MeshOps.bevelFace(bm, 0, Double.NaN, 0.1);
+        check(bm.vertexCount() == bv && bm.faceCount() == bf, "bevel ignores NaN amount");
+        com.threedjava.mesh.MeshOps.bevelFace(bm, 0, 0.1, Double.POSITIVE_INFINITY);
+        check(bm.vertexCount() == bv && bm.faceCount() == bf, "bevel ignores infinite height");
+        com.threedjava.mesh.Mesh km = com.threedjava.mesh.PrimitiveFactory.cube(1);
+        int kf = km.faceCount();
+        int cuts = com.threedjava.mesh.MeshOps.knifePlane(km, new com.threedjava.math.Vec3(0,0,0), new com.threedjava.math.Vec3(0,0,0));
+        check(cuts == 0 && km.faceCount() == kf, "knife ignores zero normal");
+
             // MTL read
             java.nio.file.Path mtlp = java.nio.file.Files.createTempFile("tdj", ".mtl");
             java.nio.file.Files.writeString(mtlp, "newmtl m1\nKd 0.1 0.2 0.3\nmap_Kd tex.png\n");
