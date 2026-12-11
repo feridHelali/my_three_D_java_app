@@ -865,6 +865,23 @@ public final class SelfTest {
         stack.undo();
         check(approx(scene.active().transform.position.x, 0.0, 1e-9), "mcp transform_object undo restores position");
         check(!anim.hasTrack("Cube") || anim.tracks().get("Cube").stream().noneMatch(k -> k.frame == 12), "mcp transform_object undo removes autokey");
+
+        // duplicate/delete/rename undoable
+        scene.setAutoKey(false);
+        mcp.handle("{\"jsonrpc\":\"2.0\",\"id\":8,\"method\":\"tools/call\",\"params\":{\"name\":\"duplicate_object\",\"arguments\":{\"object\":\"Cube\"}}}");
+        check(scene.objects().size() == 2, "mcp duplicate_object creates object");
+        stack.undo();
+        check(scene.objects().size() == 1, "mcp duplicate_object undo removes copy");
+
+        mcp.handle("{\"jsonrpc\":\"2.0\",\"id\":9,\"method\":\"tools/call\",\"params\":{\"name\":\"rename_object\",\"arguments\":{\"object\":\"Cube\",\"name\":\"Box\"}}}");
+        check("Box".equals(scene.active().name) || scene.objects().stream().anyMatch(o -> "Box".equals(o.name)), "mcp rename_object renames");
+        stack.undo();
+        check(scene.objects().stream().anyMatch(o -> "Cube".equals(o.name)), "mcp rename_object undo restores name");
+
+        mcp.handle("{\"jsonrpc\":\"2.0\",\"id\":10,\"method\":\"tools/call\",\"params\":{\"name\":\"delete_object\",\"arguments\":{\"object\":\"Cube\"}}}");
+        check(scene.objects().isEmpty(), "mcp delete_object removes");
+        stack.undo();
+        check(scene.objects().size() == 1 && "Cube".equals(scene.objects().get(0).name), "mcp delete_object undo restores");
     }
 
     private static void testToolbarIcons() {

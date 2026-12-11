@@ -379,9 +379,32 @@ public final class McpServer {
                 case "set_edit_mode" -> { scene.setEditMode("EDIT".equalsIgnoreCase(a.getString("mode","OBJECT")) ? com.threedjava.scene.EditMode.EDIT : com.threedjava.scene.EditMode.OBJECT); yield textContent("ok " + scene.editMode()); }
                 case "set_element_mode" -> { scene.setElementMode(com.threedjava.scene.ElementMode.valueOf(a.getString("mode","VERTEX").toUpperCase())); yield textContent("ok " + scene.elementMode()); }
                 case "select_element" -> { SceneObject o = find(a.getString("object","")); if (o==null) yield toolError("object not found"); for (com.threedjava.mesh.Vertex v:o.mesh.vertices()) v.selected=false; for (com.threedjava.mesh.Edge e:o.mesh.edges()) e.selected=false; for (com.threedjava.mesh.Face f:o.mesh.faces()) f.selected=false; String t=a.getString("type","vertex"); int idx=(int)a.getNumber("index",0); if ("vertex".equals(t) && idx < o.mesh.vertexCount()) o.mesh.vertex(idx).selected=true; else if ("edge".equals(t)) { for (com.threedjava.mesh.Edge e:o.mesh.edges()) if (e.id==idx) e.selected=true; } else if ("face".equals(t) && idx < o.mesh.faceCount()) o.mesh.face(idx).selected=true; yield textContent("ok"); }
-                case "duplicate_object" -> { SceneObject o = find(a.getString("object","")); SceneObject c = scene.duplicate(o); yield c==null?toolError("object not found"):textContent("duplicated " + c.name); }
-                case "delete_object" -> { SceneObject o = find(a.getString("object","")); if (o!=null) scene.remove(o); yield textContent("ok"); }
-                case "rename_object" -> { SceneObject o = find(a.getString("object","")); if (o==null) yield toolError("object not found"); String nn=a.getString("name","").trim(); if(nn.isEmpty()) yield toolError("name required"); o.name=nn; yield textContent("ok " + o.name); }
+                case "duplicate_object" -> {
+                    SceneObject o = find(a.getString("object","")); if (o==null) yield toolError("object not found");
+                    com.threedjava.edit.DuplicateObjectCommand cmd = new com.threedjava.edit.DuplicateObjectCommand(scene, o);
+                    execCommand(cmd);
+                    SceneObject c = cmd.created();
+                    onChange.run();
+                    yield c==null?toolError("duplicate failed"):textContent("duplicated " + c.name);
+                }
+                case "delete_object" -> {
+                    SceneObject o = find(a.getString("object","")); if (o==null) yield toolError("object not found");
+                    execCommand(new com.threedjava.edit.RemoveObjectCommand(scene, o));
+                    onChange.run();
+                    yield textContent("ok");
+                }
+                case "rename_object" -> {
+                    SceneObject o = find(a.getString("object","")); if (o==null) yield toolError("object not found");
+                    String nn=a.getString("name","").trim(); if(nn.isEmpty()) yield toolError("name required");
+                    final String oldName = o.name; final String newName = nn;
+                    execCommand(new com.threedjava.edit.Command() {
+                        public void execute(){ o.name = newName; }
+                        public void undo(){ o.name = oldName; }
+                        public String name(){ return "Rename " + oldName; }
+                    });
+                    onChange.run();
+                    yield textContent("ok " + o.name);
+                }
                 case "join_selected" -> {
                     java.util.List<SceneObject> sel = scene.selectedObjects();
                     if (sel.size() < 2) yield toolError("select at least 2 objects");
