@@ -372,7 +372,7 @@ public final class ViewportPanel extends JPanel {
         bind(root, "K", () -> { if (transforming != null || sliding) return; knifeMode = !knifeMode; knifeDragging = false; knifeAxis = null; repaint(); onChange.run(); });
         bind(root, "I", () -> insetSelectedFaces());
         bind(root, "ctrl R", () -> { if (transforming != null || sliding) return; loopCutSelectedEdge(); });
-        bind(root, "A", () -> toggleSelectAll());
+        bind(root, "A", () -> { if (transforming != null || sliding) return; toggleSelectAll(); });
         bind(root, "alt A", () -> { scene.clearSelection(); repaint(); onChange.run(); });
         bind(root, "M", () -> mergeSelectedVerticesMenu());
         bind(root, "P", () -> separateMenu());
