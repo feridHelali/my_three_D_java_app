@@ -2417,7 +2417,8 @@ public final class MainFrame extends JFrame {
         String hint = viewportPanel.statusHint();
         String pe = scene.proportionalEdit() ? "ON(r=" + scene.proportionalRadius() + ")" : "OFF";
         String ak = scene.autoKey() ? "ON" : "OFF";
-        statusBar.setText("Mode: " + mode + em + " | Orient: " + scene.orientation().label() + " | Pivot: " + scene.pivot() + " | PE: " + pe + " | AutoKey: " + ak + " | Active: " + name + " | Snap: " + snap + " | Wire: " + overlay + " | " + hint);
+        int selCount = scene.selectedObjects().size();
+        statusBar.setText("Mode: " + mode + em + " | Orient: " + scene.orientation().label() + " | Pivot: " + scene.pivot() + " | PE: " + pe + " | AutoKey: " + ak + " | Active: " + name + " | Sel: " + selCount + " | Snap: " + snap + " | Wire: " + overlay + " | " + hint);
         syncViewportHeader();
     }
 
