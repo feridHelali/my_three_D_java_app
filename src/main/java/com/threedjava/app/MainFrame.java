@@ -1498,46 +1498,53 @@ public final class MainFrame extends JFrame {
         SceneObject obj = scene.active();
         if (obj == null) return;
         final com.threedjava.mesh.Mesh before = obj.mesh.copy();
-        java.util.List<com.threedjava.mesh.Mesh> parts = com.threedjava.mesh.MeshOps.separateLooseParts(obj.mesh);
-        if (parts.size() <= 1) { obj.mesh = before; return; }
-        obj.mesh = parts.get(0);
+        java.util.List<com.threedjava.mesh.Mesh> parts = com.threedjava.mesh.MeshOps.separateLooseParts(obj.mesh.copy());
+        if (parts.size() <= 1) return;
+        final java.util.List<com.threedjava.mesh.Mesh> finalParts = parts;
         final java.util.List<SceneObject> added = new java.util.ArrayList<>();
-        for (int i=1;i<parts.size();i++) added.add(scene.addMesh(obj.name + "_part" + i, parts.get(i)));
-        final com.threedjava.mesh.Mesh afterMain = obj.mesh.copy();
         commandStack.execute(new com.threedjava.edit.Command() {
-            private boolean first=true;
-            @Override public void execute() { if(first){first=false; return;} obj.mesh=afterMain.copy(); for(SceneObject o:added) if(!scene.objects().contains(o)) scene.add(o); refreshOutliner(); viewportPanel.repaint(); }
-            @Override public void undo() { obj.mesh=before.copy(); for(SceneObject o:added) scene.remove(o); refreshOutliner(); viewportPanel.repaint(); }
+            @Override public void execute() {
+                obj.mesh = finalParts.get(0).copy(); obj.mesh.rebuild();
+                if (added.isEmpty()) {
+                    for (int i=1;i<finalParts.size();i++) added.add(scene.addMesh(obj.name + "_part" + i, finalParts.get(i).copy()));
+                } else {
+                    for (SceneObject o : added) if (!scene.objects().contains(o)) scene.add(o);
+                }
+                refreshOutliner(); viewportPanel.repaint();
+            }
+            @Override public void undo() {
+                for (SceneObject o : added) scene.remove(o);
+                obj.mesh = before.copy(); obj.mesh.rebuild();
+                refreshOutliner(); viewportPanel.repaint();
+            }
             @Override public String name() { return "Separate Loose Parts"; }
         });
-        refreshOutliner(); viewportPanel.repaint();
     }
 
     private void separateSelected() {
         SceneObject obj = scene.active();
         if (obj == null) return;
         final com.threedjava.mesh.Mesh before = obj.mesh.copy();
-        com.threedjava.mesh.Mesh part = MeshOps.separateSelectedFaces(obj.mesh);
-        if (part.faceCount() == 0) { obj.mesh = before; return; }
-        SceneObject added = scene.addMesh(obj.name + "_part", part);
-        final com.threedjava.mesh.Mesh afterSrc = obj.mesh.copy();
+        com.threedjava.mesh.Mesh probe = obj.mesh.copy();
+        com.threedjava.mesh.Mesh part = MeshOps.separateSelectedFaces(probe);
+        if (part.faceCount() == 0) return;
+        final com.threedjava.mesh.Mesh afterSrc = probe.copy();
         final com.threedjava.mesh.Mesh afterPart = part.copy();
-        // register undo as a command that swaps states
+        final SceneObject[] added = new SceneObject[1];
         commandStack.execute(new com.threedjava.edit.Command() {
-            private boolean first = true;
             @Override public void execute() {
-                if (first) { first = false; return; } // already applied
-                obj.mesh = afterSrc.copy();
-                if (!scene.objects().contains(added)) scene.add(added);
-                added.mesh = afterPart.copy();
+                obj.mesh = afterSrc.copy(); obj.mesh.rebuild();
+                if (added[0] == null) added[0] = scene.addMesh(obj.name + "_part", afterPart.copy());
+                else { added[0].mesh = afterPart.copy(); if (!scene.objects().contains(added[0])) scene.add(added[0]); }
+                refreshOutliner(); viewportPanel.repaint();
             }
             @Override public void undo() {
-                obj.mesh = before.copy();
-                scene.remove(added);
+                if (added[0] != null) scene.remove(added[0]);
+                obj.mesh = before.copy(); obj.mesh.rebuild();
+                refreshOutliner(); viewportPanel.repaint();
             }
             @Override public String name() { return "Separate"; }
         });
-        refreshOutliner(); viewportPanel.repaint();
     }
 
     private void deleteSelected() {
