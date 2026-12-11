@@ -1350,6 +1350,7 @@ public final class MainFrame extends JFrame {
         if (a == null || b == null) { JOptionPane.showMessageDialog(this, "Select active object (A) and one other object (B)."); return; }
         final SceneObject aa=a, bb=b;
         final com.threedjava.mesh.Mesh before = a.mesh.copy();
+        final com.threedjava.scene.Transform beforeT = a.transform.copy();
         commandStack.execute(new com.threedjava.edit.Command() {
             public String name(){ return "Boolean " + op; }
             public void execute() {
@@ -1367,7 +1368,7 @@ public final class MainFrame extends JFrame {
                     JOptionPane.showMessageDialog(MainFrame.this, "Boolean failed: " + ex.getMessage());
                 }
             }
-            public void undo() { aa.mesh = before.copy(); aa.mesh.rebuild(); refreshOutliner(); viewportPanel.repaint(); }
+            public void undo() { aa.mesh = before.copy(); aa.transform.copyFrom(beforeT); aa.mesh.rebuild(); refreshOutliner(); viewportPanel.repaint(); }
         });
     }
 
