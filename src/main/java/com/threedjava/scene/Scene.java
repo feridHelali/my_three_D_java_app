@@ -63,8 +63,12 @@ public final class Scene {
     }
 
     public void remove(SceneObject obj) {
+        if (obj != null) obj.selected = false;
         objects.remove(obj);
-        if (active == obj) active = objects.isEmpty() ? null : objects.get(0);
+        if (active == obj) {
+            active = objects.isEmpty() ? null : objects.get(0);
+            if (active != null) active.selected = true;
+        }
     }
 
     public void setActive(SceneObject obj) { this.active = obj; }
