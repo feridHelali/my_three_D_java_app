@@ -64,6 +64,7 @@ public final class MainFrame extends JFrame {
     private javax.swing.JLabel propTex = new javax.swing.JLabel("Texture: -");
     private javax.swing.JLabel propShade = new javax.swing.JLabel("Shading: -");
     private javax.swing.JLabel propMods = new javax.swing.JLabel("Modifiers: -");
+    private javax.swing.JLabel propTransform = new javax.swing.JLabel("Transform: -");
     private final javax.swing.DefaultListModel<String> modifierListModel = new javax.swing.DefaultListModel<>();
     private Runnable refreshModifierList = () -> {};
 
@@ -2375,7 +2376,7 @@ public final class MainFrame extends JFrame {
         javax.swing.JPanel p = new javax.swing.JPanel();
         p.setLayout(new javax.swing.BoxLayout(p, javax.swing.BoxLayout.Y_AXIS));
         p.setBorder(BorderFactory.createTitledBorder("Properties"));
-        p.add(propName); p.add(propVerts); p.add(propMat); p.add(propTex); p.add(propShade); p.add(propMods);
+        p.add(propName); p.add(propTransform); p.add(propVerts); p.add(propMat); p.add(propTex); p.add(propShade); p.add(propMods);
         javax.swing.JButton colorBtn = new javax.swing.JButton("Set Material Color");
         colorBtn.addActionListener(e -> {
             SceneObject o = scene.active(); if (o == null) return;
@@ -2449,8 +2450,13 @@ public final class MainFrame extends JFrame {
 
     private void refreshProps() {
         SceneObject o = scene.active();
-        if (o == null) { propName.setText("Name: -"); propVerts.setText("Verts: -"); propMat.setText("Material: -"); propTex.setText("Texture: -"); propShade.setText("Shading: -"); propMods.setText("Modifiers: -"); refreshModifierList.run(); return; }
+        if (o == null) { propName.setText("Name: -"); propTransform.setText("Transform: -"); propVerts.setText("Verts: -"); propMat.setText("Material: -"); propTex.setText("Texture: -"); propShade.setText("Shading: -"); propMods.setText("Modifiers: -"); refreshModifierList.run(); return; }
         propName.setText("Name: " + o.name);
+        propTransform.setText(String.format(java.util.Locale.ROOT,
+                "Loc: %.2f %.2f %.2f  Rot: %.2f %.2f %.2f  Scl: %.2f %.2f %.2f",
+                o.transform.position.x, o.transform.position.y, o.transform.position.z,
+                o.transform.rotation.x, o.transform.rotation.y, o.transform.rotation.z,
+                o.transform.scale.x, o.transform.scale.y, o.transform.scale.z));
         propVerts.setText("V:" + o.mesh.vertexCount() + " E:" + o.mesh.edgeCount() + " F:" + o.mesh.faceCount());
         com.threedjava.math.Vec3 a = o.material.albedo;
         propMat.setText(String.format("Material RGB: %.2f %.2f %.2f  M:%.2f R:%.2f", a.x, a.y, a.z, o.material.metallic, o.material.roughness));
