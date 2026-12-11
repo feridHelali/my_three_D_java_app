@@ -688,8 +688,36 @@ public final class McpServer {
                 }
                 case "add_two_atoms" -> { com.threedjava.animation.Atom.twoAtoms(scene); onChange.run(); yield textContent("added two atoms + animated electrons (12 each)"); }
                 case "new_scene" -> { scene.clear(); animation.clear(); solarBodies.clear(); onSolarBodies.accept(solarBodies); onChange.run(); yield textContent("new scene"); }
-                case "set_material" -> { SceneObject o = find(a.getString("object","")); if (o==null) yield toolError("object not found"); if (a.get("r") instanceof Json.Num n) o.material.albedo = new com.threedjava.math.Vec3(n.value(), o.material.albedo.y, o.material.albedo.z); if (a.get("g") instanceof Json.Num n) o.material.albedo = new com.threedjava.math.Vec3(o.material.albedo.x, n.value(), o.material.albedo.z); if (a.get("b") instanceof Json.Num n) o.material.albedo = new com.threedjava.math.Vec3(o.material.albedo.x, o.material.albedo.y, n.value()); if (a.get("metallic") instanceof Json.Num n) o.material.metallic = n.value(); if (a.get("roughness") instanceof Json.Num n) o.material.roughness = n.value(); onChange.run(); yield textContent("ok"); }
-                case "set_texture" -> { SceneObject o = find(a.getString("object","")); if (o==null) yield toolError("object not found"); String tp=a.getString("path",""); java.awt.image.BufferedImage img = javax.imageio.ImageIO.read(new java.io.File(tp)); if (img==null) yield toolError("could not read image: "+tp); o.material.texture = img; o.material.texturePath = tp; onChange.run(); yield textContent("ok"); }
+                case "set_material" -> {
+                    SceneObject o = find(a.getString("object","")); if (o==null) yield toolError("object not found");
+                    final com.threedjava.math.Vec3 oldAlbedo = o.material.albedo;
+                    final double oldMet = o.material.metallic, oldRough = o.material.roughness;
+                    com.threedjava.math.Vec3 albedo = oldAlbedo;
+                    if (a.get("r") instanceof Json.Num n) albedo = new com.threedjava.math.Vec3(n.value(), albedo.y, albedo.z);
+                    if (a.get("g") instanceof Json.Num n) albedo = new com.threedjava.math.Vec3(albedo.x, n.value(), albedo.z);
+                    if (a.get("b") instanceof Json.Num n) albedo = new com.threedjava.math.Vec3(albedo.x, albedo.y, n.value());
+                    final com.threedjava.math.Vec3 newAlbedo = albedo;
+                    final double newMet = (a.get("metallic") instanceof Json.Num n) ? n.value() : oldMet;
+                    final double newRough = (a.get("roughness") instanceof Json.Num n) ? n.value() : oldRough;
+                    execCommand(new com.threedjava.edit.Command() {
+                        public void execute(){ o.material.albedo = newAlbedo; o.material.metallic = newMet; o.material.roughness = newRough; }
+                        public void undo(){ o.material.albedo = oldAlbedo; o.material.metallic = oldMet; o.material.roughness = oldRough; }
+                        public String name(){ return "Set Material"; }
+                    });
+                    onChange.run(); yield textContent("ok");
+                }
+                case "set_texture" -> {
+                    SceneObject o = find(a.getString("object","")); if (o==null) yield toolError("object not found");
+                    String tp=a.getString("path",""); java.awt.image.BufferedImage img = javax.imageio.ImageIO.read(new java.io.File(tp)); if (img==null) yield toolError("could not read image: "+tp);
+                    final java.awt.image.BufferedImage oldTex = o.material.texture; final String oldPath = o.material.texturePath;
+                    final java.awt.image.BufferedImage newTex = img; final String newPath = tp;
+                    execCommand(new com.threedjava.edit.Command() {
+                        public void execute(){ o.material.texture = newTex; o.material.texturePath = newPath; }
+                        public void undo(){ o.material.texture = oldTex; o.material.texturePath = oldPath; }
+                        public String name(){ return "Set Texture"; }
+                    });
+                    onChange.run(); yield textContent("ok");
+                }
                 case "add_modifier" -> { SceneObject o = find(a.getString("object","")); if (o==null) yield toolError("object not found"); String type=a.getString("type","mirror"); switch(type) { case "mirror" -> o.modifiers.add(new com.threedjava.mesh.MirrorModifier(com.threedjava.mesh.Axis.valueOf(a.getString("axis","X").toUpperCase()))); case "subdiv" -> { com.threedjava.mesh.SubdivisionModifier sm=new com.threedjava.mesh.SubdivisionModifier((int)a.getNumber("levels",1)); sm.catmullClark = "catmull".equalsIgnoreCase(a.getString("mode","")); o.modifiers.add(sm);} case "array" -> o.modifiers.add(new com.threedjava.mesh.ArrayModifier((int)a.getNumber("count",3), new com.threedjava.math.Vec3(a.getNumber("dx",2),a.getNumber("dy",0),a.getNumber("dz",0)))); case "bevel" -> o.modifiers.add(new com.threedjava.mesh.BevelModifier(a.getNumber("amount",0.1), a.getNumber("height",0.0))); case "triangulate" -> o.modifiers.add(new com.threedjava.mesh.TriangulateModifier()); case "solidify" -> o.modifiers.add(new com.threedjava.mesh.SolidifyModifier(a.getNumber("thickness",0.1))); case "smooth" -> o.modifiers.add(new com.threedjava.mesh.SmoothModifier((int)a.getNumber("iterations",1), a.getNumber("factor",0.5))); case "weld" -> o.modifiers.add(new com.threedjava.mesh.WeldModifier(a.getNumber("epsilon",0.0001))); case "displace" -> o.modifiers.add(new com.threedjava.mesh.DisplaceModifier(a.getNumber("strength",0.2), a.getNumber("frequency",2.0))); case "decimate" -> o.modifiers.add(new com.threedjava.mesh.DecimateModifier(a.getNumber("ratio",0.5))); default -> { yield toolError("unknown modifier type"); } } onChange.run(); yield textContent("ok"); }
                 case "apply_modifiers" -> { SceneObject o=find(a.getString("object","")); if(o==null) yield toolError("object not found"); o.mesh=o.evaluatedMesh(); o.modifiers.clear(); onChange.run(); yield textContent("ok"); }
                 case "apply_transform" -> {
@@ -783,20 +811,39 @@ public final class McpServer {
                 case "set_object_visible", "set_object_display" -> {
                     SceneObject o = find(a.getString("object",""));
                     if (o==null) yield toolError("object not found");
-                    if (a.get("visible") instanceof Json.Bool b) o.visible = b.value();
-                    if (a.get("showWire") instanceof Json.Bool b) o.showWire = b.value();
+                    final Boolean vis = (a.get("visible") instanceof Json.Bool b) ? b.value() : null;
+                    final Boolean wire = (a.get("showWire") instanceof Json.Bool b) ? b.value() : null;
+                    final boolean oldVis = o.visible, oldWire = o.showWire;
+                    execCommand(new com.threedjava.edit.Command() {
+                        public void execute(){ if (vis!=null) o.visible = vis; if (wire!=null) o.showWire = wire; }
+                        public void undo(){ o.visible = oldVis; o.showWire = oldWire; }
+                        public String name(){ return "Set Object Display"; }
+                    });
+                    onChange.run();
                     yield textContent("ok");
                 }
                 case "unhide_all" -> {
-                    for (SceneObject o : scene.objects()) o.visible = true;
+                    final java.util.List<SceneObject> objs = new java.util.ArrayList<>(scene.objects());
+                    final java.util.List<Boolean> old = new java.util.ArrayList<>();
+                    for (SceneObject o : objs) old.add(o.visible);
+                    execCommand(new com.threedjava.edit.Command() {
+                        public void execute(){ for (SceneObject o : objs) o.visible = true; }
+                        public void undo(){ for (int i=0;i<objs.size();i++) objs.get(i).visible = old.get(i); }
+                        public String name(){ return "Unhide All"; }
+                    });
                     onChange.run();
                     yield textContent("ok");
                 }
                 case "set_shading" -> {
                     SceneObject o = find(a.getString("object",""));
                     if (o==null) yield toolError("object not found");
-                    boolean smooth = !(a.get("smooth") instanceof Json.Bool b) || b.value();
-                    o.smoothShading = smooth;
+                    final boolean smooth = !(a.get("smooth") instanceof Json.Bool b) || b.value();
+                    final boolean oldSmooth = o.smoothShading;
+                    execCommand(new com.threedjava.edit.Command() {
+                        public void execute(){ o.smoothShading = smooth; }
+                        public void undo(){ o.smoothShading = oldSmooth; }
+                        public String name(){ return "Set Shading"; }
+                    });
                     onChange.run();
                     yield textContent("ok smooth=" + smooth);
                 }
