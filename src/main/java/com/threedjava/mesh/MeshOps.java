@@ -525,7 +525,6 @@ public final class MeshOps {
         return true;
     }
 
-    /** Delete selected faces. Returns number deleted. */
     /** Move mesh so given world/local point becomes origin. */
     public static void originToPoint(Mesh mesh, com.threedjava.math.Vec3 point) {
         for (Vertex v : mesh.vertices()) v.position = v.position.sub(point);
@@ -1151,6 +1150,7 @@ public final class MeshOps {
         return removed;
     }
 
+    /** Delete selected faces. Returns number deleted. */
     public static int deleteSelectedFaces(Mesh mesh) {
         mesh.rebuild();
         int before = mesh.faceCount();
