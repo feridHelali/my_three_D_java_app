@@ -707,19 +707,38 @@ public final class McpServer {
                 case "import_obj" -> {
                     java.nio.file.Path objPath = java.nio.file.Path.of(a.getString("path", ""));
                     com.threedjava.mesh.Mesh m = com.threedjava.io.ObjImporter.importMesh(objPath);
-                    SceneObject o = scene.addMesh(a.getString("name", "ImportedOBJ"), m);
                     String base = objPath.getFileName().toString().replaceFirst("\\.[^.]+$", "");
                     com.threedjava.io.MtlImporter.MaterialData md = com.threedjava.io.MtlImporter.readFirst(objPath.resolveSibling(base + ".mtl"));
-                    o.material.albedo = md.kd;
-                    yield textContent("imported " + o.name);
+                    final String importName = a.getString("name", "ImportedOBJ");
+                    final String[] importedName = {importName};
+                    execStateCommand("Import OBJ", () -> {
+                        SceneObject o = scene.addMesh(importName, m.copy());
+                        o.material.albedo = md.kd;
+                        importedName[0] = o.name;
+                    });
+                    onChange.run();
+                    yield textContent("imported " + importedName[0]);
                 }
                 case "export_stl" -> { SceneObject o = find(a.getString("object", "")); if (o == null) o = scene.active(); if (o != null) { com.threedjava.io.StlExporter.export(o.mesh, java.nio.file.Path.of(a.getString("path", "mesh.stl")), o.name); } yield textContent("ok"); }
                 case "export_gltf" -> { SceneObject o = find(a.getString("object", "")); if (o == null) o = scene.active(); if (o != null) { com.threedjava.io.GltfExporter.export(o.mesh, java.nio.file.Path.of(a.getString("path", "mesh.gltf")), o.name); } yield textContent("ok"); }
                 case "export_glb" -> { SceneObject o = find(a.getString("object", "")); if (o == null) o = scene.active(); if (o != null) { com.threedjava.io.GltfExporter.exportGlb(o.mesh, java.nio.file.Path.of(a.getString("path", "mesh.glb")), o.name); } yield textContent("ok"); }
                 case "export_gltf_scene" -> { com.threedjava.io.GltfExporter.exportScene(scene, java.nio.file.Path.of(a.getString("path", "scene.gltf")), a.getString("name", "scene")); yield textContent("ok"); }
                 case "export_glb_scene" -> { com.threedjava.io.GltfExporter.exportSceneGlb(scene, java.nio.file.Path.of(a.getString("path", "scene.glb")), a.getString("name", "scene")); yield textContent("ok"); }
-                case "import_stl" -> { com.threedjava.mesh.Mesh m = com.threedjava.io.StlImporter.importAscii(java.nio.file.Path.of(a.getString("path", ""))); SceneObject o = scene.addMesh(a.getString("name", "ImportedSTL"), m); yield textContent("imported " + o.name); }
-                case "import_gltf" -> { com.threedjava.scene.Scene s2 = com.threedjava.io.GltfImporter.importScene(java.nio.file.Path.of(a.getString("path", "")), a.getString("name", "ImportedGLTF")); SceneObject last=null; for (SceneObject o: s2.objects()) { scene.add(o); last=o; } yield textContent("imported " + (last==null?"(none)":last.name)); }
+                case "import_stl" -> {
+                    com.threedjava.mesh.Mesh m = com.threedjava.io.StlImporter.importAscii(java.nio.file.Path.of(a.getString("path", "")));
+                    final String importName2 = a.getString("name", "ImportedSTL");
+                    final String[] importedName = {importName2};
+                    execStateCommand("Import STL", () -> { SceneObject o = scene.addMesh(importName2, m.copy()); importedName[0] = o.name; });
+                    onChange.run();
+                    yield textContent("imported " + importedName[0]);
+                }
+                case "import_gltf" -> {
+                    com.threedjava.scene.Scene s2 = com.threedjava.io.GltfImporter.importScene(java.nio.file.Path.of(a.getString("path", "")), a.getString("name", "ImportedGLTF"));
+                    final String[] importedName = {"(none)"};
+                    execStateCommand("Import GLTF", () -> { SceneObject last=null; for (SceneObject o: s2.objects()) { SceneObject c = scene.addMesh(o.name, o.mesh.copy()); c.transform.copyFrom(o.transform); c.material = o.material; c.visible=o.visible; c.smoothShading=o.smoothShading; last=c; } importedName[0] = (last==null?"(none)":last.name); });
+                    onChange.run();
+                    yield textContent("imported " + importedName[0]);
+                }
                 case "scene_save" -> { com.threedjava.io.SceneIO.save(scene, animation, java.nio.file.Path.of(a.getString("path", "scene.tdj"))); yield textContent("ok"); }
                 case "scene_load" -> {
                     final java.nio.file.Path scenePath = java.nio.file.Path.of(a.getString("path", "scene.tdj"));
@@ -821,7 +840,7 @@ public final class McpServer {
                     onChange.run();
                     yield textContent("loaded animation " + animPath2.toAbsolutePath());
                 }
-                case "add_two_atoms" -> { com.threedjava.animation.Atom.twoAtoms(scene); onChange.run(); yield textContent("added two atoms + animated electrons (12 each)"); }
+                case "add_two_atoms" -> { execStateCommand("Add Two Atoms", () -> com.threedjava.animation.Atom.twoAtoms(scene)); onChange.run(); yield textContent("added two atoms + animated electrons (12 each)"); }
                 case "new_scene" -> {
                     execStateCommand("New Scene", () -> {
                         scene.clear(); animation.clear(); solarBodies.clear(); onSolarBodies.accept(solarBodies);
@@ -960,7 +979,15 @@ public final class McpServer {
                     };
                     execCommandWithAutoKey(cmd, o); onChange.run(); yield textContent("ok");
                 }
-                case "bake_solar_system" -> { if (solarBodies.isEmpty()) yield toolError("no solar system demo loaded"); int step = (int)a.getNumber("step", Math.max(1, animation.frameCount/120)); for (int f=0; f<=animation.frameCount; f+=step) { com.threedjava.demo.SolarSystemDemo.applyFrame(solarBodies, f, animation.frameCount); for (com.threedjava.demo.SolarSystemDemo.Body b: solarBodies) if (b.object!=null) animation.insertKeyframe(b.object.name, f, b.object.transform); } com.threedjava.demo.SolarSystemDemo.applyFrame(solarBodies, animation.currentFrame, animation.frameCount); onChange.run(); yield textContent("baked solar system step="+step); }
+                case "bake_solar_system" -> {
+                    if (solarBodies.isEmpty()) yield toolError("no solar system demo loaded");
+                    final int step = (int)a.getNumber("step", Math.max(1, animation.frameCount/120));
+                    execStateCommand("Bake Solar System", () -> {
+                        for (int f=0; f<=animation.frameCount; f+=step) { com.threedjava.demo.SolarSystemDemo.applyFrame(solarBodies, f, animation.frameCount); for (com.threedjava.demo.SolarSystemDemo.Body b: solarBodies) if (b.object!=null) animation.insertKeyframe(b.object.name, f, b.object.transform); }
+                        com.threedjava.demo.SolarSystemDemo.applyFrame(solarBodies, animation.currentFrame, animation.frameCount);
+                    });
+                    onChange.run(); yield textContent("baked solar system step="+step);
+                }
                 case "undo" -> { onUndo.run(); onChange.run(); yield textContent("ok undo"); }
                 case "redo" -> { onRedo.run(); onChange.run(); yield textContent("ok redo"); }
                 case "list_capabilities" -> textContent(String.join("\n",
@@ -1031,21 +1058,26 @@ public final class McpServer {
                     yield textContent("ok smooth=" + smooth);
                 }
                 case "add_solar_system" -> {
-                    int frames = (int) a.getNumber("frames", 1200);
+                    final int frames = (int) a.getNumber("frames", 1200);
                     boolean orbits = true;
                     if (a.get("includeOrbits") instanceof Json.Bool bb) orbits = bb.value();
-                    solarBodies = com.threedjava.demo.SolarSystemDemo.create(scene, frames, orbits);
-                    animation.frameCount = frames;
-                    animation.fps = 24;
-                    animation.setCurrentFrame(0);
-                    com.threedjava.demo.SolarSystemDemo.applyFrame(solarBodies, 0, frames);
-                    scene.camera().target = new com.threedjava.math.Vec3(0,0,0);
-                    scene.camera().distance = 40;
-                    scene.camera().yaw = 35;
-                    scene.camera().pitch = 55;
-                    onSolarBodies.accept(solarBodies);
+                    final boolean forbits = orbits;
+                    final int[] bodyCount = {0};
+                    execStateCommand("Add Solar System", () -> {
+                        solarBodies = com.threedjava.demo.SolarSystemDemo.create(scene, frames, forbits);
+                        animation.frameCount = frames;
+                        animation.fps = 24;
+                        animation.setCurrentFrame(0);
+                        com.threedjava.demo.SolarSystemDemo.applyFrame(solarBodies, 0, frames);
+                        scene.camera().target = new com.threedjava.math.Vec3(0,0,0);
+                        scene.camera().distance = 40;
+                        scene.camera().yaw = 35;
+                        scene.camera().pitch = 55;
+                        onSolarBodies.accept(solarBodies);
+                        bodyCount[0] = solarBodies.size();
+                    });
                     onChange.run();
-                    yield textContent("created solar system: " + solarBodies.size() + " bodies, frames=" + frames + ", orbits=" + orbits + ". Use set_frame/render_png_sequence to animate.");
+                    yield textContent("created solar system: " + bodyCount[0] + " bodies, frames=" + frames + ", orbits=" + forbits + ". Use set_frame/render_png_sequence to animate.");
                 }
                 case "viewport_screenshot", "render_png" -> {
                     String def = "viewport_screenshot".equals(name) ? "/tmp/opencode/viewport.png" : "/tmp/opencode/frame.png";
