@@ -31,6 +31,8 @@ public final class TimelinePanel extends JPanel {
     private final JButton play;
     private final Timer timer;
     private final JComboBox<Interpolation> interp;
+    private JSpinner fpsSpinner;
+    private JSpinner frameCountSpinner;
 
     /** callback to apply animation to scene. */
     public Runnable onFrame = () -> { };
@@ -73,7 +75,7 @@ public final class TimelinePanel extends JPanel {
         loop.setToolTipText("Loop playback");
         loop.addActionListener(e -> clock.loop = loop.isSelected());
 
-        JSpinner fpsSpinner = new JSpinner(new SpinnerNumberModel(animation.fps, 1, 240, 1));
+        fpsSpinner = new JSpinner(new SpinnerNumberModel(animation.fps, 1, 240, 1));
         fpsSpinner.setToolTipText("Frames per second");
         fpsSpinner.addChangeListener(e -> { animation.fps = (Integer) fpsSpinner.getValue(); updateLabel(); });
 
@@ -82,7 +84,7 @@ public final class TimelinePanel extends JPanel {
         interp.setToolTipText("Transition / interpolation");
         interp.addActionListener(e -> animation.interpolation = (Interpolation) interp.getSelectedItem());
 
-        JSpinner frameCountSpinner = new JSpinner(new SpinnerNumberModel(animation.frameCount, 1, 100000, 1));
+        frameCountSpinner = new JSpinner(new SpinnerNumberModel(animation.frameCount, 1, 100000, 1));
         frameCountSpinner.setToolTipText("Frame count / insert frames (timeline length)");
         frameCountSpinner.addChangeListener(e -> {
             animation.frameCount = (Integer) frameCountSpinner.getValue();
@@ -173,6 +175,8 @@ public final class TimelinePanel extends JPanel {
     public void syncUi() {
         slider.setMaximum(animation.frameCount);
         slider.setValue(animation.currentFrame);
+        if (fpsSpinner != null && ((Integer) fpsSpinner.getValue()) != animation.fps) fpsSpinner.setValue(animation.fps);
+        if (frameCountSpinner != null && ((Integer) frameCountSpinner.getValue()) != animation.frameCount) frameCountSpinner.setValue(animation.frameCount);
         if (interp.getSelectedItem() != animation.interpolation) interp.setSelectedItem(animation.interpolation);
         updateLabel();
         if (dopeSheet != null) dopeSheet.repaint();
