@@ -1786,6 +1786,8 @@ public final class MainFrame extends JFrame {
                 o.material.albedo = md.kd;
                 if (ftex != null) { o.material.texturePath = ftexPath; o.material.texture = ftex; }
             });
+            SceneObject last = scene.objects().isEmpty() ? null : scene.objects().get(scene.objects().size()-1);
+            if (last != null) { scene.clearSelection(); last.selected = true; scene.setActive(last); }
             scene.frameAll();
             refreshOutliner(); viewportPanel.repaint();
         } catch (Exception ex) {
@@ -1801,6 +1803,8 @@ public final class MainFrame extends JFrame {
             String name = chooser.getSelectedFile().getName().replaceFirst("\\.[^.]+$", "");
             final String stlName = name.isEmpty() ? "ImportedSTL" : name;
             executeStateCommand("Import STL", () -> scene.addMesh(stlName, mesh.copy()));
+            SceneObject last = scene.objects().isEmpty() ? null : scene.objects().get(scene.objects().size()-1);
+            if (last != null) { scene.clearSelection(); last.selected = true; scene.setActive(last); }
             scene.frameAll();
             refreshOutliner(); viewportPanel.repaint();
         } catch (Exception ex) {
@@ -1834,6 +1838,8 @@ public final class MainFrame extends JFrame {
                     timelinePanel.onFrame.run();
                 }
             });
+            SceneObject last = scene.objects().isEmpty() ? null : scene.objects().get(scene.objects().size()-1);
+            if (last != null) { scene.clearSelection(); last.selected = true; scene.setActive(last); }
             scene.frameAll();
             refreshOutliner(); viewportPanel.repaint();
         } catch (Exception ex) {
