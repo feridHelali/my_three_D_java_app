@@ -342,10 +342,10 @@ public final class McpServer {
                         + " boundsMax=" + b.max().x + "," + b.max().y + "," + b.max().z);
                 }
                 case "object_info" -> { SceneObject o = a.getString("object","").isEmpty() ? scene.active() : find(a.getString("object","")); if(o==null) yield toolError("object not found"); StringBuilder sb=new StringBuilder(); sb.append("name=").append(o.name).append("\nvisible=").append(o.visible).append("\nselected=").append(o.selected).append("\nsmooth=").append(o.smoothShading).append("\nshowWire=").append(o.showWire); sb.append("\npos=").append(o.transform.position.x).append(",").append(o.transform.position.y).append(",").append(o.transform.position.z); sb.append("\nrot=").append(o.transform.rotation.x).append(",").append(o.transform.rotation.y).append(",").append(o.transform.rotation.z); sb.append("\nscale=").append(o.transform.scale.x).append(",").append(o.transform.scale.y).append(",").append(o.transform.scale.z); sb.append("\nalbedo=").append(o.material.albedo.x).append(",").append(o.material.albedo.y).append(",").append(o.material.albedo.z); sb.append("\nmetallic=").append(o.material.metallic).append("\nroughness=").append(o.material.roughness); sb.append("\ntexture=").append(o.material.texturePath==null?"":o.material.texturePath); sb.append("\nmesh=").append(o.mesh.vertexCount()).append("v/").append(o.mesh.edgeCount()).append("e/").append(o.mesh.faceCount()).append("f"); sb.append("\nmodifiers=").append(o.modifiers.size()); for(var m:o.modifiers) sb.append("\n - ").append(m.name()); yield textContent(sb.toString()); }
-                case "extrude_face" -> { SceneObject o = find(a.getString("object", "")); if (o != null) { MeshOps.extrudeFace(o.mesh, (int) a.getNumber("face", 0), a.getNumber("distance", 0.25)); } yield textContent("ok"); }
-                case "subdivide" -> { SceneObject o = find(a.getString("object", "")); if (o != null) MeshOps.subdivideSelectedFaces(o.mesh); yield textContent("ok"); }
+                case "extrude_face" -> { SceneObject o = find(a.getString("object", "")); if (o == null) yield toolError("object not found"); final int face=(int)a.getNumber("face",0); final double dist=a.getNumber("distance",0.25); execCommand(new com.threedjava.edit.MeshEditCommand(o, "Extrude Face", m -> MeshOps.extrudeFace(m, face, dist))); onChange.run(); yield textContent("ok"); }
+                case "subdivide" -> { SceneObject o = find(a.getString("object", "")); if (o == null) yield toolError("object not found"); execCommand(new com.threedjava.edit.MeshEditCommand(o, "Subdivide", MeshOps::subdivideSelectedFaces)); onChange.run(); yield textContent("ok"); }
                 case "catmull_clark" -> { SceneObject o = find(a.getString("object", "")); if (o != null) MeshOps.catmullClark(o.mesh); yield textContent("ok"); }
-                case "triangulate" -> { SceneObject o = find(a.getString("object", "")); if (o != null) MeshOps.triangulate(o.mesh); yield textContent("ok"); }
+                case "triangulate" -> { SceneObject o = find(a.getString("object", "")); if (o == null) yield toolError("object not found"); execCommand(new com.threedjava.edit.MeshEditCommand(o, "Triangulate", MeshOps::triangulate)); onChange.run(); yield textContent("ok"); }
                 case "recalculate_normals" -> { SceneObject o = find(a.getString("object", "")); if (o != null) MeshOps.recalculateNormals(o.mesh); yield textContent("ok"); }
                 case "flip_normals" -> { SceneObject o = find(a.getString("object", "")); if (o != null) MeshOps.flipNormals(o.mesh); yield textContent("ok"); }
                 case "mirror" -> { SceneObject o = find(a.getString("object", "")); if (o != null) MeshOps.mirror(o.mesh, com.threedjava.mesh.Axis.valueOf(a.getString("axis", "X")), true); yield textContent("ok"); }
@@ -354,7 +354,7 @@ public final class McpServer {
                 case "knife_plane" -> { SceneObject o = find(a.getString("object", "")); if (o != null) { String axis=a.getString("axis","X"); com.threedjava.math.Vec3 n = "Y".equalsIgnoreCase(axis)?new com.threedjava.math.Vec3(0,1,0):"Z".equalsIgnoreCase(axis)?new com.threedjava.math.Vec3(0,0,1):new com.threedjava.math.Vec3(1,0,0); double off=a.getNumber("offset",0); int cuts=MeshOps.knifePlane(o.mesh, n.mul(off), n); yield textContent("knife cuts="+cuts); } yield toolError("object not found"); }
                 case "merge_selected_vertices" -> { SceneObject o = find(a.getString("object", "")); if (o != null) { MeshOps.mergeSelectedVertices(o.mesh); yield textContent("ok"); } yield toolError("object not found"); }
                 case "bridge_selected_faces" -> { SceneObject o = find(a.getString("object", "")); if (o != null) { int n=MeshOps.bridgeSelectedFaces(o.mesh); yield textContent("bridged sides="+n); } yield toolError("object not found"); }
-                case "merge_by_distance" -> { SceneObject o = find(a.getString("object", "")); if (o != null) { MeshOps.mergeVerticesByDistance(o.mesh, a.getNumber("distance", 1e-4)); yield textContent("ok"); } yield toolError("object not found"); }
+                case "merge_by_distance" -> { SceneObject o = find(a.getString("object", "")); if (o == null) yield toolError("object not found"); final double d=a.getNumber("distance", 1e-4); execCommand(new com.threedjava.edit.MeshEditCommand(o, "Merge by Distance", m -> MeshOps.mergeVerticesByDistance(m, d))); onChange.run(); yield textContent("ok"); }
                 case "delete_loose" -> { SceneObject o = find(a.getString("object", "")); if (o != null) { MeshOps.deleteLooseVertices(o.mesh); yield textContent("ok"); } yield toolError("object not found"); }
                 case "poke_faces" -> { SceneObject o = find(a.getString("object", "")); if (o != null) { MeshOps.pokeSelectedFaces(o.mesh); yield textContent("ok"); } yield toolError("object not found"); }
                 case "select_linked" -> { SceneObject o = find(a.getString("object", "")); if (o != null) { MeshOps.selectLinked(o.mesh); yield textContent("ok"); } yield toolError("object not found"); }
@@ -371,7 +371,7 @@ public final class McpServer {
                 case "fill_hole" -> { SceneObject o = find(a.getString("object", "")); if (o == null) yield toolError("object not found"); int seed = (int)a.getNumber("edge", -1); if (seed < 0) { for (com.threedjava.mesh.Edge e : o.mesh.edges()) if (e.selected && e.isBoundary()) { seed = e.id; break; } if (seed < 0) for (com.threedjava.mesh.Edge e : o.mesh.edges()) if (e.isBoundary()) { seed = e.id; break; } } if (seed < 0) yield toolError("no boundary edge found"); boolean ok = MeshOps.fillHole(o.mesh, seed); yield textContent(ok ? "ok" : "no hole filled"); }
                 case "make_face" -> { SceneObject o = find(a.getString("object", "")); if (o == null) yield toolError("object not found"); boolean ok = MeshOps.makeFaceFromSelected(o.mesh); yield textContent(ok ? "ok" : "need >=3 selected vertices"); }
                 case "boolean_op" -> { SceneObject target=find(a.getString("target","")); SceneObject tool=find(a.getString("tool","")); if(target==null||tool==null) yield toolError("target/tool not found"); String op=a.getString("op","union").toLowerCase(); com.threedjava.mesh.MeshOps.BooleanOp bop = switch(op){ case "difference","subtract" -> com.threedjava.mesh.MeshOps.BooleanOp.DIFFERENCE; case "intersect","intersection" -> com.threedjava.mesh.MeshOps.BooleanOp.INTERSECT; default -> com.threedjava.mesh.MeshOps.BooleanOp.UNION; }; com.threedjava.mesh.Mesh ma=target.mesh.copy(); MeshOps.applyTransform(ma,target.modelMatrix()); com.threedjava.mesh.Mesh mb=tool.mesh.copy(); MeshOps.applyTransform(mb,tool.modelMatrix()); com.threedjava.mesh.Mesh out = com.threedjava.mesh.MeshOps.booleanOp(ma, mb, bop); target.mesh = out; target.transform.position=new com.threedjava.math.Vec3(0,0,0); target.transform.rotation=new com.threedjava.math.Vec3(0,0,0); target.transform.scale=new com.threedjava.math.Vec3(1,1,1); target.mesh.rebuild(); onChange.run(); yield textContent("ok faces=" + target.mesh.faceCount()); }
-                case "delete_selected_elements" -> { SceneObject o = find(a.getString("object", "")); if (o != null) { MeshOps.deleteSelectedFaces(o.mesh); MeshOps.deleteSelectedVertices(o.mesh); yield textContent("ok"); } yield toolError("object not found"); }
+                case "delete_selected_elements" -> { SceneObject o = find(a.getString("object", "")); if (o == null) yield toolError("object not found"); execCommand(new com.threedjava.edit.MeshEditCommand(o, "Delete Selected", m -> { MeshOps.deleteSelectedFaces(m); MeshOps.deleteSelectedVertices(m); })); onChange.run(); yield textContent("ok"); }
                 case "select" -> { scene.clearSelection(); SceneObject o = find(a.getString("object", "")); if (o != null) { o.selected = true; scene.setActive(o); } yield textContent("ok"); }
                 case "select_all" -> { if (scene.editMode()==com.threedjava.scene.EditMode.EDIT) { SceneObject o=scene.active(); if(o!=null){ for(var v:o.mesh.vertices()) v.selected=true; for(var e:o.mesh.edges()) e.selected=true; for(var f:o.mesh.faces()) f.selected=true; } } else { for(SceneObject o: scene.objects()) o.selected=true; } yield textContent("ok"); }
                 case "clear_selection" -> { for(SceneObject o: scene.objects()){ o.selected=false; for(var v:o.mesh.vertices()) v.selected=false; for(var e:o.mesh.edges()) e.selected=false; for(var f:o.mesh.faces()) f.selected=false; } yield textContent("ok"); }
@@ -718,8 +718,42 @@ public final class McpServer {
                     });
                     onChange.run(); yield textContent("ok");
                 }
-                case "add_modifier" -> { SceneObject o = find(a.getString("object","")); if (o==null) yield toolError("object not found"); String type=a.getString("type","mirror"); switch(type) { case "mirror" -> o.modifiers.add(new com.threedjava.mesh.MirrorModifier(com.threedjava.mesh.Axis.valueOf(a.getString("axis","X").toUpperCase()))); case "subdiv" -> { com.threedjava.mesh.SubdivisionModifier sm=new com.threedjava.mesh.SubdivisionModifier((int)a.getNumber("levels",1)); sm.catmullClark = "catmull".equalsIgnoreCase(a.getString("mode","")); o.modifiers.add(sm);} case "array" -> o.modifiers.add(new com.threedjava.mesh.ArrayModifier((int)a.getNumber("count",3), new com.threedjava.math.Vec3(a.getNumber("dx",2),a.getNumber("dy",0),a.getNumber("dz",0)))); case "bevel" -> o.modifiers.add(new com.threedjava.mesh.BevelModifier(a.getNumber("amount",0.1), a.getNumber("height",0.0))); case "triangulate" -> o.modifiers.add(new com.threedjava.mesh.TriangulateModifier()); case "solidify" -> o.modifiers.add(new com.threedjava.mesh.SolidifyModifier(a.getNumber("thickness",0.1))); case "smooth" -> o.modifiers.add(new com.threedjava.mesh.SmoothModifier((int)a.getNumber("iterations",1), a.getNumber("factor",0.5))); case "weld" -> o.modifiers.add(new com.threedjava.mesh.WeldModifier(a.getNumber("epsilon",0.0001))); case "displace" -> o.modifiers.add(new com.threedjava.mesh.DisplaceModifier(a.getNumber("strength",0.2), a.getNumber("frequency",2.0))); case "decimate" -> o.modifiers.add(new com.threedjava.mesh.DecimateModifier(a.getNumber("ratio",0.5))); default -> { yield toolError("unknown modifier type"); } } onChange.run(); yield textContent("ok"); }
-                case "apply_modifiers" -> { SceneObject o=find(a.getString("object","")); if(o==null) yield toolError("object not found"); o.mesh=o.evaluatedMesh(); o.modifiers.clear(); onChange.run(); yield textContent("ok"); }
+                case "add_modifier" -> {
+                    SceneObject o = find(a.getString("object","")); if (o==null) yield toolError("object not found");
+                    String type=a.getString("type","mirror");
+                    final com.threedjava.mesh.Modifier mod = switch(type) {
+                        case "mirror" -> new com.threedjava.mesh.MirrorModifier(com.threedjava.mesh.Axis.valueOf(a.getString("axis","X").toUpperCase()));
+                        case "subdiv" -> { com.threedjava.mesh.SubdivisionModifier sm=new com.threedjava.mesh.SubdivisionModifier((int)a.getNumber("levels",1)); sm.catmullClark = "catmull".equalsIgnoreCase(a.getString("mode","")); yield sm; }
+                        case "array" -> new com.threedjava.mesh.ArrayModifier((int)a.getNumber("count",3), new com.threedjava.math.Vec3(a.getNumber("dx",2),a.getNumber("dy",0),a.getNumber("dz",0)));
+                        case "bevel" -> new com.threedjava.mesh.BevelModifier(a.getNumber("amount",0.1), a.getNumber("height",0.0));
+                        case "triangulate" -> new com.threedjava.mesh.TriangulateModifier();
+                        case "solidify" -> new com.threedjava.mesh.SolidifyModifier(a.getNumber("thickness",0.1));
+                        case "smooth" -> new com.threedjava.mesh.SmoothModifier((int)a.getNumber("iterations",1), a.getNumber("factor",0.5));
+                        case "weld" -> new com.threedjava.mesh.WeldModifier(a.getNumber("epsilon",0.0001));
+                        case "displace" -> new com.threedjava.mesh.DisplaceModifier(a.getNumber("strength",0.2), a.getNumber("frequency",2.0));
+                        case "decimate" -> new com.threedjava.mesh.DecimateModifier(a.getNumber("ratio",0.5));
+                        default -> null;
+                    };
+                    if (mod == null) yield toolError("unknown modifier type");
+                    execCommand(new com.threedjava.edit.Command() {
+                        public void execute(){ o.modifiers.add(mod); }
+                        public void undo(){ o.modifiers.remove(mod); }
+                        public String name(){ return "Add Modifier"; }
+                    });
+                    onChange.run(); yield textContent("ok");
+                }
+                case "apply_modifiers" -> {
+                    SceneObject o=find(a.getString("object","")); if(o==null) yield toolError("object not found");
+                    final com.threedjava.mesh.Mesh beforeMesh = o.mesh.copy();
+                    final java.util.List<com.threedjava.mesh.Modifier> beforeMods = new java.util.ArrayList<>(o.modifiers);
+                    final com.threedjava.mesh.Mesh afterMesh = o.evaluatedMesh();
+                    execCommand(new com.threedjava.edit.Command() {
+                        public void execute(){ o.mesh = afterMesh.copy(); o.modifiers.clear(); o.mesh.rebuild(); }
+                        public void undo(){ o.mesh = beforeMesh.copy(); o.modifiers.clear(); o.modifiers.addAll(beforeMods); o.mesh.rebuild(); }
+                        public String name(){ return "Apply Modifiers"; }
+                    });
+                    onChange.run(); yield textContent("ok");
+                }
                 case "apply_transform" -> {
                     SceneObject o=find(a.getString("object","")); if(o==null) yield toolError("object not found");
                     final boolean loc = !(a.get("location") instanceof Json.Bool b1) || b1.value();
@@ -751,7 +785,16 @@ public final class McpServer {
                     execCommandWithAutoKey(cmd, o);
                     onChange.run(); yield textContent("ok");
                 }
-                case "clear_modifiers" -> { SceneObject o=find(a.getString("object","")); if(o==null) yield toolError("object not found"); o.modifiers.clear(); onChange.run(); yield textContent("ok"); }
+                case "clear_modifiers" -> {
+                    SceneObject o=find(a.getString("object","")); if(o==null) yield toolError("object not found");
+                    final java.util.List<com.threedjava.mesh.Modifier> beforeMods = new java.util.ArrayList<>(o.modifiers);
+                    execCommand(new com.threedjava.edit.Command() {
+                        public void execute(){ o.modifiers.clear(); }
+                        public void undo(){ o.modifiers.clear(); o.modifiers.addAll(beforeMods); }
+                        public String name(){ return "Clear Modifiers"; }
+                    });
+                    onChange.run(); yield textContent("ok");
+                }
                 case "list_modifiers" -> { SceneObject o=find(a.getString("object","")); if(o==null) yield toolError("object not found"); StringBuilder sb=new StringBuilder(); for(int i=0;i<o.modifiers.size();i++){ if(i>0) sb.append("\n"); sb.append(i).append(": ").append(o.modifiers.get(i).name()); } yield textContent(sb.toString()); }
                 case "origin_to_geometry" -> {
                     SceneObject o=find(a.getString("object","")); if(o==null) yield toolError("object not found");
