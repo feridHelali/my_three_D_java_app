@@ -328,6 +328,11 @@ public final class GltfImporter {
             if (attrs == null || attrs.get("POSITION") == null) continue;
             int posAcc = (int) ((Json.Num) attrs.get("POSITION")).value();
             float[] positions = readFloatAccessor(accessors, bufferViews, bufferData, posAcc);
+            float[] normals = null;
+            if (attrs.get("NORMAL") != null) {
+                int nrmAcc = (int) ((Json.Num) attrs.get("NORMAL")).value();
+                normals = readFloatAccessor(accessors, bufferViews, bufferData, nrmAcc);
+            }
             float[] uvs = null;
             if (attrs.get("TEXCOORD_0") != null) {
                 int uvAcc = (int) ((Json.Num) attrs.get("TEXCOORD_0")).value();
@@ -343,8 +348,13 @@ public final class GltfImporter {
                 double[] v = transformPoint(matrix, positions[i], positions[i + 1], positions[i + 2]);
                 out.addVertex(v[0], v[1], v[2]);
                 int vi = i / 3;
+                com.threedjava.mesh.Vertex vx = out.vertex(out.vertexCount() - 1);
+                if (normals != null && i + 2 < normals.length) {
+                    double[] nn = transformDirection(matrix, normals[i], normals[i + 1], normals[i + 2]);
+                    com.threedjava.math.Vec3 n = new com.threedjava.math.Vec3(nn[0], nn[1], nn[2]);
+                    if (n.length() > 1e-9) vx.normal = n.normalized();
+                }
                 if (uvs != null && vi * 2 + 1 < uvs.length) {
-                    com.threedjava.mesh.Vertex vx = out.vertex(out.vertexCount()-1);
                     vx.u = uvs[vi * 2]; vx.v = uvs[vi * 2 + 1];
                 }
             }
@@ -399,6 +409,14 @@ public final class GltfImporter {
         double pw = m[3]*x + m[7]*y + m[11]*z + m[15];
         if (Math.abs(pw) > 1e-12 && Math.abs(pw-1.0) > 1e-12) { px/=pw; py/=pw; pz/=pw; }
         return new double[]{px,py,pz};
+    }
+
+    private static double[] transformDirection(double[] m, double x, double y, double z) {
+        // MVP: use upper 3x3 (good for rotation/uniform scale; ignores inverse-transpose for non-uniform scale)
+        double nx = m[0]*x + m[4]*y + m[8]*z;
+        double ny = m[1]*x + m[5]*y + m[9]*z;
+        double nz = m[2]*x + m[6]*y + m[10]*z;
+        return new double[]{nx, ny, nz};
     }
 
     private static Json.Arr arr(Json v) { return v instanceof Json.Arr a ? a : new Json.Arr(List.of()); }
