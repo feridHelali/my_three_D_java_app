@@ -298,6 +298,13 @@ public final class ViewportPanel extends JPanel {
         bind(root, "o", () -> { scene.setProportionalEdit(!scene.proportionalEdit()); repaint(); onChange.run(); });
         bind(root, "O", () -> { scene.setProportionalEdit(!scene.proportionalEdit()); repaint(); onChange.run(); });
         bind(root, "shift A", () -> showAddMenu());
+        bind(root, "shift D", () -> {
+            if (transforming != null || sliding) return;
+            SceneObject obj = scene.active();
+            if (obj == null) return;
+            execute(new com.threedjava.edit.DuplicateObjectCommand(scene, obj));
+            activateTransformTool(com.threedjava.edit.TransformSession.Mode.GRAB);
+        });
         bind(root, "h", () -> { if (transforming == null && !sliding) hideSelectedObjects(); });
         bind(root, "H", () -> { if (transforming == null && !sliding) hideSelectedObjects(); });
         bind(root, "alt H", () -> { if (transforming == null && !sliding) unhideAllObjects(); });
