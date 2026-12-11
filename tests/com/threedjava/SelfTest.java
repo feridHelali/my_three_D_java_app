@@ -680,6 +680,8 @@ public final class SelfTest {
         gPlane.drag(10, 10, 0.01, Vec3.UNIT_X, Vec3.UNIT_Y);
         check(approx(obj2.transform.position.x, pPlane0.x, 1e-9), "plane constraint excludes X");
         check(obj2.transform.position.distance(pPlane0) > 0.0, "plane constraint still moves on plane");
+        gPlane.previewNumeric(5.0); // ambiguous on plane constraint -> no-op/reset
+        check(obj2.transform.position.approx(pPlane0, 1e-9), "plane constraint numeric preview is no-op");
         gPlane.cancel();
         check(obj2.transform.position.approx(pPlane0, 1e-9), "plane constraint cancel restores");
     }

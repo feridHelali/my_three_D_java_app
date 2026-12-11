@@ -347,7 +347,7 @@ public final class TransformSession {
         object.transform.copyFrom(before);
         switch (mode) {
             case GRAB -> {
-                if (axis == null) return; // ambiguous without axis
+                if (axis == null || planeConstraint) return; // ambiguous without single axis
                 Vec3 a = axisVector();
                 object.transform.position = before.position.add(a.mul(value));
             }
@@ -385,7 +385,7 @@ public final class TransformSession {
         }
         switch (mode) {
             case GRAB -> {
-                if (axis == null) { object.mesh.rebuild(); return; }
+                if (axis == null || planeConstraint) { object.mesh.rebuild(); return; }
                 Vec3 d = switch (axis) { case X -> new Vec3(value,0,0); case Y -> new Vec3(0,value,0); case Z -> new Vec3(0,0,value); };
                 if (proportional) {
                     java.util.HashSet<Integer> selected = new java.util.HashSet<>();
