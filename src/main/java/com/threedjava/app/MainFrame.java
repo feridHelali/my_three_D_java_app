@@ -315,15 +315,16 @@ public final class MainFrame extends JFrame {
 
         JMenu file = new JMenu("File");
         file.add(item("New", KeyEvent.VK_N, InputEvent.CTRL_DOWN_MASK, e -> {
-            scene.clear();
-            commandStack.clear();
-            if (timelinePanel != null) { timelinePanel.animation.clear(); timelinePanel.stop(); timelinePanel.syncUi(); }
-            solarBodies.clear();
-            scene.addPrimitive(com.threedjava.mesh.PrimitiveType.CUBE, "Cube");
-            scene.frameAll();
-            refreshOutliner();
-            refreshProps();
-            viewportPanel.repaint();
+            executeStateCommand("New Scene", () -> {
+                scene.clear();
+                timelinePanel.animation.clear();
+                timelinePanel.stop();
+                solarBodies.clear();
+                if (atoms != null) atoms.clear();
+                scene.addPrimitive(com.threedjava.mesh.PrimitiveType.CUBE, "Cube");
+                scene.frameAll();
+            });
+            refreshOutliner(); timelinePanel.syncUi(); refreshProps(); viewportPanel.repaint(); updateStatusBar();
         }));
         file.add(item("Open Scene...", KeyEvent.VK_O, InputEvent.CTRL_DOWN_MASK, e -> openScene()));
         file.add(item("Save Scene...", 0, 0, e -> saveScene()));
@@ -1574,24 +1575,68 @@ public final class MainFrame extends JFrame {
         return m.faceCount() == 0 ? 0 : 0;
     }
 
+    private byte[] snapshotState() {
+        try {
+            java.nio.file.Path p = java.nio.file.Files.createTempFile("tdj-ui-snap-", ".tdj");
+            com.threedjava.io.SceneIO.save(scene, timelinePanel.animation, p);
+            byte[] b = java.nio.file.Files.readAllBytes(p);
+            java.nio.file.Files.deleteIfExists(p);
+            return b;
+        } catch (Exception e) { return new byte[0]; }
+    }
+
+    private void restoreState(byte[] bytes) {
+        if (bytes == null || bytes.length == 0) return;
+        try {
+            java.nio.file.Path p = java.nio.file.Files.createTempFile("tdj-ui-snap-", ".tdj");
+            java.nio.file.Files.write(p, bytes);
+            Scene loaded = com.threedjava.io.SceneIO.load(p, timelinePanel.animation);
+            java.nio.file.Files.deleteIfExists(p);
+            applyLoadedScene(loaded);
+        } catch (Exception e) { throw new RuntimeException(e); }
+    }
+
+    private void applyLoadedScene(Scene loaded) {
+        scene.clear();
+        for (SceneObject o : loaded.objects()) scene.add(o);
+        scene.camera().target = loaded.camera().target;
+        scene.camera().distance = loaded.camera().distance;
+        scene.camera().yaw = loaded.camera().yaw;
+        scene.camera().pitch = loaded.camera().pitch;
+        scene.camera().orthographic = loaded.camera().orthographic;
+        scene.camera().orthoScale = loaded.camera().orthoScale;
+        scene.setProportionalEdit(loaded.proportionalEdit());
+        scene.setProportionalRadius(loaded.proportionalRadius());
+        scene.setAutoKey(loaded.autoKey());
+        solarBodies.clear();
+        if (atoms != null) atoms.clear();
+        refreshOutliner(); timelinePanel.syncUi(); viewportPanel.repaint();
+    }
+
+    private void executeStateCommand(String name, Runnable applyAfter) {
+        final byte[] before = snapshotState();
+        applyAfter.run();
+        final byte[] after = snapshotState();
+        restoreState(before);
+        commandStack.execute(new com.threedjava.edit.Command() {
+            public void execute(){ restoreState(after); }
+            public void undo(){ restoreState(before); }
+            public String name(){ return name; }
+        });
+    }
+
     private void openScene() {
         JFileChooser chooser = new JFileChooser();
         if (chooser.showOpenDialog(this) != JFileChooser.APPROVE_OPTION) return;
         try {
-            Scene loaded = com.threedjava.io.SceneIO.load(chooser.getSelectedFile().toPath(), timelinePanel.animation);
-            scene.clear();
-            for (SceneObject o : loaded.objects()) scene.add(o);
-            scene.camera().target = loaded.camera().target;
-            scene.camera().distance = loaded.camera().distance;
-            scene.camera().yaw = loaded.camera().yaw;
-            scene.camera().pitch = loaded.camera().pitch;
-            scene.camera().orthographic = loaded.camera().orthographic;
-            scene.camera().orthoScale = loaded.camera().orthoScale;
-            scene.setProportionalEdit(loaded.proportionalEdit());
-            scene.setProportionalRadius(loaded.proportionalRadius());
-            scene.setAutoKey(loaded.autoKey());
-            commandStack.clear();
-            refreshOutliner(); timelinePanel.syncUi(); viewportPanel.repaint();
+            final java.nio.file.Path path = chooser.getSelectedFile().toPath();
+            executeStateCommand("Open Scene", () -> {
+                try {
+                    Scene loaded = com.threedjava.io.SceneIO.load(path, timelinePanel.animation);
+                    applyLoadedScene(loaded);
+                } catch (Exception e) { throw new RuntimeException(e); }
+            });
+            updateStatusBar();
         } catch (Exception ex) {
             JOptionPane.showMessageDialog(this, "Open failed: " + ex.getMessage(), "Error", JOptionPane.ERROR_MESSAGE);
         }
