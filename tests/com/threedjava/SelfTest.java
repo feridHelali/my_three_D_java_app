@@ -855,6 +855,16 @@ public final class SelfTest {
         check(anim.markers().isEmpty(), "mcp clear_markers clears");
         stack.undo();
         check(anim.markers().size() == 1, "mcp clear_markers undo restores");
+
+        // transform_object undo + autokey
+        scene.setAutoKey(true);
+        anim.setCurrentFrame(12);
+        mcp.handle("{\"jsonrpc\":\"2.0\",\"id\":7,\"method\":\"tools/call\",\"params\":{\"name\":\"transform_object\",\"arguments\":{\"object\":\"Cube\",\"px\":5,\"py\":0,\"pz\":0}}}");
+        check(approx(scene.active().transform.position.x, 5.0, 1e-9), "mcp transform_object moves object");
+        check(anim.hasTrack("Cube") && anim.tracks().get("Cube").stream().anyMatch(k -> k.frame == 12), "mcp transform_object autokeys");
+        stack.undo();
+        check(approx(scene.active().transform.position.x, 0.0, 1e-9), "mcp transform_object undo restores position");
+        check(!anim.hasTrack("Cube") || anim.tracks().get("Cube").stream().noneMatch(k -> k.frame == 12), "mcp transform_object undo removes autokey");
     }
 
     private static void testToolbarIcons() {

@@ -69,6 +69,35 @@ public final class McpServer {
         });
     }
 
+    private void execTransformWithAutoKey(SceneObject o, com.threedjava.scene.Transform before, com.threedjava.scene.Transform after, String name) {
+        if (o == null) return;
+        runUi(() -> {
+            com.threedjava.edit.TransformCommand tcmd = new com.threedjava.edit.TransformCommand(o, before, after, name);
+            if (scene.autoKey()) {
+                com.threedjava.edit.InsertKeyframeCommand kcmd = com.threedjava.edit.InsertKeyframeCommand.capture(animation, o.name, animation.currentFrame, after);
+                if (commandStack != null) commandStack.execute(new com.threedjava.edit.CompositeCommand(name, java.util.List.of(tcmd, kcmd)));
+                else { tcmd.execute(); kcmd.execute(); }
+            } else {
+                if (commandStack != null) commandStack.execute(tcmd);
+                else tcmd.execute();
+            }
+        });
+    }
+
+    private void execCommandWithAutoKey(com.threedjava.edit.Command cmd, SceneObject o) {
+        if (cmd == null) return;
+        runUi(() -> {
+            if (scene.autoKey() && o != null) {
+                com.threedjava.edit.InsertKeyframeCommand kcmd = com.threedjava.edit.InsertKeyframeCommand.captureFromObject(animation, o, animation.currentFrame);
+                if (commandStack != null) commandStack.execute(new com.threedjava.edit.CompositeCommand(cmd.name(), java.util.List.of(cmd, kcmd)));
+                else { cmd.execute(); kcmd.execute(); }
+            } else {
+                if (commandStack != null) commandStack.execute(cmd);
+                else cmd.execute();
+            }
+        });
+    }
+
     public void setRenderStyle(com.threedjava.render.RenderStyle style) { if (style != null) this.renderStyle = style; }
     public com.threedjava.render.RenderStyle getRenderStyle() { return renderStyle; }
 
@@ -413,11 +442,15 @@ public final class McpServer {
                 case "get_auto_key" -> textContent("autoKey=" + scene.autoKey());
                 case "transform_object" -> {
                     SceneObject o = find(a.getString("object","")); if (o==null) yield toolError("object not found");
+                    final com.threedjava.scene.Transform before = o.transform.copy();
+                    final com.threedjava.scene.Transform after = o.transform.copy();
                     boolean changed = false;
-                    if (a.get("px")!=null||a.get("py")!=null||a.get("pz")!=null) { o.transform.position = new com.threedjava.math.Vec3(a.getNumber("px",o.transform.position.x),a.getNumber("py",o.transform.position.y),a.getNumber("pz",o.transform.position.z)); changed = true; }
-                    if (a.get("rx")!=null||a.get("ry")!=null||a.get("rz")!=null) { o.transform.rotation = new com.threedjava.math.Vec3(a.getNumber("rx",o.transform.rotation.x),a.getNumber("ry",o.transform.rotation.y),a.getNumber("rz",o.transform.rotation.z)); changed = true; }
-                    if (a.get("sx")!=null||a.get("sy")!=null||a.get("sz")!=null) { o.transform.scale = new com.threedjava.math.Vec3(a.getNumber("sx",o.transform.scale.x),a.getNumber("sy",o.transform.scale.y),a.getNumber("sz",o.transform.scale.z)); changed = true; }
-                    if (changed && scene.autoKey()) animation.insertKeyframe(o.name, animation.currentFrame, o.transform);
+                    if (a.get("px")!=null||a.get("py")!=null||a.get("pz")!=null) { after.position = new com.threedjava.math.Vec3(a.getNumber("px",after.position.x),a.getNumber("py",after.position.y),a.getNumber("pz",after.position.z)); changed = true; }
+                    if (a.get("rx")!=null||a.get("ry")!=null||a.get("rz")!=null) { after.rotation = new com.threedjava.math.Vec3(a.getNumber("rx",after.rotation.x),a.getNumber("ry",after.rotation.y),a.getNumber("rz",after.rotation.z)); changed = true; }
+                    if (a.get("sx")!=null||a.get("sy")!=null||a.get("sz")!=null) { after.scale = new com.threedjava.math.Vec3(a.getNumber("sx",after.scale.x),a.getNumber("sy",after.scale.y),a.getNumber("sz",after.scale.z)); changed = true; }
+                    if (changed) {
+                        execTransformWithAutoKey(o, before, after, "Transform " + o.name);
+                    }
                     onChange.run();
                     yield textContent("ok");
                 }
@@ -452,13 +485,17 @@ public final class McpServer {
                     SceneObject o = a.getString("object","").isEmpty() ? scene.active() : find(a.getString("object",""));
                     if (o==null) yield toolError("object not found");
                     if (scene.editMode() == com.threedjava.scene.EditMode.EDIT) {
-                        com.threedjava.math.Vec3 local = o.modelMatrix().inverse().transformPoint(scene.cursor().position);
-                        boolean any=false; for (com.threedjava.mesh.Vertex v: o.mesh.vertices()) if (v.selected) { any=true; break; }
-                        for (com.threedjava.mesh.Vertex v: o.mesh.vertices()) if (!any || v.selected) v.position = local;
-                        o.mesh.rebuild();
+                        runUi(() -> {
+                            com.threedjava.math.Vec3 local = o.modelMatrix().inverse().transformPoint(scene.cursor().position);
+                            boolean any=false; for (com.threedjava.mesh.Vertex v: o.mesh.vertices()) if (v.selected) { any=true; break; }
+                            for (com.threedjava.mesh.Vertex v: o.mesh.vertices()) if (!any || v.selected) v.position = local;
+                            o.mesh.rebuild();
+                        });
                     } else {
-                        o.transform.position = scene.cursor().position;
-                        if (scene.autoKey()) animation.insertKeyframe(o.name, animation.currentFrame, o.transform);
+                        final com.threedjava.scene.Transform before = o.transform.copy();
+                        final com.threedjava.scene.Transform after = o.transform.copy();
+                        after.position = scene.cursor().position;
+                        execTransformWithAutoKey(o, before, after, "Selection to Cursor");
                     }
                     onChange.run(); yield textContent("ok");
                 }
@@ -470,11 +507,27 @@ public final class McpServer {
                     if (targets.isEmpty() && scene.active()!=null) targets.add(scene.active());
                     if (scene.editMode() == com.threedjava.scene.EditMode.EDIT && scene.active()!=null) {
                         SceneObject ao = scene.active();
-                        boolean any=false; for (com.threedjava.mesh.Vertex v: ao.mesh.vertices()) if (v.selected) { any=true; break; }
-                        for (com.threedjava.mesh.Vertex v: ao.mesh.vertices()) { if (any && !v.selected) continue; com.threedjava.math.Vec3 vp=v.position; v.position = new com.threedjava.math.Vec3(Math.round(vp.x/g)*g, Math.round(vp.y/g)*g, Math.round(vp.z/g)*g); }
-                        ao.mesh.rebuild();
+                        runUi(() -> {
+                            boolean any=false; for (com.threedjava.mesh.Vertex v: ao.mesh.vertices()) if (v.selected) { any=true; break; }
+                            for (com.threedjava.mesh.Vertex v: ao.mesh.vertices()) { if (any && !v.selected) continue; com.threedjava.math.Vec3 vp=v.position; v.position = new com.threedjava.math.Vec3(Math.round(vp.x/g)*g, Math.round(vp.y/g)*g, Math.round(vp.z/g)*g); }
+                            ao.mesh.rebuild();
+                        });
                     } else {
-                        for (SceneObject so : targets) { com.threedjava.math.Vec3 sp=so.transform.position; so.transform.position = new com.threedjava.math.Vec3(Math.round(sp.x/g)*g, Math.round(sp.y/g)*g, Math.round(sp.z/g)*g); if (scene.autoKey()) animation.insertKeyframe(so.name, animation.currentFrame, so.transform); }
+                        runUi(() -> {
+                            java.util.List<com.threedjava.edit.Command> all = new java.util.ArrayList<>();
+                            for (SceneObject so : targets) {
+                                com.threedjava.math.Vec3 sp=so.transform.position;
+                                com.threedjava.scene.Transform before = so.transform.copy();
+                                com.threedjava.scene.Transform after = so.transform.copy();
+                                after.position = new com.threedjava.math.Vec3(Math.round(sp.x/g)*g, Math.round(sp.y/g)*g, Math.round(sp.z/g)*g);
+                                all.add(new com.threedjava.edit.TransformCommand(so, before, after, "Snap to Grid"));
+                                if (scene.autoKey()) all.add(com.threedjava.edit.InsertKeyframeCommand.capture(animation, so.name, animation.currentFrame, after));
+                            }
+                            if (!all.isEmpty()) {
+                                com.threedjava.edit.Command cmd = all.size() == 1 ? all.get(0) : new com.threedjava.edit.CompositeCommand("Snap to Grid", all);
+                                if (commandStack != null) commandStack.execute(cmd); else cmd.execute();
+                            }
+                        });
                     }
                     onChange.run(); yield textContent("ok");
                 }
@@ -616,11 +669,63 @@ public final class McpServer {
                 case "set_texture" -> { SceneObject o = find(a.getString("object","")); if (o==null) yield toolError("object not found"); String tp=a.getString("path",""); java.awt.image.BufferedImage img = javax.imageio.ImageIO.read(new java.io.File(tp)); if (img==null) yield toolError("could not read image: "+tp); o.material.texture = img; o.material.texturePath = tp; onChange.run(); yield textContent("ok"); }
                 case "add_modifier" -> { SceneObject o = find(a.getString("object","")); if (o==null) yield toolError("object not found"); String type=a.getString("type","mirror"); switch(type) { case "mirror" -> o.modifiers.add(new com.threedjava.mesh.MirrorModifier(com.threedjava.mesh.Axis.valueOf(a.getString("axis","X").toUpperCase()))); case "subdiv" -> { com.threedjava.mesh.SubdivisionModifier sm=new com.threedjava.mesh.SubdivisionModifier((int)a.getNumber("levels",1)); sm.catmullClark = "catmull".equalsIgnoreCase(a.getString("mode","")); o.modifiers.add(sm);} case "array" -> o.modifiers.add(new com.threedjava.mesh.ArrayModifier((int)a.getNumber("count",3), new com.threedjava.math.Vec3(a.getNumber("dx",2),a.getNumber("dy",0),a.getNumber("dz",0)))); case "bevel" -> o.modifiers.add(new com.threedjava.mesh.BevelModifier(a.getNumber("amount",0.1), a.getNumber("height",0.0))); case "triangulate" -> o.modifiers.add(new com.threedjava.mesh.TriangulateModifier()); case "solidify" -> o.modifiers.add(new com.threedjava.mesh.SolidifyModifier(a.getNumber("thickness",0.1))); case "smooth" -> o.modifiers.add(new com.threedjava.mesh.SmoothModifier((int)a.getNumber("iterations",1), a.getNumber("factor",0.5))); case "weld" -> o.modifiers.add(new com.threedjava.mesh.WeldModifier(a.getNumber("epsilon",0.0001))); case "displace" -> o.modifiers.add(new com.threedjava.mesh.DisplaceModifier(a.getNumber("strength",0.2), a.getNumber("frequency",2.0))); case "decimate" -> o.modifiers.add(new com.threedjava.mesh.DecimateModifier(a.getNumber("ratio",0.5))); default -> { yield toolError("unknown modifier type"); } } onChange.run(); yield textContent("ok"); }
                 case "apply_modifiers" -> { SceneObject o=find(a.getString("object","")); if(o==null) yield toolError("object not found"); o.mesh=o.evaluatedMesh(); o.modifiers.clear(); onChange.run(); yield textContent("ok"); }
-                case "apply_transform" -> { SceneObject o=find(a.getString("object","")); if(o==null) yield toolError("object not found"); boolean loc = !(a.get("location") instanceof Json.Bool b1) || b1.value(); boolean rot = !(a.get("rotation") instanceof Json.Bool b2) || b2.value(); boolean scl = !(a.get("scale") instanceof Json.Bool b3) || b3.value(); com.threedjava.math.Mat4 m = new com.threedjava.scene.Transform(loc?o.transform.position:com.threedjava.math.Vec3.ZERO, rot?o.transform.rotation:com.threedjava.math.Vec3.ZERO, scl?o.transform.scale:new com.threedjava.math.Vec3(1,1,1)).toMatrix(); for(int i=0;i<o.mesh.vertexCount();i++) o.mesh.vertex(i).position = m.transformPoint(o.mesh.vertex(i).position); o.mesh.rebuild(); boolean changed=false; if(loc) { o.transform.position=com.threedjava.math.Vec3.ZERO; changed=true; } if(rot) { o.transform.rotation=com.threedjava.math.Vec3.ZERO; changed=true; } if(scl) { o.transform.scale=new com.threedjava.math.Vec3(1,1,1); changed=true; } if (changed && scene.autoKey()) animation.insertKeyframe(o.name, animation.currentFrame, o.transform); onChange.run(); yield textContent("ok"); }
+                case "apply_transform" -> {
+                    SceneObject o=find(a.getString("object","")); if(o==null) yield toolError("object not found");
+                    final boolean loc = !(a.get("location") instanceof Json.Bool b1) || b1.value();
+                    final boolean rot = !(a.get("rotation") instanceof Json.Bool b2) || b2.value();
+                    final boolean scl = !(a.get("scale") instanceof Json.Bool b3) || b3.value();
+                    final com.threedjava.mesh.Mesh beforeMesh = o.mesh.copy();
+                    final com.threedjava.math.Vec3 oldPos = o.transform.position;
+                    final com.threedjava.math.Vec3 oldRot = o.transform.rotation;
+                    final com.threedjava.math.Vec3 oldScale = o.transform.scale;
+                    com.threedjava.edit.Command cmd = new com.threedjava.edit.Command() {
+                        public String name(){ return "Apply Transform"; }
+                        public void execute() {
+                            com.threedjava.math.Mat4 m = new com.threedjava.scene.Transform(
+                                    loc ? oldPos : com.threedjava.math.Vec3.ZERO,
+                                    rot ? oldRot : com.threedjava.math.Vec3.ZERO,
+                                    scl ? oldScale : new com.threedjava.math.Vec3(1,1,1)).toMatrix();
+                            for (int i=0;i<o.mesh.vertexCount();i++) o.mesh.vertex(i).position = m.transformPoint(o.mesh.vertex(i).position);
+                            o.mesh.rebuild();
+                            if (loc) o.transform.position = com.threedjava.math.Vec3.ZERO;
+                            if (rot) o.transform.rotation = com.threedjava.math.Vec3.ZERO;
+                            if (scl) o.transform.scale = new com.threedjava.math.Vec3(1,1,1);
+                        }
+                        public void undo() {
+                            o.mesh = beforeMesh.copy();
+                            o.transform.position = oldPos; o.transform.rotation = oldRot; o.transform.scale = oldScale;
+                            o.mesh.rebuild();
+                        }
+                    };
+                    execCommandWithAutoKey(cmd, o);
+                    onChange.run(); yield textContent("ok");
+                }
                 case "clear_modifiers" -> { SceneObject o=find(a.getString("object","")); if(o==null) yield toolError("object not found"); o.modifiers.clear(); onChange.run(); yield textContent("ok"); }
                 case "list_modifiers" -> { SceneObject o=find(a.getString("object","")); if(o==null) yield toolError("object not found"); StringBuilder sb=new StringBuilder(); for(int i=0;i<o.modifiers.size();i++){ if(i>0) sb.append("\n"); sb.append(i).append(": ").append(o.modifiers.get(i).name()); } yield textContent(sb.toString()); }
-                case "origin_to_geometry" -> { SceneObject o=find(a.getString("object","")); if(o==null) yield toolError("object not found"); com.threedjava.math.Vec3 c=o.mesh.bounds().center(); com.threedjava.mesh.MeshOps.originToGeometry(o.mesh); o.transform.position = o.transform.position.add(new com.threedjava.scene.Transform(com.threedjava.math.Vec3.ZERO,o.transform.rotation,o.transform.scale).toMatrix().transformPoint(c)); if (scene.autoKey()) animation.insertKeyframe(o.name, animation.currentFrame, o.transform); onChange.run(); yield textContent("ok"); }
-                case "origin_to_cursor" -> { SceneObject o=find(a.getString("object","")); if(o==null) yield toolError("object not found"); com.threedjava.math.Vec3 local=o.modelMatrix().inverse().transformPoint(scene.cursor().position); com.threedjava.mesh.MeshOps.originToPoint(o.mesh, local); o.transform.position = o.transform.position.add(new com.threedjava.scene.Transform(com.threedjava.math.Vec3.ZERO,o.transform.rotation,o.transform.scale).toMatrix().transformPoint(local)); if (scene.autoKey()) animation.insertKeyframe(o.name, animation.currentFrame, o.transform); onChange.run(); yield textContent("ok"); }
+                case "origin_to_geometry" -> {
+                    SceneObject o=find(a.getString("object","")); if(o==null) yield toolError("object not found");
+                    final com.threedjava.mesh.Mesh beforeMesh = o.mesh.copy();
+                    final com.threedjava.math.Vec3 oldPos = o.transform.position;
+                    final com.threedjava.math.Vec3 c = o.mesh.bounds().center();
+                    com.threedjava.edit.Command cmd = new com.threedjava.edit.Command() {
+                        public String name(){ return "Origin to Geometry"; }
+                        public void execute(){ com.threedjava.mesh.MeshOps.originToGeometry(o.mesh); o.transform.position = oldPos.add(new com.threedjava.scene.Transform(com.threedjava.math.Vec3.ZERO, o.transform.rotation, o.transform.scale).toMatrix().transformPoint(c)); o.mesh.rebuild(); }
+                        public void undo(){ o.mesh = beforeMesh.copy(); o.transform.position = oldPos; o.mesh.rebuild(); }
+                    };
+                    execCommandWithAutoKey(cmd, o); onChange.run(); yield textContent("ok");
+                }
+                case "origin_to_cursor" -> {
+                    SceneObject o=find(a.getString("object","")); if(o==null) yield toolError("object not found");
+                    final com.threedjava.mesh.Mesh beforeMesh = o.mesh.copy();
+                    final com.threedjava.math.Vec3 oldPos = o.transform.position;
+                    final com.threedjava.math.Vec3 local = o.modelMatrix().inverse().transformPoint(scene.cursor().position);
+                    com.threedjava.edit.Command cmd = new com.threedjava.edit.Command() {
+                        public String name(){ return "Origin to Cursor"; }
+                        public void execute(){ com.threedjava.mesh.MeshOps.originToPoint(o.mesh, local); o.transform.position = oldPos.add(new com.threedjava.scene.Transform(com.threedjava.math.Vec3.ZERO, o.transform.rotation, o.transform.scale).toMatrix().transformPoint(local)); o.mesh.rebuild(); }
+                        public void undo(){ o.mesh = beforeMesh.copy(); o.transform.position = oldPos; o.mesh.rebuild(); }
+                    };
+                    execCommandWithAutoKey(cmd, o); onChange.run(); yield textContent("ok");
+                }
                 case "bake_solar_system" -> { if (solarBodies.isEmpty()) yield toolError("no solar system demo loaded"); int step = (int)a.getNumber("step", Math.max(1, animation.frameCount/120)); for (int f=0; f<=animation.frameCount; f+=step) { com.threedjava.demo.SolarSystemDemo.applyFrame(solarBodies, f, animation.frameCount); for (com.threedjava.demo.SolarSystemDemo.Body b: solarBodies) if (b.object!=null) animation.insertKeyframe(b.object.name, f, b.object.transform); } com.threedjava.demo.SolarSystemDemo.applyFrame(solarBodies, animation.currentFrame, animation.frameCount); onChange.run(); yield textContent("baked solar system step="+step); }
                 case "undo" -> { onUndo.run(); onChange.run(); yield textContent("ok undo"); }
                 case "redo" -> { onRedo.run(); onChange.run(); yield textContent("ok redo"); }
