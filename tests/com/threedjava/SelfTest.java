@@ -663,6 +663,25 @@ public final class SelfTest {
         check(approx(obj2.transform.rotation.z, Math.PI / 2, 1e-9), "numeric rotate preview sets axis");
         rNum.cancel();
         check(approx(obj2.transform.rotation.z, 0.0, 1e-9), "numeric rotate cancel restores");
+
+        // NUMERIC PREVIEW RESET (empty/invalid buffer behavior uses resetPreview)
+        com.threedjava.edit.TransformSession gReset = new com.threedjava.edit.TransformSession(
+                obj2, com.threedjava.edit.TransformSession.Mode.GRAB, com.threedjava.mesh.Axis.X, false);
+        gReset.previewNumeric(3.0);
+        check(approx(obj2.transform.position.x, 3.0, 1e-9), "numeric preview moves before reset");
+        gReset.resetPreview();
+        check(approx(obj2.transform.position.x, 0.0, 1e-9), "resetPreview restores original transform");
+
+        // PLANE CONSTRAINT (grab excludes axis)
+        com.threedjava.edit.TransformSession gPlane = new com.threedjava.edit.TransformSession(
+                obj2, com.threedjava.edit.TransformSession.Mode.GRAB, null, false);
+        gPlane.setPlaneConstraint(com.threedjava.mesh.Axis.X); // exclude X => move on YZ
+        Vec3 pPlane0 = obj2.transform.position;
+        gPlane.drag(10, 10, 0.01, Vec3.UNIT_X, Vec3.UNIT_Y);
+        check(approx(obj2.transform.position.x, pPlane0.x, 1e-9), "plane constraint excludes X");
+        check(obj2.transform.position.distance(pPlane0) > 0.0, "plane constraint still moves on plane");
+        gPlane.cancel();
+        check(obj2.transform.position.approx(pPlane0, 1e-9), "plane constraint cancel restores");
     }
 
     private static void testGizmoAndElements() {
