@@ -1137,6 +1137,19 @@ public final class SelfTest {
         check(cs2.canUndo(), "element grab commits undo");
         cs2.undo();
         check(obj2.mesh.vertex(0).position.distance(v0before) < 1e-6, "element grab undo restores");
+
+        // Element numeric preview (grab X) + reset/cancel
+        for (com.threedjava.mesh.Vertex v : obj2.mesh.vertices()) v.selected = false;
+        obj2.mesh.vertex(0).selected = true;
+        com.threedjava.math.Vec3 ev0 = obj2.mesh.vertex(0).position;
+        com.threedjava.edit.TransformSession tsNum = new com.threedjava.edit.TransformSession(obj2, com.threedjava.edit.TransformSession.Mode.GRAB, com.threedjava.mesh.Axis.X, false);
+        tsNum.previewNumeric(1.5);
+        check(approx(obj2.mesh.vertex(0).position.x, ev0.x + 1.5, 1e-9), "element numeric preview moves selected vertex");
+        tsNum.resetPreview();
+        check(obj2.mesh.vertex(0).position.distance(ev0) < 1e-9, "element numeric resetPreview restores");
+        tsNum.previewNumeric(0.5);
+        tsNum.cancel();
+        check(obj2.mesh.vertex(0).position.distance(ev0) < 1e-9, "element numeric cancel restores");
     }
 
     private static void testMeshOpsRobustness() {
