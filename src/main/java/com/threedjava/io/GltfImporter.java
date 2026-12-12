@@ -245,20 +245,23 @@ public final class GltfImporter {
         if (node == null) return;
         double[] local = nodeMatrix(node);
         double[] world = mul4(parent, local);
-        boolean preserveTrs = isIdentity(parent) && node.get("matrix") == null;
         if (node.get("mesh") instanceof Json.Num mn) {
             int mi = (int) mn.value();
             if (mi >= 0 && mi < meshes.items().size()) {
                 Mesh out = new Mesh();
                 Json.Obj meshObj = asObj(meshes.items().get(mi));
-                appendMesh(meshObj, accessors, bufferViews, bufferData, preserveTrs ? identity4() : world, out);
+                com.threedjava.scene.Transform worldTransform = new com.threedjava.scene.Transform();
+                boolean decomposed = decomposeTRS(world, worldTransform);
+                // Safe bake policy: keep mesh local and apply world TRS when decomposable; otherwise bake world into vertices.
+                double[] meshMatrix = decomposed ? identity4() : world;
+                appendMesh(meshObj, accessors, bufferViews, bufferData, meshMatrix, out);
                 if (out.vertexCount() > 0) {
                     out.rebuild();
                     String nname = node.getString("name", null);
                     String mname = meshObj == null ? null : meshObj.getString("name", null);
                     String name = nname != null ? nname : (mname != null ? mname : (baseName == null ? "ImportedGLTF" : baseName));
                     com.threedjava.scene.SceneObject so = new com.threedjava.scene.SceneObject(nextId.getAndIncrement(), name, out);
-                    if (preserveTrs) applyTrsToTransform(so.transform, node);
+                    if (decomposed) so.transform.copyFrom(worldTransform);
                     applyFirstMaterial(so, meshObj, materials, textures, images, base, bufferData, bufferViews);
                     scene.add(so);
                 }
@@ -520,6 +523,60 @@ public final class GltfImporter {
             double[] e = quatToEuler(((Json.Num)rot.items().get(0)).value(), ((Json.Num)rot.items().get(1)).value(), ((Json.Num)rot.items().get(2)).value(), ((Json.Num)rot.items().get(3)).value());
             t.rotation = new com.threedjava.math.Vec3(e[0], e[1], e[2]);
         }
+    }
+
+    private static boolean decomposeTRS(double[] m, com.threedjava.scene.Transform out) {
+        if (m == null || out == null) return false;
+        // translation
+        out.position = new com.threedjava.math.Vec3(m[12], m[13], m[14]);
+        // scale = lengths of basis vectors (columns)
+        double sx = Math.sqrt(m[0]*m[0] + m[1]*m[1] + m[2]*m[2]);
+        double sy = Math.sqrt(m[4]*m[4] + m[5]*m[5] + m[6]*m[6]);
+        double sz = Math.sqrt(m[8]*m[8] + m[9]*m[9] + m[10]*m[10]);
+        if (sx < 1e-12 || sy < 1e-12 || sz < 1e-12) return false;
+        // handle negative determinant (uniformly flip one axis)
+        double det = m[0]*(m[5]*m[10]-m[6]*m[9]) - m[4]*(m[1]*m[10]-m[2]*m[9]) + m[8]*(m[1]*m[6]-m[2]*m[5]);
+        if (det < 0) { sx = -sx; }
+        double r00=m[0]/sx, r01=m[4]/sy, r02=m[8]/sz;
+        double r10=m[1]/sx, r11=m[5]/sy, r12=m[9]/sz;
+        double r20=m[2]/sx, r21=m[6]/sy, r22=m[10]/sz;
+        // reject obvious shear/non-orthogonal matrices (fallback to bake)
+        double c01 = r00*r01 + r10*r11 + r20*r21;
+        double c02 = r00*r02 + r10*r12 + r20*r22;
+        double c12 = r01*r02 + r11*r12 + r21*r22;
+        if (Math.abs(c01) > 1e-3 || Math.abs(c02) > 1e-3 || Math.abs(c12) > 1e-3) return false;
+        // rotation matrix to quaternion
+        double trace = r00 + r11 + r22;
+        double qx,qy,qz,qw;
+        if (trace > 0) {
+            double t = Math.sqrt(trace + 1.0) * 2;
+            qw = 0.25 * t;
+            qx = (r21 - r12) / t;
+            qy = (r02 - r20) / t;
+            qz = (r10 - r01) / t;
+        } else if (r00 > r11 && r00 > r22) {
+            double t = Math.sqrt(1.0 + r00 - r11 - r22) * 2;
+            qw = (r21 - r12) / t;
+            qx = 0.25 * t;
+            qy = (r01 + r10) / t;
+            qz = (r02 + r20) / t;
+        } else if (r11 > r22) {
+            double t = Math.sqrt(1.0 + r11 - r00 - r22) * 2;
+            qw = (r02 - r20) / t;
+            qx = (r01 + r10) / t;
+            qy = 0.25 * t;
+            qz = (r12 + r21) / t;
+        } else {
+            double t = Math.sqrt(1.0 + r22 - r00 - r11) * 2;
+            qw = (r10 - r01) / t;
+            qx = (r02 + r20) / t;
+            qy = (r12 + r21) / t;
+            qz = 0.25 * t;
+        }
+        double[] e = quatToEuler(qx,qy,qz,qw);
+        out.rotation = new com.threedjava.math.Vec3(e[0], e[1], e[2]);
+        out.scale = new com.threedjava.math.Vec3(sx, sy, sz);
+        return !(Double.isNaN(out.position.x) || Double.isNaN(out.rotation.x) || Double.isNaN(out.scale.x));
     }
 
     private static double[] nodeMatrix(Json.Obj node) {

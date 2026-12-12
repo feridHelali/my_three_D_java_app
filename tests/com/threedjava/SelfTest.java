@@ -235,6 +235,28 @@ public final class SelfTest {
             java.nio.file.Files.deleteIfExists(gan);
             java.nio.file.Files.deleteIfExists(gan.resolveSibling(gan.getFileName().toString().replaceFirst("\\.gltf$", "") + ".bin"));
 
+            // glTF nested node hierarchy: preserve flattened world TRS on imported object
+            String nestedGltf = "{\n" +
+                " \"asset\":{\"version\":\"2.0\"},\n" +
+                " \"buffers\":[{\"uri\":\"data:application/octet-stream;base64," + b64 + "\",\"byteLength\":48}],\n" +
+                " \"bufferViews\":[{\"buffer\":0,\"byteOffset\":0,\"byteLength\":36},{\"buffer\":0,\"byteOffset\":36,\"byteLength\":12}],\n" +
+                " \"accessors\":[{\"bufferView\":0,\"componentType\":5126,\"count\":3,\"type\":\"VEC3\"},{\"bufferView\":1,\"componentType\":5125,\"count\":3,\"type\":\"SCALAR\"}],\n" +
+                " \"meshes\":[{\"primitives\":[{\"attributes\":{\"POSITION\":0},\"indices\":1}]}],\n" +
+                " \"nodes\":[{\"name\":\"Parent\",\"translation\":[10,0,0],\"children\":[1]},{\"name\":\"Child\",\"mesh\":0,\"translation\":[0,2,0]}],\n" +
+                " \"scenes\":[{\"nodes\":[0]}],\"scene\":0\n" +
+                "}";
+            java.nio.file.Path ng = java.nio.file.Files.createTempFile("tdj_nested", ".gltf");
+            java.nio.file.Files.writeString(ng, nestedGltf);
+            com.threedjava.io.GltfImporter.ImportResult nir = com.threedjava.io.GltfImporter.importSceneWithAnimation(ng, "nested");
+            check(!nir.scene.objects().isEmpty(), "nested glTF import has object");
+            com.threedjava.scene.SceneObject nobj = nir.scene.objects().get(0);
+            check(Math.abs(nobj.transform.position.x - 10.0) < 1e-3, "nested glTF preserves parent world X");
+            check(Math.abs(nobj.transform.position.y - 2.0) < 1e-3, "nested glTF preserves child world Y");
+            com.threedjava.math.Vec3 nbmin = nobj.mesh.bounds().min();
+            com.threedjava.math.Vec3 nbmax = nobj.mesh.bounds().max();
+            check(Math.abs(nbmin.x - 0.0) < 1e-3 && Math.abs(nbmax.x - 1.0) < 1e-3, "nested glTF keeps mesh local");
+            java.nio.file.Files.deleteIfExists(ng);
+
             // glTF transform round-trip (preserve TRS on top-level node)
             com.threedjava.scene.Scene trsScene = new com.threedjava.scene.Scene();
             com.threedjava.scene.SceneObject trsObj = trsScene.addMesh("TrsCube", com.threedjava.mesh.PrimitiveFactory.cube(1));
