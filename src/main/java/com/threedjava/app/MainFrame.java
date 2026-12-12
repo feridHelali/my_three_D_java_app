@@ -113,6 +113,7 @@ public final class MainFrame extends JFrame {
             }
             viewportPanel.repaint();
         });
+        installOutlinerContextMenu();
 
         // outliner on the LEFT (Blender-like), properties on RIGHT
         javax.swing.JTabbedPane propsTabs = new javax.swing.JTabbedPane();
@@ -145,7 +146,6 @@ public final class MainFrame extends JFrame {
                 return this;
             }
         });
-        installOutlinerContextMenu();
 
         setJMenuBar(buildMenuBar());
         add(buildToolBar(), BorderLayout.NORTH);
@@ -257,14 +257,26 @@ public final class MainFrame extends JFrame {
 
     private void installOutlinerContextMenu() {
         javax.swing.JPopupMenu menu = new javax.swing.JPopupMenu();
-        menu.add(new javax.swing.JMenuItem(new javax.swing.AbstractAction("Rename") { public void actionPerformed(java.awt.event.ActionEvent e){ renameSelected(); }}));
-        menu.add(new javax.swing.JMenuItem(new javax.swing.AbstractAction("Duplicate") { public void actionPerformed(java.awt.event.ActionEvent e){ duplicateSelected(); refreshOutliner(); viewportPanel.repaint(); }}));
-        menu.add(new javax.swing.JMenuItem(new javax.swing.AbstractAction("Delete") { public void actionPerformed(java.awt.event.ActionEvent e){ deleteSelected(); }}));
+        final SceneObject[] target = new SceneObject[1];
+        javax.swing.JMenuItem miRename = new javax.swing.JMenuItem("Rename...");
+        javax.swing.JMenuItem miDuplicate = new javax.swing.JMenuItem("Duplicate");
+        javax.swing.JMenuItem miDelete = new javax.swing.JMenuItem("Delete");
+        javax.swing.JMenuItem miHide = new javax.swing.JMenuItem("Hide/Unhide");
+        javax.swing.JMenuItem miFrame = new javax.swing.JMenuItem("Frame Selected");
+        menu.add(miRename);
+        menu.add(miDuplicate);
+        menu.add(miDelete);
         menu.addSeparator();
-        menu.add(new javax.swing.JMenuItem(new javax.swing.AbstractAction("Hide") { public void actionPerformed(java.awt.event.ActionEvent e){ hideSelected(); }}));
+        menu.add(miHide);
         menu.add(new javax.swing.JMenuItem(new javax.swing.AbstractAction("Unhide All") { public void actionPerformed(java.awt.event.ActionEvent e){ unhideAll(); }}));
         menu.addSeparator();
-        menu.add(new javax.swing.JMenuItem(new javax.swing.AbstractAction("Set Active / Select") { public void actionPerformed(java.awt.event.ActionEvent e){ viewportPanel.repaint(); }}));
+        menu.add(miFrame);
+        miRename.addActionListener(e -> { SceneObject o=target[0]; if(o==null) return; scene.clearSelection(); o.selected=true; scene.setActive(o); renameSelected(); });
+        miDuplicate.addActionListener(e -> { SceneObject o=target[0]; if(o==null) return; scene.clearSelection(); o.selected=true; scene.setActive(o); duplicateSelected(); });
+        miDelete.addActionListener(e -> { SceneObject o=target[0]; if(o==null) return; scene.clearSelection(); o.selected=true; scene.setActive(o); deleteSelected(); });
+        miHide.addActionListener(e -> { SceneObject o=target[0]; if(o==null) return; o.visible = !o.visible; refreshOutliner(); viewportPanel.repaint(); refreshProps(); });
+        miFrame.addActionListener(e -> { SceneObject o=target[0]; if(o==null) return; scene.clearSelection(); o.selected=true; scene.setActive(o); viewportPanel.frameSelected(); viewportPanel.repaint(); refreshOutliner(); });
+
         javax.swing.InputMap oim = outliner.getInputMap(javax.swing.JComponent.WHEN_FOCUSED);
         javax.swing.ActionMap oam = outliner.getActionMap();
         oim.put(javax.swing.KeyStroke.getKeyStroke(java.awt.event.KeyEvent.VK_DELETE, 0), "delObj");
@@ -300,7 +312,12 @@ public final class MainFrame extends JFrame {
             private void maybe(java.awt.event.MouseEvent e) {
                 if (!e.isPopupTrigger()) return;
                 javax.swing.tree.TreePath p = outliner.getPathForLocation(e.getX(), e.getY());
-                if (p != null) outliner.setSelectionPath(p);
+                if (p == null) return;
+                outliner.setSelectionPath(p);
+                Object node = ((javax.swing.tree.DefaultMutableTreeNode) p.getLastPathComponent()).getUserObject();
+                if (!(node instanceof SceneObject o)) return;
+                target[0] = o;
+                miHide.setText(o.visible ? "Hide" : "Unhide");
                 menu.show(outliner, e.getX(), e.getY());
             }
         });
