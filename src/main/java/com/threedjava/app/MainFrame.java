@@ -430,6 +430,16 @@ public final class MainFrame extends JFrame {
             };
             executeCommandWithAutoKey(cmd, o);
         }));
+        objOrigin.add(item("Geometry to Origin", 0, 0, e -> {
+            SceneObject o = scene.active(); if (o == null) return;
+            final com.threedjava.mesh.Mesh before = o.mesh.copy();
+            com.threedjava.edit.Command cmd = new com.threedjava.edit.Command() {
+                public String name(){ return "Geometry to Origin"; }
+                public void execute(){ com.threedjava.mesh.MeshOps.originToGeometry(o.mesh); o.mesh.rebuild(); refreshOutliner(); viewportPanel.repaint(); refreshProps(); }
+                public void undo(){ o.mesh = before.copy(); o.mesh.rebuild(); refreshOutliner(); viewportPanel.repaint(); refreshProps(); }
+            };
+            executeCommandWithAutoKey(cmd, o);
+        }));
         objOrigin.add(item("Origin to 3D Cursor", 0, 0, e -> {
             SceneObject o=scene.active(); if(o==null) return;
             final com.threedjava.mesh.Mesh before = o.mesh.copy();
