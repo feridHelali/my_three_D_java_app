@@ -669,6 +669,10 @@ public final class MainFrame extends JFrame {
             try { viewportPanel.setSnapGrid(Double.parseDouble(sv.trim())); } catch (Exception ignored) {}
         }));
         viewSnap.add(item("Snap Selection to Grid (Ctrl+Shift+S)", 0, 0, e -> snapSelectionToGrid()));
+        viewSnap.addSeparator();
+        viewSnap.add(item("Selection to Cursor", 0, 0, e -> selectionToCursor()));
+        viewSnap.add(item("Cursor to Selected", 0, 0, e -> cursorToSelected()));
+        viewSnap.add(item("Cursor to World Origin", 0, 0, e -> { scene.cursor().cursorToOrigin(); viewportPanel.repaint(); }));
         view.add(viewSnap);
 
         JMenu viewShading = new JMenu("Shading");
@@ -1159,6 +1163,35 @@ public final class MainFrame extends JFrame {
         if (rot) after.rotation = com.threedjava.math.Vec3.ZERO;
         if (scl) after.scale = new com.threedjava.math.Vec3(1,1,1);
         executeTransformCommand(o, before, after, "Clear Transform");
+    }
+
+    private void cursorToSelected() {
+        SceneObject o=scene.active(); if(o==null) return;
+        com.threedjava.math.Vec3 p = o.mesh.bounds().center();
+        if (scene.editMode() == com.threedjava.scene.EditMode.EDIT) {
+            double x=0,y=0,z=0; int n=0;
+            for (com.threedjava.mesh.Vertex v: o.mesh.vertices()) if (v.selected) { x+=v.position.x; y+=v.position.y; z+=v.position.z; n++; }
+            if (n>0) p = new com.threedjava.math.Vec3(x/n,y/n,z/n);
+        }
+        scene.cursor().cursorToSelection(o.modelMatrix().transformPoint(p));
+        viewportPanel.repaint();
+    }
+
+    private void selectionToCursor() {
+        SceneObject o=scene.active(); if(o==null) return;
+        final com.threedjava.math.Vec3 target = scene.cursor().position;
+        if (scene.editMode() == com.threedjava.scene.EditMode.EDIT) {
+            final com.threedjava.math.Vec3 local = o.modelMatrix().inverse().transformPoint(target);
+            applyMeshOp("Selection to Cursor", m -> {
+                boolean any=false; for (com.threedjava.mesh.Vertex v: m.vertices()) if (v.selected) { any=true; break; }
+                for (com.threedjava.mesh.Vertex v: m.vertices()) if (!any || v.selected) v.position = local;
+            });
+        } else {
+            final com.threedjava.scene.Transform before = o.transform.copy();
+            final com.threedjava.scene.Transform after = o.transform.copy();
+            after.position = target;
+            executeTransformCommand(o, before, after, "Selection to Cursor");
+        }
     }
 
     private void snapSelectionToGrid() {
