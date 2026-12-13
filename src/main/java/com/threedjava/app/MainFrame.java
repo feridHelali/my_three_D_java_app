@@ -268,6 +268,7 @@ public final class MainFrame extends JFrame {
         menu.add(miDelete);
         menu.addSeparator();
         menu.add(miHide);
+        menu.add(new javax.swing.JMenuItem(new javax.swing.AbstractAction("Hide Others") { public void actionPerformed(java.awt.event.ActionEvent e){ SceneObject o=target[0]; if(o==null) return; scene.clearSelection(); o.selected=true; scene.setActive(o); hideUnselected(); }}));
         menu.add(new javax.swing.JMenuItem(new javax.swing.AbstractAction("Unhide All") { public void actionPerformed(java.awt.event.ActionEvent e){ unhideAll(); }}));
         menu.addSeparator();
         menu.add(miFrame);
