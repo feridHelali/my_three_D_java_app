@@ -41,8 +41,8 @@ public final class MainFrame extends JFrame {
     private static final long serialVersionUID = 1L;
 
     final Scene scene = new Scene();
-    private final CommandStack commandStack = new CommandStack();
-    private final ViewportPanel viewportPanel = new ViewportPanel(scene, commandStack);
+    final CommandStack commandStack = new CommandStack();
+    final ViewportPanel viewportPanel = new ViewportPanel(scene, commandStack);
     private final javax.swing.JLabel statusBar = new javax.swing.JLabel("Ready");
     private final ThemeManager themeManager = new ThemeManager();
     private final Keymap keymap = new Keymap();
@@ -53,10 +53,11 @@ public final class MainFrame extends JFrame {
     private javax.swing.JCheckBox propEditCheck;
     private javax.swing.JCheckBox autoKeyCheck;
     private boolean syncingUi;
-    private TimelinePanel timelinePanel;
-    private final javax.swing.tree.DefaultMutableTreeNode outlinerRoot = new javax.swing.tree.DefaultMutableTreeNode("Scene");
-    private final javax.swing.tree.DefaultTreeModel outlinerTreeModel = new javax.swing.tree.DefaultTreeModel(outlinerRoot);
-    private final javax.swing.JTree outliner = new javax.swing.JTree(outlinerTreeModel);
+    TimelinePanel timelinePanel;
+    final javax.swing.tree.DefaultMutableTreeNode outlinerRoot = new javax.swing.tree.DefaultMutableTreeNode("Scene");
+    final javax.swing.tree.DefaultTreeModel outlinerTreeModel = new javax.swing.tree.DefaultTreeModel(outlinerRoot);
+    final javax.swing.JTree outliner = new javax.swing.JTree(outlinerTreeModel);
+    private final OutlinerController outlinerController = new OutlinerController(this);
     private javax.swing.JComponent propsPanel;
     private javax.swing.JLabel propName = new javax.swing.JLabel("Name: -");
     private javax.swing.JLabel propVerts = new javax.swing.JLabel("Verts: -");
@@ -113,8 +114,7 @@ public final class MainFrame extends JFrame {
             }
             viewportPanel.repaint();
         });
-        installOutlinerContextMenu();
-        installOutlinerDragDrop();
+        outlinerController.install();
 
         // outliner on the LEFT (Blender-like), properties on RIGHT
         javax.swing.JTabbedPane propsTabs = new javax.swing.JTabbedPane();
@@ -254,128 +254,6 @@ public final class MainFrame extends JFrame {
         bind(im, am, "clearLocation", java.awt.event.KeyEvent.VK_G, java.awt.event.InputEvent.ALT_DOWN_MASK, () -> clearTransform(true,false,false));
         bind(im, am, "clearRotation", java.awt.event.KeyEvent.VK_R, java.awt.event.InputEvent.ALT_DOWN_MASK, () -> clearTransform(false,true,false));
         bind(im, am, "clearScale", java.awt.event.KeyEvent.VK_S, java.awt.event.InputEvent.ALT_DOWN_MASK, () -> clearTransform(false,false,true));
-    }
-
-    private void installOutlinerDragDrop() {
-        outliner.setDragEnabled(true);
-        outliner.setDropMode(javax.swing.DropMode.ON_OR_INSERT);
-        final SceneObject[] dragged = new SceneObject[1];
-        outliner.setTransferHandler(new javax.swing.TransferHandler() {
-            @Override public int getSourceActions(javax.swing.JComponent c) { return MOVE; }
-            @Override protected java.awt.datatransfer.Transferable createTransferable(javax.swing.JComponent c) {
-                javax.swing.tree.TreePath p = outliner.getSelectionPath();
-                if (p == null) return null;
-                Object u = ((javax.swing.tree.DefaultMutableTreeNode)p.getLastPathComponent()).getUserObject();
-                if (!(u instanceof SceneObject so)) return null;
-                dragged[0] = so;
-                return new java.awt.datatransfer.StringSelection(String.valueOf(so.id));
-            }
-            @Override public boolean canImport(javax.swing.TransferHandler.TransferSupport support) {
-                return support.isDrop() && dragged[0] != null;
-            }
-            @Override public boolean importData(javax.swing.TransferHandler.TransferSupport support) {
-                if (!canImport(support)) return false;
-                SceneObject src = dragged[0]; if (src == null) return false;
-                javax.swing.JTree.DropLocation dl = (javax.swing.JTree.DropLocation) support.getDropLocation();
-                javax.swing.tree.TreePath destPath = dl.getPath();
-                SceneObject newParent = null;
-                if (destPath != null) {
-                    Object u = ((javax.swing.tree.DefaultMutableTreeNode)destPath.getLastPathComponent()).getUserObject();
-                    if (u instanceof SceneObject so) newParent = so;
-                }
-                if (newParent == src) return false;
-                SceneObject p = newParent; while (p != null) { if (p == src) return false; p = p.parent; }
-                final SceneObject targetParent = newParent;
-                final SceneObject beforeParent = src.parent;
-                final com.threedjava.scene.Transform beforeT = src.transform.copy();
-                commandStack.execute(new com.threedjava.edit.Command() {
-                    public String name(){ return "Reparent"; }
-                    public void execute(){ src.setParent(targetParent, true); refreshOutliner(); viewportPanel.repaint(); refreshProps(); }
-                    public void undo(){ src.setParent(beforeParent, false); src.transform.copyFrom(beforeT); refreshOutliner(); viewportPanel.repaint(); refreshProps(); }
-                });
-                dragged[0] = null;
-                return true;
-            }
-        });
-    }
-
-    private void installOutlinerContextMenu() {
-        javax.swing.JPopupMenu menu = new javax.swing.JPopupMenu();
-        final SceneObject[] target = new SceneObject[1];
-        javax.swing.JMenuItem miRename = new javax.swing.JMenuItem("Rename...");
-        javax.swing.JMenuItem miDuplicate = new javax.swing.JMenuItem("Duplicate");
-        javax.swing.JMenuItem miDelete = new javax.swing.JMenuItem("Delete");
-        javax.swing.JMenuItem miHide = new javax.swing.JMenuItem("Hide/Unhide");
-        javax.swing.JMenuItem miFrame = new javax.swing.JMenuItem("Frame Selected");
-        menu.add(miRename);
-        menu.add(miDuplicate);
-        menu.add(miDelete);
-        menu.addSeparator();
-        menu.add(miHide);
-        menu.add(new javax.swing.JMenuItem(new javax.swing.AbstractAction("Hide Others") { public void actionPerformed(java.awt.event.ActionEvent e){ SceneObject o=target[0]; if(o==null) return; scene.clearSelection(); o.selected=true; scene.setActive(o); hideUnselected(); }}));
-        menu.add(new javax.swing.JMenuItem(new javax.swing.AbstractAction("Unhide All") { public void actionPerformed(java.awt.event.ActionEvent e){ unhideAll(); }}));
-        menu.addSeparator();
-        javax.swing.JMenuItem miParentToThis = new javax.swing.JMenuItem("Make Parent Of Selection");
-        javax.swing.JMenuItem miClearParent = new javax.swing.JMenuItem("Clear Parent (Keep Transform)");
-        menu.add(miParentToThis);
-        menu.add(miClearParent);
-        menu.addSeparator();
-        menu.add(new javax.swing.JMenuItem(new javax.swing.AbstractAction("Select All") { public void actionPerformed(java.awt.event.ActionEvent e){ selectAllContext(); }}));
-        menu.add(new javax.swing.JMenuItem(new javax.swing.AbstractAction("Invert Selection") { public void actionPerformed(java.awt.event.ActionEvent e){ invertSelectionContext(); }}));
-        menu.addSeparator();
-        menu.add(miFrame);
-        miParentToThis.addActionListener(e -> { SceneObject o=target[0]; if(o==null) return; scene.setActive(o); setParentToActive(true); });
-        miClearParent.addActionListener(e -> { SceneObject o=target[0]; if(o==null) return; scene.clearSelection(); o.selected=true; scene.setActive(o); clearParentSelected(true); });
-        miRename.addActionListener(e -> { SceneObject o=target[0]; if(o==null) return; scene.clearSelection(); o.selected=true; scene.setActive(o); renameSelected(); });
-        miDuplicate.addActionListener(e -> { SceneObject o=target[0]; if(o==null) return; scene.clearSelection(); o.selected=true; scene.setActive(o); duplicateSelected(); });
-        miDelete.addActionListener(e -> { SceneObject o=target[0]; if(o==null) return; scene.clearSelection(); o.selected=true; scene.setActive(o); deleteSelected(); });
-        miHide.addActionListener(e -> { SceneObject o=target[0]; if(o==null) return; o.visible = !o.visible; refreshOutliner(); viewportPanel.repaint(); refreshProps(); });
-        miFrame.addActionListener(e -> { SceneObject o=target[0]; if(o==null) return; scene.clearSelection(); o.selected=true; scene.setActive(o); viewportPanel.frameSelected(); viewportPanel.repaint(); refreshOutliner(); });
-
-        javax.swing.InputMap oim = outliner.getInputMap(javax.swing.JComponent.WHEN_FOCUSED);
-        javax.swing.ActionMap oam = outliner.getActionMap();
-        oim.put(javax.swing.KeyStroke.getKeyStroke(java.awt.event.KeyEvent.VK_DELETE, 0), "delObj");
-        oim.put(javax.swing.KeyStroke.getKeyStroke(java.awt.event.KeyEvent.VK_F2, 0), "renObj");
-        oim.put(javax.swing.KeyStroke.getKeyStroke(java.awt.event.KeyEvent.VK_D, java.awt.event.InputEvent.SHIFT_DOWN_MASK), "dupObj");
-        oim.put(javax.swing.KeyStroke.getKeyStroke(java.awt.event.KeyEvent.VK_H, 0), "hideObj");
-        oim.put(javax.swing.KeyStroke.getKeyStroke(java.awt.event.KeyEvent.VK_H, java.awt.event.InputEvent.ALT_DOWN_MASK), "unhideObj");
-        oam.put("delObj", new javax.swing.AbstractAction(){ public void actionPerformed(java.awt.event.ActionEvent e){ deleteSelected(); }});
-        oam.put("renObj", new javax.swing.AbstractAction(){ public void actionPerformed(java.awt.event.ActionEvent e){ renameSelected(); }});
-        oam.put("dupObj", new javax.swing.AbstractAction(){ public void actionPerformed(java.awt.event.ActionEvent e){ duplicateSelected(); }});
-        oam.put("hideObj", new javax.swing.AbstractAction(){ public void actionPerformed(java.awt.event.ActionEvent e){ hideSelected(); }});
-        oam.put("unhideObj", new javax.swing.AbstractAction(){ public void actionPerformed(java.awt.event.ActionEvent e){ unhideAll(); }});
-        outliner.addMouseListener(new java.awt.event.MouseAdapter() {
-            @Override public void mousePressed(java.awt.event.MouseEvent e) { maybe(e); }
-            @Override public void mouseReleased(java.awt.event.MouseEvent e) { maybe(e); }
-            @Override public void mouseClicked(java.awt.event.MouseEvent e) {
-                if (e.isPopupTrigger() || javax.swing.SwingUtilities.isRightMouseButton(e)) return;
-                javax.swing.tree.TreePath p = outliner.getPathForLocation(e.getX(), e.getY());
-                if (p == null) return;
-                java.awt.Rectangle bounds = outliner.getPathBounds(p);
-                if (bounds == null) return;
-                Object node = ((javax.swing.tree.DefaultMutableTreeNode) p.getLastPathComponent()).getUserObject();
-                if (!(node instanceof SceneObject o)) return;
-                // click near left icon/label start toggles visibility; Alt-click toggles wire overlay
-                if (e.getX() <= bounds.x + 20) {
-                    o.visible = !o.visible;
-                    refreshOutliner(); viewportPanel.repaint(); refreshProps();
-                } else if (e.isAltDown()) {
-                    o.showWire = !o.showWire;
-                    refreshOutliner(); viewportPanel.repaint(); refreshProps();
-                }
-            }
-            private void maybe(java.awt.event.MouseEvent e) {
-                if (!e.isPopupTrigger()) return;
-                javax.swing.tree.TreePath p = outliner.getPathForLocation(e.getX(), e.getY());
-                if (p == null) return;
-                outliner.setSelectionPath(p);
-                Object node = ((javax.swing.tree.DefaultMutableTreeNode) p.getLastPathComponent()).getUserObject();
-                if (!(node instanceof SceneObject o)) return;
-                target[0] = o;
-                miHide.setText(o.visible ? "Hide" : "Unhide");
-                menu.show(outliner, e.getX(), e.getY());
-            }
-        });
     }
 
     private void bind(javax.swing.InputMap im, javax.swing.ActionMap am, String name, int key, int mod, Runnable r) {
@@ -1340,7 +1218,7 @@ public final class MainFrame extends JFrame {
         viewportPanel.execute(new MeshEditCommand(obj, name, op));
     }
 
-    private void hideSelected() {
+    void hideSelected() {
         java.util.List<SceneObject> targets = new java.util.ArrayList<>(scene.selectedObjects());
         if (targets.isEmpty()) return;
         commandStack.execute(new com.threedjava.edit.Command() {
@@ -1349,7 +1227,7 @@ public final class MainFrame extends JFrame {
             public void undo(){ for (SceneObject o: targets) o.visible=true; refreshOutliner(); viewportPanel.repaint(); }
         });
     }
-    private void hideUnselected() {
+    void hideUnselected() {
         java.util.List<SceneObject> targets = new java.util.ArrayList<>();
         for (SceneObject o : scene.objects()) if (!o.selected) targets.add(o);
         if (targets.isEmpty()) return;
@@ -1359,7 +1237,7 @@ public final class MainFrame extends JFrame {
             public void undo(){ for (SceneObject o: targets) o.visible=true; refreshOutliner(); viewportPanel.repaint(); }
         });
     }
-    private void unhideAll() {
+    void unhideAll() {
         java.util.List<SceneObject> targets = new java.util.ArrayList<>();
         for (SceneObject o : scene.objects()) if (!o.visible) targets.add(o);
         if (targets.isEmpty()) return;
@@ -1370,7 +1248,7 @@ public final class MainFrame extends JFrame {
         });
     }
 
-    private void renameSelected() {
+    void renameSelected() {
         SceneObject o = scene.active();
         if (o == null) return;
         String name = JOptionPane.showInputDialog(this, "Rename object:", o.name);
@@ -1394,7 +1272,7 @@ public final class MainFrame extends JFrame {
         refreshOutliner(); viewportPanel.repaint();
     }
 
-    private void duplicateSelected() {
+    void duplicateSelected() {
         SceneObject obj = scene.active();
         if (obj == null) return;
         viewportPanel.execute(new com.threedjava.edit.DuplicateObjectCommand(scene, obj, timelinePanel.animation));
@@ -1575,7 +1453,7 @@ public final class MainFrame extends JFrame {
         });
     }
 
-    private void setParentToActive(boolean keepWorld) {
+    void setParentToActive(boolean keepWorld) {
         SceneObject active = scene.active();
         if (active == null) return;
         java.util.List<SceneObject> targets = new java.util.ArrayList<>();
@@ -1600,7 +1478,7 @@ public final class MainFrame extends JFrame {
         HierarchyActions.selectChildrenOnly(scene, () -> { refreshOutliner(); viewportPanel.repaint(); });
     }
 
-    private void clearParentSelected(boolean keepWorld) {
+    void clearParentSelected(boolean keepWorld) {
         java.util.List<SceneObject> targets = new java.util.ArrayList<>(scene.selectedObjects());
         if (targets.isEmpty()) return;
         final java.util.List<SceneObject> objs = targets;
@@ -1663,7 +1541,7 @@ public final class MainFrame extends JFrame {
         });
     }
 
-    private void selectAllContext() {
+    void selectAllContext() {
         if (scene.editMode() == com.threedjava.scene.EditMode.EDIT) {
             SceneObject obj = scene.active(); if (obj == null) return;
             boolean v = scene.elementMode() == com.threedjava.scene.ElementMode.VERTEX;
@@ -1682,7 +1560,7 @@ public final class MainFrame extends JFrame {
             for (com.threedjava.mesh.Face x : obj.mesh.faces()) x.selected = false;
         } else scene.clearSelection();
     }
-    private void invertSelectionContext() {
+    void invertSelectionContext() {
         if (scene.editMode() == com.threedjava.scene.EditMode.EDIT) {
             SceneObject obj = scene.active(); if (obj == null) return;
             if (scene.elementMode() == com.threedjava.scene.ElementMode.VERTEX) for (com.threedjava.mesh.Vertex x : obj.mesh.vertices()) x.selected = !x.selected;
@@ -1792,7 +1670,7 @@ public final class MainFrame extends JFrame {
         });
     }
 
-    private void deleteSelected() {
+    void deleteSelected() {
         SceneObject obj = scene.active();
         if (obj == null) return;
         if (scene.editMode() == com.threedjava.scene.EditMode.EDIT) {
@@ -2696,7 +2574,7 @@ public final class MainFrame extends JFrame {
         }
     }
 
-    private void refreshProps() {
+    void refreshProps() {
         SceneObject o = scene.active();
         if (o == null) { propName.setText("Name: -"); propTransform.setText("Transform: -"); propPX.setText(""); propPY.setText(""); propPZ.setText(""); propRX.setText(""); propRY.setText(""); propRZ.setText(""); propSX.setText(""); propSY.setText(""); propSZ.setText(""); propVerts.setText("Verts: -"); propMat.setText("Material: -"); propTex.setText("Texture: -"); propShade.setText("Shading: -"); propMods.setText("Modifiers: -"); refreshModifierList.run(); return; }
         propName.setText("Name: " + o.name);
@@ -2751,7 +2629,7 @@ public final class MainFrame extends JFrame {
         } finally { syncingUi = false; }
     }
 
-    private void updateStatusBar() {
+    void updateStatusBar() {
         SceneObject a = scene.active();
         String name = a == null ? "(none)" : a.name;
         String mode = scene.editMode().name();
@@ -2775,34 +2653,8 @@ public final class MainFrame extends JFrame {
         syncViewportHeader();
     }
 
-    private void addOutlinerObjectNode(javax.swing.tree.DefaultMutableTreeNode parentNode, SceneObject o, java.util.Set<SceneObject> seen) {
-        if (o == null || !seen.add(o)) return;
-        javax.swing.tree.DefaultMutableTreeNode objNode = new javax.swing.tree.DefaultMutableTreeNode(o);
-        objNode.add(new javax.swing.tree.DefaultMutableTreeNode("Vertices: " + o.mesh.vertexCount()));
-        objNode.add(new javax.swing.tree.DefaultMutableTreeNode("Edges: " + o.mesh.edgeCount()));
-        objNode.add(new javax.swing.tree.DefaultMutableTreeNode("Faces: " + o.mesh.faceCount()));
-        int keys = timelinePanel.animation.tracks().get(o.name) == null ? 0 : timelinePanel.animation.tracks().get(o.name).size();
-        if (keys > 0) objNode.add(new javax.swing.tree.DefaultMutableTreeNode("Keyframes: " + keys));
-        for (SceneObject child : o.children) {
-            if (scene.objects().contains(child)) addOutlinerObjectNode(objNode, child, seen);
-        }
-        parentNode.add(objNode);
-    }
-
     void refreshOutliner() {
-        outlinerRoot.removeAllChildren();
-        java.util.Set<SceneObject> seen = java.util.Collections.newSetFromMap(new java.util.IdentityHashMap<>());
-        for (SceneObject o : scene.objects()) {
-            if (o.parent != null && scene.objects().contains(o.parent)) continue; // child will be added under parent
-            addOutlinerObjectNode(outlinerRoot, o, seen);
-        }
-        // safety: add any remaining objects (broken parent refs)
-        for (SceneObject o : scene.objects()) {
-            if (!seen.contains(o)) addOutlinerObjectNode(outlinerRoot, o, seen);
-        }
-        outlinerTreeModel.reload();
-        // expand
-        for (int i = 0; i < outliner.getRowCount(); i++) outliner.expandRow(i);
+        outlinerController.refresh();
         refreshProps();
         updateStatusBar();
     }
