@@ -462,6 +462,10 @@ public final class MainFrame extends JFrame {
         objVis.add(item("Unhide All (Alt+H)", 0, 0, e -> unhideAll()));
         objVis.add(item("Hide Unselected (Shift+H)", 0, 0, e -> hideUnselected()));
         objectMenu.add(objVis);
+        JMenu objParent = new JMenu("Parent");
+        objParent.add(item("Set Parent to Active (Keep Transform)", 0, 0, e -> setParentToActive(true)));
+        objParent.add(item("Clear Parent (Keep Transform)", 0, 0, e -> clearParentSelected(true)));
+        objectMenu.add(objParent);
         objectMenu.addSeparator();
         objectMenu.add(item("Join Selected Objects", 0, 0, e -> joinSelected()));
         bar.add(objectMenu);
@@ -1507,6 +1511,37 @@ public final class MainFrame extends JFrame {
                 }
             }
             public void undo() { aa.mesh = before.copy(); aa.transform.copyFrom(beforeT); aa.mesh.rebuild(); refreshOutliner(); viewportPanel.repaint(); }
+        });
+    }
+
+    private void setParentToActive(boolean keepWorld) {
+        SceneObject active = scene.active();
+        if (active == null) return;
+        java.util.List<SceneObject> targets = new java.util.ArrayList<>();
+        for (SceneObject o : scene.selectedObjects()) if (o != active) targets.add(o);
+        if (targets.isEmpty()) { JOptionPane.showMessageDialog(this, "Select child object(s) and an active parent."); return; }
+        final java.util.List<SceneObject> objs = targets;
+        final java.util.List<SceneObject> beforeParents = new java.util.ArrayList<>();
+        final java.util.List<com.threedjava.scene.Transform> beforeTransforms = new java.util.ArrayList<>();
+        for (SceneObject o : objs) { beforeParents.add(o.parent); beforeTransforms.add(o.transform.copy()); }
+        commandStack.execute(new com.threedjava.edit.Command() {
+            public String name(){ return "Set Parent"; }
+            public void execute(){ for (SceneObject o : objs) o.setParent(active, keepWorld); refreshOutliner(); viewportPanel.repaint(); refreshProps(); }
+            public void undo(){ for (int i=0;i<objs.size();i++){ SceneObject o=objs.get(i); o.setParent(beforeParents.get(i), false); o.transform.copyFrom(beforeTransforms.get(i)); } refreshOutliner(); viewportPanel.repaint(); refreshProps(); }
+        });
+    }
+
+    private void clearParentSelected(boolean keepWorld) {
+        java.util.List<SceneObject> targets = new java.util.ArrayList<>(scene.selectedObjects());
+        if (targets.isEmpty()) return;
+        final java.util.List<SceneObject> objs = targets;
+        final java.util.List<SceneObject> beforeParents = new java.util.ArrayList<>();
+        final java.util.List<com.threedjava.scene.Transform> beforeTransforms = new java.util.ArrayList<>();
+        for (SceneObject o : objs) { beforeParents.add(o.parent); beforeTransforms.add(o.transform.copy()); }
+        commandStack.execute(new com.threedjava.edit.Command() {
+            public String name(){ return "Clear Parent"; }
+            public void execute(){ for (SceneObject o : objs) o.setParent(null, keepWorld); refreshOutliner(); viewportPanel.repaint(); refreshProps(); }
+            public void undo(){ for (int i=0;i<objs.size();i++){ SceneObject o=objs.get(i); o.setParent(beforeParents.get(i), false); o.transform.copyFrom(beforeTransforms.get(i)); } refreshOutliner(); viewportPanel.repaint(); refreshProps(); }
         });
     }
 
