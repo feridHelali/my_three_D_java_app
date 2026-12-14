@@ -114,6 +114,7 @@ public final class MainFrame extends JFrame {
             viewportPanel.repaint();
         });
         installOutlinerContextMenu();
+        installOutlinerDragDrop();
 
         // outliner on the LEFT (Blender-like), properties on RIGHT
         javax.swing.JTabbedPane propsTabs = new javax.swing.JTabbedPane();
@@ -253,6 +254,49 @@ public final class MainFrame extends JFrame {
         bind(im, am, "clearLocation", java.awt.event.KeyEvent.VK_G, java.awt.event.InputEvent.ALT_DOWN_MASK, () -> clearTransform(true,false,false));
         bind(im, am, "clearRotation", java.awt.event.KeyEvent.VK_R, java.awt.event.InputEvent.ALT_DOWN_MASK, () -> clearTransform(false,true,false));
         bind(im, am, "clearScale", java.awt.event.KeyEvent.VK_S, java.awt.event.InputEvent.ALT_DOWN_MASK, () -> clearTransform(false,false,true));
+    }
+
+    private void installOutlinerDragDrop() {
+        outliner.setDragEnabled(true);
+        outliner.setDropMode(javax.swing.DropMode.ON_OR_INSERT);
+        final SceneObject[] dragged = new SceneObject[1];
+        outliner.setTransferHandler(new javax.swing.TransferHandler() {
+            @Override public int getSourceActions(javax.swing.JComponent c) { return MOVE; }
+            @Override protected java.awt.datatransfer.Transferable createTransferable(javax.swing.JComponent c) {
+                javax.swing.tree.TreePath p = outliner.getSelectionPath();
+                if (p == null) return null;
+                Object u = ((javax.swing.tree.DefaultMutableTreeNode)p.getLastPathComponent()).getUserObject();
+                if (!(u instanceof SceneObject so)) return null;
+                dragged[0] = so;
+                return new java.awt.datatransfer.StringSelection(String.valueOf(so.id));
+            }
+            @Override public boolean canImport(javax.swing.TransferHandler.TransferSupport support) {
+                return support.isDrop() && dragged[0] != null;
+            }
+            @Override public boolean importData(javax.swing.TransferHandler.TransferSupport support) {
+                if (!canImport(support)) return false;
+                SceneObject src = dragged[0]; if (src == null) return false;
+                javax.swing.JTree.DropLocation dl = (javax.swing.JTree.DropLocation) support.getDropLocation();
+                javax.swing.tree.TreePath destPath = dl.getPath();
+                SceneObject newParent = null;
+                if (destPath != null) {
+                    Object u = ((javax.swing.tree.DefaultMutableTreeNode)destPath.getLastPathComponent()).getUserObject();
+                    if (u instanceof SceneObject so) newParent = so;
+                }
+                if (newParent == src) return false;
+                SceneObject p = newParent; while (p != null) { if (p == src) return false; p = p.parent; }
+                final SceneObject targetParent = newParent;
+                final SceneObject beforeParent = src.parent;
+                final com.threedjava.scene.Transform beforeT = src.transform.copy();
+                commandStack.execute(new com.threedjava.edit.Command() {
+                    public String name(){ return "Reparent"; }
+                    public void execute(){ src.setParent(targetParent, true); refreshOutliner(); viewportPanel.repaint(); refreshProps(); }
+                    public void undo(){ src.setParent(beforeParent, false); src.transform.copyFrom(beforeT); refreshOutliner(); viewportPanel.repaint(); refreshProps(); }
+                });
+                dragged[0] = null;
+                return true;
+            }
+        });
     }
 
     private void installOutlinerContextMenu() {

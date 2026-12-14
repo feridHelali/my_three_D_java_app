@@ -83,6 +83,7 @@ public final class SceneObject {
 
     @Override public String toString() {
         String mods = modifiers.isEmpty() ? "" : " [" + modifiers.size() + "M]";
-        return (visible ? "" : "[H] ") + name + mods + " (#" + id + ")";
+        String empty = (mesh != null && mesh.vertexCount() == 0 && mesh.faceCount() == 0) ? " [Empty]" : "";
+        return (visible ? "" : "[H] ") + name + empty + mods + " (#" + id + ")";
     }
 }
