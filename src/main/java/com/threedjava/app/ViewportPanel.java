@@ -707,10 +707,13 @@ public final class ViewportPanel extends JPanel {
         Vec3 right = fwd.cross(cam.up).normalized();
         Vec3 upv = right.cross(fwd).normalized();
         double worldPerPixel = Math.max(0.0001, cam.distance) * 0.002;
-        boolean snapInvert = (e.getModifiersEx() & InputEvent.SHIFT_DOWN_MASK) != 0;
-        transforming.setSnap(snapBase != snapInvert);
+        boolean shift = (e.getModifiersEx() & InputEvent.SHIFT_DOWN_MASK) != 0;
+        boolean ctrl = (e.getModifiersEx() & InputEvent.CTRL_DOWN_MASK) != 0;
+        boolean effectiveSnap = snapBase != ctrl; // S38.1: Ctrl toggles snap during transform
+        double precision = shift ? 0.1 : 1.0;       // S38.1: Shift = precision
+        transforming.setSnap(effectiveSnap);
         lastDragDx = dx; lastDragDy = dy; lastDragWpp = worldPerPixel; lastDragRight = right; lastDragUp = upv;
-        transforming.drag(dx, dy, worldPerPixel, right, upv);
+        transforming.drag(dx * precision, dy * precision, worldPerPixel, right, upv);
     }
 
     /** Activate a transform tool by mode. Starts immediate transform if an object is selected. */
@@ -1282,7 +1285,7 @@ public final class ViewportPanel extends JPanel {
             }
             if (transforming.snap()) sb.append(" SNAP");
             if (numericInput.length() > 0) sb.append(" | Value: ").append(numericInput);
-            sb.append(" | LMB/Enter confirm, RMB/Esc cancel, Shift snap-invert");
+            sb.append(" | LMB/Enter confirm, RMB/Esc cancel, Shift precision, Ctrl snap");
         }
         if (knifeMode) sb.append(" | KNIFE").append(knifeAxis == null ? "" : " axis=" + knifeAxis).append(" (LMB drag, Enter confirm)");
         if (boxSelecting) sb.append(" | BOX SELECT (Shift add, Ctrl subtract, Esc cancel)");
@@ -1385,7 +1388,7 @@ public final class ViewportPanel extends JPanel {
                 String num = numericInput.length() > 0 ? "  Value: " + numericInput : "";
                 String snap = transforming.snap() ? "  SNAP" : "";
                 String pe = scene.proportionalEdit() ? String.format("  PE radius=%.3f", scene.proportionalRadius()) : "";
-                g2.drawString(transforming.mode() + axis + num + snap + pe + "  (LMB/Enter confirm, RMB/Esc cancel, X/Y/Z axis, Shift+X/Y/Z plane, Shift snap-invert)", 10, getHeight() - 10);
+                g2.drawString(transforming.mode() + axis + num + snap + pe + "  (LMB/Enter confirm, RMB/Esc cancel, X/Y/Z axis, Shift+X/Y/Z plane, Shift precision, Ctrl snap)", 10, getHeight() - 10);
             }
             gizmo.render(g2, w, h, scene.camera());
             if (boxSelecting) {

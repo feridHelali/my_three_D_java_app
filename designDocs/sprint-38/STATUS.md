@@ -1,16 +1,15 @@
 # Sprint 38 Status (rolling)
 
 ## Planned
-- S38.1 Transform precision/snap policy (user requested after S38 plan: "later shift precision behavior")
 - S38.2 Hierarchy UX polish
 - S38.3 Boolean coplanar policy (controlled)
 - S38.4 Hardening/docs
 
 ## Landed
-- (none yet)
+- **S38.1 Transform precision/snap policy:** during modal transform drag, `Shift` = precision (0.1x) and `Ctrl` = snap toggle (inverts snap on/off). Viewport hints/overlay updated. (Policy replaces old Shift=snap-invert behavior.)
 
 ## Verification
-- Not started.
+- `./build.sh` green (`ALL SELF-TESTS PASSED`, 462 passed / 0 failed).
 
 ## Notes
 - Current boolean kernel remains conservative MVP (safe-fail, no full coplanar CSG).
