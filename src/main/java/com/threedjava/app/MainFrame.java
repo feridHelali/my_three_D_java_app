@@ -276,6 +276,9 @@ public final class MainFrame extends JFrame {
         menu.add(miParentToThis);
         menu.add(miClearParent);
         menu.addSeparator();
+        menu.add(new javax.swing.JMenuItem(new javax.swing.AbstractAction("Select All") { public void actionPerformed(java.awt.event.ActionEvent e){ selectAllContext(); }}));
+        menu.add(new javax.swing.JMenuItem(new javax.swing.AbstractAction("Invert Selection") { public void actionPerformed(java.awt.event.ActionEvent e){ invertSelectionContext(); }}));
+        menu.addSeparator();
         menu.add(miFrame);
         miParentToThis.addActionListener(e -> { SceneObject o=target[0]; if(o==null) return; scene.setActive(o); setParentToActive(true); });
         miClearParent.addActionListener(e -> { SceneObject o=target[0]; if(o==null) return; scene.clearSelection(); o.selected=true; scene.setActive(o); clearParentSelected(true); });
