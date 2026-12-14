@@ -289,6 +289,20 @@ public final class SelfTest {
             com.threedjava.math.Vec3 localP = childObj.modelMatrix().transformPoint(new com.threedjava.math.Vec3(0,0,0));
             check(Math.abs(localP.x - 0.0) < 1e-6 && Math.abs(localP.y - 2.0) < 1e-6, "SceneObject detach keeps local transform");
 
+            // glTF export preserves parent/child hierarchy links
+            com.threedjava.scene.Scene hScene = new com.threedjava.scene.Scene();
+            com.threedjava.scene.SceneObject hp = hScene.addMesh("Parent", com.threedjava.mesh.PrimitiveFactory.create(com.threedjava.mesh.PrimitiveType.CUBE));
+            com.threedjava.scene.SceneObject hc = hScene.addMesh("Child", com.threedjava.mesh.PrimitiveFactory.create(com.threedjava.mesh.PrimitiveType.CUBE));
+            hc.setParent(hp);
+            hc.transform.position = new com.threedjava.math.Vec3(0,2,0);
+            java.nio.file.Path hg = java.nio.file.Files.createTempFile("tdj_hier", ".gltf");
+            com.threedjava.io.GltfExporter.exportScene(hScene, hg, "hier", null);
+            String hgJson = java.nio.file.Files.readString(hg);
+            check(hgJson.contains("\"children\":[1]") || hgJson.contains("\"children\": [1]"), "glTF export emits parent children");
+            check(hgJson.contains("\"name\":\"Child\""), "glTF export contains child node");
+            java.nio.file.Files.deleteIfExists(hg);
+            java.nio.file.Files.deleteIfExists(hg.resolveSibling(hg.getFileName().toString().replaceFirst("\\\\.gltf$", "") + ".bin"));
+
             // glTF embedded texture (data URI) round-trip
             java.awt.image.BufferedImage texImg = new java.awt.image.BufferedImage(2,2,java.awt.image.BufferedImage.TYPE_INT_ARGB);
             texImg.setRGB(0,0,0xFFFF0000); texImg.setRGB(1,0,0xFF00FF00); texImg.setRGB(0,1,0xFF0000FF); texImg.setRGB(1,1,0xFFFFFFFF);

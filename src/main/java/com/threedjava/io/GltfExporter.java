@@ -41,6 +41,7 @@ public final class GltfExporter {
         java.util.Map<String,Integer> imageIndex = new java.util.HashMap<>();
         List<Integer> rootNodes = new ArrayList<>();
         java.util.Map<String,Integer> nodeIndexByName = new java.util.HashMap<>();
+        List<com.threedjava.scene.SceneObject> nodeObjects = new ArrayList<>();
         String baseName = out.getFileName().toString().replaceAll("\\.gltf$", "");
         int byteOffset = 0;
         int objIndex = 0;
@@ -132,8 +133,28 @@ public final class GltfExporter {
             nodesJson.add(String.format(java.util.Locale.US, "{\"name\":%s,\"mesh\":%d,\"translation\":[%f,%f,%f],\"rotation\":[%f,%f,%f,%f],\"scale\":[%f,%f,%f]}",
                     jsonStr(obj.name), objIndex, tr[0],tr[1],tr[2], rot[0],rot[1],rot[2],rot[3], sc[0],sc[1],sc[2]));
             nodeIndexByName.putIfAbsent(obj.name, objIndex);
-            rootNodes.add(objIndex);
+            nodeObjects.add(obj);
             objIndex++;
+        }
+        // Build hierarchy (S35 groundwork): children/root nodes based on SceneObject parent links.
+        java.util.Map<com.threedjava.scene.SceneObject,Integer> nodeIndexByObj = new java.util.IdentityHashMap<>();
+        for (int i = 0; i < nodeObjects.size(); i++) nodeIndexByObj.put(nodeObjects.get(i), i);
+        java.util.List<java.util.List<Integer>> kids = new java.util.ArrayList<>();
+        for (int i = 0; i < nodesJson.size(); i++) kids.add(new java.util.ArrayList<>());
+        for (int i = 0; i < nodeObjects.size(); i++) {
+            com.threedjava.scene.SceneObject p = nodeObjects.get(i).parent;
+            Integer pi = (p == null) ? null : nodeIndexByObj.get(p);
+            if (pi != null) kids.get(pi).add(i); else rootNodes.add(i);
+        }
+        for (int i = 0; i < nodesJson.size(); i++) {
+            java.util.List<Integer> ch = kids.get(i);
+            if (ch.isEmpty()) continue;
+            StringBuilder arr = new StringBuilder("[");
+            for (int j = 0; j < ch.size(); j++) { if (j>0) arr.append(','); arr.append(ch.get(j)); }
+            arr.append(']');
+            String nj = nodesJson.get(i);
+            if (nj.endsWith("}")) nj = nj.substring(0, nj.length()-1) + ",\"children\":" + arr + "}";
+            nodesJson.set(i, nj);
         }
         if (objIndex == 0) {
             // empty scene
