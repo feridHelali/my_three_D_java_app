@@ -239,6 +239,16 @@ public final class GltfImporter {
         for (Json c : children.items()) if (c instanceof Json.Num cn) walkNode((int) cn.value(), nodes, meshes, accessors, bufferViews, bufferData, world, out);
     }
 
+    private static boolean nodeHasMeshDescendant(int nodeIndex, Json.Arr nodes) {
+        if (nodeIndex < 0 || nodeIndex >= nodes.items().size()) return false;
+        Json.Obj node = asObj(nodes.items().get(nodeIndex));
+        if (node == null) return false;
+        if (node.get("mesh") instanceof Json.Num) return true;
+        Json.Arr children = arr(node.get("children"));
+        for (Json c : children.items()) if (c instanceof Json.Num cn && nodeHasMeshDescendant((int) cn.value(), nodes)) return true;
+        return false;
+    }
+
     private static void walkNodeScene(int nodeIndex, Json.Arr nodes, Json.Arr meshes, Json.Arr materials, Json.Arr textures, Json.Arr images, Json.Arr accessors, Json.Arr bufferViews, List<byte[]> bufferData, double[] parent, com.threedjava.scene.Scene scene, String baseName, java.util.concurrent.atomic.AtomicInteger nextId, Path base, com.threedjava.scene.SceneObject parentObject, double[] parentObjectWorld) throws IOException {
         if (nodeIndex < 0 || nodeIndex >= nodes.items().size()) return;
         Json.Obj node = asObj(nodes.items().get(nodeIndex));
@@ -278,6 +288,28 @@ public final class GltfImporter {
                     created = so;
                 }
             }
+        } else if (nodeHasMeshDescendant(nodeIndex, nodes)) {
+            // Placeholder empty object for non-mesh parent node so hierarchy/animation targets can be represented.
+            com.threedjava.scene.Transform localTransform = new com.threedjava.scene.Transform();
+            boolean decomposed;
+            if (parentObject == null) {
+                decomposed = decomposeTRS(world, localTransform);
+            } else {
+                double[] rel = mul4(new com.threedjava.math.Mat4(parentObjectWorld).inverse().m, world);
+                decomposed = decomposeTRS(rel, localTransform);
+            }
+            if (!decomposed) {
+                // fallback to node-local TRS only
+                localTransform = new com.threedjava.scene.Transform();
+                applyTrsToTransform(localTransform, node);
+            }
+            String nname = node.getString("name", null);
+            String name = nname != null ? nname : (baseName == null ? "Empty" : baseName + "_Empty");
+            com.threedjava.scene.SceneObject so = new com.threedjava.scene.SceneObject(nextId.getAndIncrement(), name, new Mesh());
+            so.transform.copyFrom(localTransform);
+            if (parentObject != null) so.setParent(parentObject);
+            scene.add(so);
+            created = so;
         }
         Json.Arr children = arr(node.get("children"));
         com.threedjava.scene.SceneObject nextParentObject = (created != null) ? created : parentObject;

@@ -235,7 +235,7 @@ public final class SelfTest {
             java.nio.file.Files.deleteIfExists(gan);
             java.nio.file.Files.deleteIfExists(gan.resolveSibling(gan.getFileName().toString().replaceFirst("\\.gltf$", "") + ".bin"));
 
-            // glTF nested node hierarchy: preserve flattened world TRS on imported object
+            // glTF nested node hierarchy: non-mesh parent becomes placeholder, child keeps local TRS and parent link
             String nestedGltf = "{\n" +
                 " \"asset\":{\"version\":\"2.0\"},\n" +
                 " \"buffers\":[{\"uri\":\"data:application/octet-stream;base64," + b64 + "\",\"byteLength\":48}],\n" +
@@ -248,10 +248,14 @@ public final class SelfTest {
             java.nio.file.Path ng = java.nio.file.Files.createTempFile("tdj_nested", ".gltf");
             java.nio.file.Files.writeString(ng, nestedGltf);
             com.threedjava.io.GltfImporter.ImportResult nir = com.threedjava.io.GltfImporter.importSceneWithAnimation(ng, "nested");
-            check(!nir.scene.objects().isEmpty(), "nested glTF import has object");
-            com.threedjava.scene.SceneObject nobj = nir.scene.objects().get(0);
-            check(Math.abs(nobj.transform.position.x - 10.0) < 1e-3, "nested glTF preserves parent world X");
-            check(Math.abs(nobj.transform.position.y - 2.0) < 1e-3, "nested glTF preserves child world Y");
+            com.threedjava.scene.SceneObject nparent = null, nobj = null;
+            for (com.threedjava.scene.SceneObject so : nir.scene.objects()) { if ("Parent".equals(so.name)) nparent = so; if ("Child".equals(so.name)) nobj = so; }
+            check(nparent != null && nobj != null, "nested glTF imports placeholder parent and child");
+            check(nobj.parent == nparent, "nested glTF links child to non-mesh parent placeholder");
+            check(Math.abs(nparent.transform.position.x - 10.0) < 1e-3, "nested glTF preserves parent world X");
+            check(Math.abs(nobj.transform.position.y - 2.0) < 1e-3 && Math.abs(nobj.transform.position.x - 0.0) < 1e-3, "nested glTF preserves child local transform");
+            com.threedjava.math.Vec3 nworld = nobj.modelMatrix().transformPoint(new com.threedjava.math.Vec3(0,0,0));
+            check(Math.abs(nworld.x - 10.0) < 1e-3 && Math.abs(nworld.y - 2.0) < 1e-3, "nested glTF child world composes placeholder parent");
             com.threedjava.math.Vec3 nbmin = nobj.mesh.bounds().min();
             com.threedjava.math.Vec3 nbmax = nobj.mesh.bounds().max();
             check(Math.abs(nbmin.x - 0.0) < 1e-3 && Math.abs(nbmax.x - 1.0) < 1e-3, "nested glTF keeps mesh local");
