@@ -25,7 +25,7 @@ import java.nio.file.Path;
 public final class SceneIO {
 
     public static final String FORMAT = "three_d_java-scene";
-    public static final int VERSION = 2;
+    public static final int VERSION = 3;
 
     private SceneIO() { }
 
@@ -38,6 +38,8 @@ public final class SceneIO {
             w.write("camera " + scene.camera().target.x + " " + scene.camera().target.y + " " + scene.camera().target.z
                     + " " + scene.camera().distance + " " + scene.camera().yaw + " " + scene.camera().pitch
                     + " " + (scene.camera().orthographic ? 1 : 0) + " " + scene.camera().orthoScale + "\n");
+            java.util.Map<SceneObject,Integer> objIndex = new java.util.IdentityHashMap<>();
+            for (int i = 0; i < scene.objects().size(); i++) objIndex.put(scene.objects().get(i), i);
             for (SceneObject o : scene.objects()) {
                 w.write("object " + safe(o.name) + " " + o.transform.position.x + " " + o.transform.position.y + " " + o.transform.position.z
                         + " " + o.transform.rotation.x + " " + o.transform.rotation.y + " " + o.transform.rotation.z
@@ -45,6 +47,8 @@ public final class SceneIO {
                 w.write("shading " + (o.smoothShading ? "smooth" : "flat") + "\n");
                 w.write("visible " + (o.visible ? "1" : "0") + "\n");
                 w.write("showWire " + (o.showWire ? "1" : "0") + "\n");
+                int parentIdx = (o.parent == null) ? -1 : objIndex.getOrDefault(o.parent, -1);
+                w.write("parent " + parentIdx + "\n");
                 for (com.threedjava.mesh.Modifier mod : o.modifiers) {
                     if (mod instanceof com.threedjava.mesh.MirrorModifier mm) w.write("modifier mirror " + mm.axis + " " + mm.mergeSeam + " " + mm.enabled + "\n");
                     else if (mod instanceof com.threedjava.mesh.SubdivisionModifier sm) w.write("modifier subdiv " + sm.levels + " " + sm.enabled + " " + sm.catmullClark + "\n");
@@ -106,6 +110,7 @@ public final class SceneIO {
         SceneObject current = null; Mesh currentMesh = null;
         String currentTrack = null;
         boolean inAnim = false;
+        java.util.Map<SceneObject,Integer> pendingParent = new java.util.HashMap<>();
         if (anim != null) {
             anim.keyframes().clear(); anim.tracks().clear(); anim.markers().clear();
             anim.setCurrentFrame(0);
@@ -138,6 +143,7 @@ public final class SceneIO {
                 case "shading" -> { if (current != null && t.length >= 2) current.smoothShading = "smooth".equalsIgnoreCase(t[1]); }
                 case "visible" -> { if (current != null && t.length >= 2) current.visible = !"0".equals(t[1]); }
                 case "showWire" -> { if (current != null && t.length >= 2) current.showWire = "1".equals(t[1]) || "true".equalsIgnoreCase(t[1]); }
+                case "parent" -> { if (current != null && t.length >= 2) { try { pendingParent.put(current, Integer.parseInt(t[1])); } catch (Exception ignored) {} } }
                 case "modifier" -> {
                     if (current != null && t.length >= 2) {
                         String kind = t[1];
@@ -240,6 +246,10 @@ public final class SceneIO {
                 case "endanim" -> { inAnim = false; }
                 default -> { }
             }
+        }
+        for (java.util.Map.Entry<SceneObject,Integer> en : pendingParent.entrySet()) {
+            int pi = en.getValue();
+            if (pi >= 0 && pi < scene.objects().size()) en.getKey().setParent(scene.objects().get(pi));
         }
         return scene;
     }

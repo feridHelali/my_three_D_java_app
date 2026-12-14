@@ -319,6 +319,19 @@ public final class SelfTest {
             com.threedjava.math.Vec3 c2w = c2.modelMatrix().transformPoint(new com.threedjava.math.Vec3(0,0,0));
             check(Math.abs(c2w.x - 1.0) < 1e-4 && Math.abs(c2w.y - 2.0) < 1e-4 && Math.abs(c2w.z - 3.0) < 1e-4, "setParent keepWorld preserves world position");
 
+            // SceneIO parent link round-trip
+            com.threedjava.scene.Scene hs = new com.threedjava.scene.Scene();
+            com.threedjava.scene.SceneObject hp2 = hs.addMesh("Parent", com.threedjava.mesh.PrimitiveFactory.create(com.threedjava.mesh.PrimitiveType.CUBE));
+            com.threedjava.scene.SceneObject hc2 = hs.addMesh("Child", com.threedjava.mesh.PrimitiveFactory.create(com.threedjava.mesh.PrimitiveType.CUBE));
+            hc2.setParent(hp2); hc2.transform.position = new com.threedjava.math.Vec3(0,2,0);
+            java.nio.file.Path hsp = java.nio.file.Files.createTempFile("tdj_hscene", ".3dj");
+            com.threedjava.io.SceneIO.save(hs, hsp);
+            com.threedjava.scene.Scene hs2 = com.threedjava.io.SceneIO.load(hsp);
+            com.threedjava.scene.SceneObject lp2 = null, lc2o = null;
+            for (com.threedjava.scene.SceneObject so : hs2.objects()) { if ("Parent".equals(so.name)) lp2 = so; if ("Child".equals(so.name)) lc2o = so; }
+            check(lp2 != null && lc2o != null && lc2o.parent == lp2, "SceneIO preserves parent link");
+            java.nio.file.Files.deleteIfExists(hsp);
+
             // glTF export preserves parent/child hierarchy links
             com.threedjava.scene.Scene hScene = new com.threedjava.scene.Scene();
             com.threedjava.scene.SceneObject hp = hScene.addMesh("Parent", com.threedjava.mesh.PrimitiveFactory.create(com.threedjava.mesh.PrimitiveType.CUBE));
