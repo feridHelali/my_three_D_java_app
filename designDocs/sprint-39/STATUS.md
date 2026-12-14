@@ -3,7 +3,7 @@
 ## Planned
 - S39.1 MainFrame decomposition (continue)
 - S39.2 ViewportPanel decomposition (continue)
-- S39.3 MeshOps/Test modularization
+- S39.3 MeshOps/Test modularization (continue)
 - S39.4 Operator/UX foundations
 
 ## Landed
@@ -11,6 +11,7 @@
 - **S39.1b:** extracted outliner tree refresh + context menu + drag-drop parenting wiring into `OutlinerController` (MainFrame delegates; package-private wiring kept pragmatic).
 - **S39.1c:** extracted scene load/save + OBJ/STL/glTF import/export actions into `ImportExportController` (MainFrame delegates). glTF scene import now reapplies parent links by name.
 - **S39.2a:** extracted viewport HUD/overlay painting from `ViewportPanel` into `ViewportOverlay` (no behavior change; package-private field access for now).
+- **S39.3a (started):** extracted selection ops (`growSelection`/`shrinkSelection`/`selectLinked`) into `MeshSelectionOps` with `MeshOps` delegators.
 
 ## Verification
 - `./build.sh` green (`ALL SELF-TESTS PASSED`, 470 passed / 0 failed).

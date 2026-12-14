@@ -1434,43 +1434,10 @@ public final class MeshOps {
     }
 
     /** Grow vertex/edge/face selection by one adjacency step. */
-    public static void growSelection(Mesh mesh) {
-        mesh.rebuild();
-        java.util.Set<Integer> vsel = new java.util.HashSet<>();
-        for (Vertex v : mesh.vertices()) if (v.selected) vsel.add(v.id);
-        // grow via edges
-        java.util.Set<Integer> add = new java.util.HashSet<>();
-        for (Edge e : mesh.edges()) {
-            if (vsel.contains(e.a)) add.add(e.b);
-            if (vsel.contains(e.b)) add.add(e.a);
-        }
-        for (int id : add) mesh.vertex(id).selected = true;
-        // edges/faces follow vertices
-        for (Edge e : mesh.edges()) if (mesh.vertex(e.a).selected && mesh.vertex(e.b).selected) e.selected = true;
-        for (Face f : mesh.faces()) { boolean all=true; for (int vid:f.verts) if(!mesh.vertex(vid).selected){all=false;break;} if(all) f.selected=true; }
-    }
+    public static void growSelection(Mesh mesh) { MeshSelectionOps.growSelection(mesh); }
 
     /** Shrink selection by one adjacency step (deselect boundary of selection). */
-    public static void shrinkSelection(Mesh mesh) {
-        mesh.rebuild();
-        java.util.Set<Integer> vsel = new java.util.HashSet<>();
-        for (Vertex v : mesh.vertices()) if (v.selected) vsel.add(v.id);
-        java.util.Set<Integer> boundary = new java.util.HashSet<>();
-        for (Edge e : mesh.edges()) {
-            boolean as = vsel.contains(e.a), bs = vsel.contains(e.b);
-            if (as && !bs) boundary.add(e.a);
-            if (bs && !as) boundary.add(e.b);
-        }
-        // if no boundary (all selected or none), clear all
-        if (boundary.isEmpty()) {
-            boolean any=false; for (Vertex v:mesh.vertices()) if(v.selected){any=true;break;}
-            if (any) for (Vertex v:mesh.vertices()) v.selected=false;
-        } else {
-            for (int id : boundary) mesh.vertex(id).selected = false;
-        }
-        for (Edge e : mesh.edges()) e.selected = mesh.vertex(e.a).selected && mesh.vertex(e.b).selected;
-        for (Face f : mesh.faces()) { boolean all=true; for (int vid:f.verts) if(!mesh.vertex(vid).selected){all=false;break;} f.selected = all; }
-    }
+    public static void shrinkSelection(Mesh mesh) { MeshSelectionOps.shrinkSelection(mesh); }
 
     /** Select face loop from a seed face (quad strip). */
     public static int selectFaceLoop(Mesh mesh, int seedFaceId) {
@@ -1591,32 +1558,7 @@ public final class MeshOps {
     }
 
     /** Select all vertices/faces connected to currently selected vertices (flood fill). */
-    public static void selectLinked(Mesh mesh) {
-        java.util.Set<Integer> selected = new java.util.HashSet<>();
-        for (Vertex v : mesh.vertices()) if (v.selected) selected.add(v.id);
-        if (selected.isEmpty()) {
-            // seed from selected face
-            for (Face f : mesh.faces()) if (f.selected) { for (int vid : f.verts) selected.add(vid); break; }
-        }
-        if (selected.isEmpty()) return;
-        boolean changed = true;
-        while (changed) {
-            changed = false;
-            for (Face f : mesh.faces()) {
-                boolean touches = false;
-                for (int vid : f.verts) if (selected.contains(vid)) { touches = true; break; }
-                if (touches) {
-                    for (int vid : f.verts) if (selected.add(vid)) changed = true;
-                }
-            }
-        }
-        for (Vertex v : mesh.vertices()) if (selected.contains(v.id)) v.selected = true;
-        for (Face f : mesh.faces()) {
-            boolean all = true; for (int vid : f.verts) if (!selected.contains(vid)) { all = false; break; }
-            if (all) f.selected = true;
-        }
-        for (Edge e : mesh.edges()) if (selected.contains(e.a) && selected.contains(e.b)) e.selected = true;
-    }
+    public static void selectLinked(Mesh mesh) { MeshSelectionOps.selectLinked(mesh); }
 
     public static int deleteSelectedEdges(Mesh mesh) {
         java.util.List<Face> keep = new java.util.ArrayList<>();
