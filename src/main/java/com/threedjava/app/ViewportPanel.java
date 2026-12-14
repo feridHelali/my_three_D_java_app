@@ -1353,7 +1353,7 @@ public final class ViewportPanel extends JPanel {
                     + "  |  Orient: " + scene.orientation().label()
                     + "  |  Pivot: " + scene.pivot()
                     + "  |  Snap: " + (snapBase ? "ON" : "OFF")
-                    + (circleSelectMode ? "  |  CIRCLE" : "")
+                    + (circleSelectMode ? "  |  CIRCLE r=" + circleRadius : "")
                     + (lassoSelectMode ? "  |  LASSO" : "");
             g2.drawString(header, 14, 24);
             SceneObject ao = scene.active();
@@ -1399,7 +1399,7 @@ public final class ViewportPanel extends JPanel {
             if (circleSelectMode) {
                 g2.setColor(new java.awt.Color(255, 200, 80, 200));
                 g2.drawOval(circleX - circleRadius, circleY - circleRadius, circleRadius * 2, circleRadius * 2);
-                g2.drawString("CIRCLE SELECT (LMB paint, Shift add, Ctrl subtract, Esc exit)", 10, getHeight() - 26);
+                g2.drawString("CIRCLE SELECT r=" + circleRadius + " (LMB paint, Shift add, Ctrl subtract, Wheel size, Esc exit)", 10, getHeight() - 26);
             }
             if (lassoActive && lassoPoints.size() > 1) {
                 g2.setColor(new java.awt.Color(120, 255, 160, 200));
