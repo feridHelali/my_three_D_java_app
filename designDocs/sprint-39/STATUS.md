@@ -4,7 +4,7 @@
 - S39.1 MainFrame decomposition (continue)
 - S39.2 ViewportPanel decomposition (continue)
 - S39.3 MeshOps/Test modularization (continue)
-- S39.4 Operator/UX foundations
+- S39.4 Operator/UX foundations (continue)
 
 ## Landed
 - **S39.1 (started):** extracted hierarchy selection actions from `MainFrame` into `HierarchyActions` (no behavior change).
@@ -12,6 +12,7 @@
 - **S39.1c:** extracted scene load/save + OBJ/STL/glTF import/export actions into `ImportExportController` (MainFrame delegates). glTF scene import now reapplies parent links by name.
 - **S39.2a:** extracted viewport HUD/overlay painting from `ViewportPanel` into `ViewportOverlay` (no behavior change; package-private field access for now).
 - **S39.3a (started):** extracted selection ops (`growSelection`/`shrinkSelection`/`selectLinked`) into `MeshSelectionOps` with `MeshOps` delegators.
+- **S39.4a (started):** command-action registry helper (`buildCommandActions`) reused by command search; added **Repeat Last Action (F9)** MVP and menu/binding.
 
 ## Verification
 - `./build.sh` green (`ALL SELF-TESTS PASSED`, 470 passed / 0 failed).

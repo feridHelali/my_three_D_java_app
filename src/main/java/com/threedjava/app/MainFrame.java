@@ -225,6 +225,7 @@ public final class MainFrame extends JFrame {
         bind(im, am, "joinObjects", java.awt.event.KeyEvent.VK_J, java.awt.event.InputEvent.CTRL_DOWN_MASK, () -> joinSelectedObjects());
         bind(im, am, "helpHotkeys", java.awt.event.KeyEvent.VK_F1, 0, () -> showHotkeys());
         bind(im, am, "commandSearch", java.awt.event.KeyEvent.VK_F3, 0, () -> showCommandSearch());
+        bind(im, am, "repeatLast", java.awt.event.KeyEvent.VK_F9, 0, () -> repeatLastAction());
         bindKeymap(im, am, "save", "kmSave", () -> saveScene());
         bindKeymap(im, am, "editMode", "kmEditMode", () -> { scene.setEditMode(scene.editMode() == com.threedjava.scene.EditMode.OBJECT ? com.threedjava.scene.EditMode.EDIT : com.threedjava.scene.EditMode.OBJECT); refreshOutliner(); viewportPanel.repaint(); });
         bindKeymap(im, am, "delete", "kmDelete", () -> deleteSelected());
@@ -762,6 +763,7 @@ public final class MainFrame extends JFrame {
 
         JMenu help = new JMenu("Help");
         help.add(item("Command Search (F3)...", 0, 0, e -> showCommandSearch()));
+        help.add(item("Repeat Last Action (F9)", 0, 0, e -> repeatLastAction()));
         help.add(item("Keymap...", 0, 0, e -> showKeymapDialog()));
         help.add(item("Hotkeys...", 0, 0, e -> showHotkeys()));
         bar.add(help);
@@ -769,7 +771,16 @@ public final class MainFrame extends JFrame {
         return bar;
     }
 
-    private void showCommandSearch() {
+    private String lastActionName = null;
+    private Runnable lastAction = null;
+
+    private void repeatLastAction() {
+        if (lastAction == null) { updateStatusBar(); JOptionPane.showMessageDialog(this, "No last action to repeat."); return; }
+        lastAction.run();
+        updateStatusBar();
+    }
+
+    private java.util.LinkedHashMap<String, Runnable> buildCommandActions() {
         java.util.LinkedHashMap<String, Runnable> actions = new java.util.LinkedHashMap<>();
         actions.put("Add: Cube", () -> addPrimitive(PrimitiveType.CUBE));
         actions.put("Add: UV Sphere", () -> addPrimitive(PrimitiveType.UV_SPHERE));
@@ -811,6 +822,11 @@ public final class MainFrame extends JFrame {
         actions.put("Render: MP4", this::renderMp4);
         actions.put("File: Save Scene", this::saveScene);
         actions.put("File: Open Scene", this::openScene);
+        return actions;
+    }
+
+    private void showCommandSearch() {
+        java.util.LinkedHashMap<String, Runnable> actions = buildCommandActions();
 
         javax.swing.JTextField filter = new javax.swing.JTextField();
         javax.swing.DefaultListModel<String> model = new javax.swing.DefaultListModel<>();
@@ -832,7 +848,7 @@ public final class MainFrame extends JFrame {
         int r = JOptionPane.showConfirmDialog(this, panel, "Command Search", JOptionPane.OK_CANCEL_OPTION, JOptionPane.PLAIN_MESSAGE);
         if (r == JOptionPane.OK_OPTION) {
             String sel = list.getSelectedValue();
-            if (sel != null) { Runnable run = actions.get(sel); if (run != null) run.run(); }
+            if (sel != null) { Runnable run = actions.get(sel); if (run != null) { lastActionName = sel; lastAction = run; run.run(); updateStatusBar(); } }
         }
     }
 
