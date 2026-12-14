@@ -1097,6 +1097,16 @@ public final class MeshOps {
         double n = Math.max(1, f.verts.length); return new com.threedjava.math.Vec3(x/n,y/n,z/n);
     }
 
+    private static com.threedjava.math.Vec3 faceNormal(Mesh m, Face f) {
+        if (f == null || f.verts == null || f.verts.length < 3) return new com.threedjava.math.Vec3(0,0,1);
+        com.threedjava.math.Vec3 p0 = m.vertex(f.verts[0]).position;
+        for (int i = 1; i < f.verts.length - 1; i++) {
+            com.threedjava.math.Vec3 n = m.vertex(f.verts[i]).position.sub(p0).cross(m.vertex(f.verts[i + 1]).position.sub(p0));
+            if (n.length() > 1e-12) return n.normalized();
+        }
+        return new com.threedjava.math.Vec3(0,0,1);
+    }
+
     private static double faceArea(Mesh m, Face f) {
         if (f == null || f.verts == null || f.verts.length < 3) return 0;
         com.threedjava.math.Vec3 p0 = m.vertex(f.verts[0]).position;
@@ -1108,20 +1118,88 @@ public final class MeshOps {
     }
 
     private static boolean pointInsideMesh(com.threedjava.math.Vec3 p, Mesh mesh) {
-        // odd-even ray cast along oblique direction to avoid axis-aligned degeneracy
-        final com.threedjava.math.Vec3 dir = new com.threedjava.math.Vec3(1.0, 0.123456789, 0.314159265).normalized();
-        int hits = 0;
-        for (Face f : mesh.faces()) {
-            if (f.verts.length < 3) continue;
-            for (int i=1;i<f.verts.length-1;i++) {
-                com.threedjava.math.Vec3 a=mesh.vertex(f.verts[0]).position;
-                com.threedjava.math.Vec3 b=mesh.vertex(f.verts[i]).position;
-                com.threedjava.math.Vec3 c=mesh.vertex(f.verts[i+1]).position;
-                Double t = rayTriangle(p, dir, a,b,c);
-                if (t != null && t > 1e-8) hits++;
+        // odd-even ray cast; use multiple oblique directions to reduce edge/vertex hit ambiguity.
+        final com.threedjava.math.Vec3[] dirs = {
+                new com.threedjava.math.Vec3(1.0, 0.123456789, 0.314159265).normalized(),
+                new com.threedjava.math.Vec3(0.73, 1.0, 0.197531).normalized(),
+                new com.threedjava.math.Vec3(0.41, 0.27, 1.0).normalized()
+        };
+        int insideVotes = 0;
+        for (com.threedjava.math.Vec3 dir : dirs) {
+            int hits = 0;
+            boolean ambiguous = false;
+            for (Face f : mesh.faces()) {
+                if (f.verts.length < 3) continue;
+                for (int i=1;i<f.verts.length-1;i++) {
+                    com.threedjava.math.Vec3 a=mesh.vertex(f.verts[0]).position;
+                    com.threedjava.math.Vec3 b=mesh.vertex(f.verts[i]).position;
+                    com.threedjava.math.Vec3 c=mesh.vertex(f.verts[i+1]).position;
+                    Double t = rayTriangle(p, dir, a,b,c);
+                    if (t == null) continue;
+                    if (t > 1e-8) {
+                        // near edge/vertex hits are numerically ambiguous
+                        if (isNearTriEdge(p.add(dir.mul(t)), a, b, c)) { ambiguous = true; break; }
+                        hits++;
+                    } else if (t > -1e-8) {
+                        ambiguous = true; break;
+                    }
+                }
+                if (ambiguous) break;
             }
+            if (!ambiguous && (hits % 2) == 1) insideVotes++;
         }
-        return (hits % 2) == 1;
+        // majority vote among unambiguous rays; if all ambiguous fall back to single-ray result
+        if (insideVotes >= 2) return true;
+        if (insideVotes == 0) {
+            // check if any unambiguous ray voted outside; if none unambiguous, fallback
+            int unambiguousOutside = 0;
+            for (com.threedjava.math.Vec3 dir : dirs) {
+                int hits = 0; boolean ambiguous = false;
+                for (Face f : mesh.faces()) {
+                    if (f.verts.length < 3) continue;
+                    for (int i=1;i<f.verts.length-1;i++) {
+                        com.threedjava.math.Vec3 a=mesh.vertex(f.verts[0]).position;
+                        com.threedjava.math.Vec3 b=mesh.vertex(f.verts[i]).position;
+                        com.threedjava.math.Vec3 c=mesh.vertex(f.verts[i+1]).position;
+                        Double t = rayTriangle(p, dir, a,b,c);
+                        if (t == null) continue;
+                        if (t > 1e-8) { if (isNearTriEdge(p.add(dir.mul(t)), a,b,c)) { ambiguous=true; break; } hits++; }
+                        else if (t > -1e-8) { ambiguous=true; break; }
+                    }
+                    if (ambiguous) break;
+                }
+                if (!ambiguous && (hits % 2) == 0) unambiguousOutside++;
+            }
+            if (unambiguousOutside >= 2) return false;
+            // fallback: original single-ray
+            com.threedjava.math.Vec3 dir = dirs[0];
+            int hits = 0;
+            for (Face f : mesh.faces()) {
+                if (f.verts.length < 3) continue;
+                for (int i=1;i<f.verts.length-1;i++) {
+                    com.threedjava.math.Vec3 a=mesh.vertex(f.verts[0]).position;
+                    com.threedjava.math.Vec3 b=mesh.vertex(f.verts[i]).position;
+                    com.threedjava.math.Vec3 c=mesh.vertex(f.verts[i+1]).position;
+                    Double t = rayTriangle(p, dir, a,b,c);
+                    if (t != null && t > 1e-8) hits++;
+                }
+            }
+            return (hits % 2) == 1;
+        }
+        return true;
+    }
+
+    private static boolean isNearTriEdge(com.threedjava.math.Vec3 p, com.threedjava.math.Vec3 a, com.threedjava.math.Vec3 b, com.threedjava.math.Vec3 c) {
+        double eps = 1e-6;
+        return distPointSeg(p,a,b) < eps || distPointSeg(p,b,c) < eps || distPointSeg(p,c,a) < eps;
+    }
+
+    private static double distPointSeg(com.threedjava.math.Vec3 p, com.threedjava.math.Vec3 a, com.threedjava.math.Vec3 b) {
+        com.threedjava.math.Vec3 ab = b.sub(a);
+        double ab2 = ab.dot(ab);
+        if (ab2 < 1e-18) return p.sub(a).length();
+        double t = Math.max(0, Math.min(1, p.sub(a).dot(ab) / ab2));
+        return p.sub(a.add(ab.mul(t))).length();
     }
 
     private static Double rayTriangle(com.threedjava.math.Vec3 orig, com.threedjava.math.Vec3 dir, com.threedjava.math.Vec3 a, com.threedjava.math.Vec3 b, com.threedjava.math.Vec3 c) {
