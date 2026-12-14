@@ -402,6 +402,9 @@ public final class MainFrame extends JFrame {
         edit.add(item("Select All", KeyEvent.VK_A, InputEvent.CTRL_DOWN_MASK, e -> { selectAllContext(); viewportPanel.repaint(); }));
         edit.add(item("Clear Selection", KeyEvent.VK_A, InputEvent.CTRL_DOWN_MASK | InputEvent.SHIFT_DOWN_MASK, e -> { clearSelectionContext(); viewportPanel.repaint(); }));
         edit.add(item("Invert Selection", KeyEvent.VK_I, InputEvent.CTRL_DOWN_MASK, e -> { invertSelectionContext(); viewportPanel.repaint(); }));
+        edit.add(item("Select More", KeyEvent.VK_EQUALS, InputEvent.CTRL_DOWN_MASK, e -> { SceneObject o=scene.active(); if(o!=null && scene.editMode()==com.threedjava.scene.EditMode.EDIT){ com.threedjava.mesh.MeshOps.growSelection(o.mesh); viewportPanel.repaint(); updateStatusBar(); } }));
+        edit.add(item("Select Less", KeyEvent.VK_MINUS, InputEvent.CTRL_DOWN_MASK, e -> { SceneObject o=scene.active(); if(o!=null && scene.editMode()==com.threedjava.scene.EditMode.EDIT){ com.threedjava.mesh.MeshOps.shrinkSelection(o.mesh); viewportPanel.repaint(); updateStatusBar(); } }));
+        edit.add(item("Select Linked", KeyEvent.VK_L, InputEvent.CTRL_DOWN_MASK, e -> { SceneObject o=scene.active(); if(o!=null && scene.editMode()==com.threedjava.scene.EditMode.EDIT){ viewportPanel.execute(new com.threedjava.edit.MeshEditCommand(o, "Select Linked", m -> com.threedjava.mesh.MeshOps.selectLinked(m))); } }));
         bar.add(edit);
 
         JMenu add = new JMenu("Add");
