@@ -2671,17 +2671,30 @@ public final class MainFrame extends JFrame {
         syncViewportHeader();
     }
 
+    private void addOutlinerObjectNode(javax.swing.tree.DefaultMutableTreeNode parentNode, SceneObject o, java.util.Set<SceneObject> seen) {
+        if (o == null || !seen.add(o)) return;
+        javax.swing.tree.DefaultMutableTreeNode objNode = new javax.swing.tree.DefaultMutableTreeNode(o);
+        objNode.add(new javax.swing.tree.DefaultMutableTreeNode("Vertices: " + o.mesh.vertexCount()));
+        objNode.add(new javax.swing.tree.DefaultMutableTreeNode("Edges: " + o.mesh.edgeCount()));
+        objNode.add(new javax.swing.tree.DefaultMutableTreeNode("Faces: " + o.mesh.faceCount()));
+        int keys = timelinePanel.animation.tracks().get(o.name) == null ? 0 : timelinePanel.animation.tracks().get(o.name).size();
+        if (keys > 0) objNode.add(new javax.swing.tree.DefaultMutableTreeNode("Keyframes: " + keys));
+        for (SceneObject child : o.children) {
+            if (scene.objects().contains(child)) addOutlinerObjectNode(objNode, child, seen);
+        }
+        parentNode.add(objNode);
+    }
+
     void refreshOutliner() {
         outlinerRoot.removeAllChildren();
+        java.util.Set<SceneObject> seen = java.util.Collections.newSetFromMap(new java.util.IdentityHashMap<>());
         for (SceneObject o : scene.objects()) {
-            javax.swing.tree.DefaultMutableTreeNode objNode = new javax.swing.tree.DefaultMutableTreeNode(o);
-            // hierarchical children (mesh summary)
-            objNode.add(new javax.swing.tree.DefaultMutableTreeNode("Vertices: " + o.mesh.vertexCount()));
-            objNode.add(new javax.swing.tree.DefaultMutableTreeNode("Edges: " + o.mesh.edgeCount()));
-            objNode.add(new javax.swing.tree.DefaultMutableTreeNode("Faces: " + o.mesh.faceCount()));
-            int keys = timelinePanel.animation.tracks().get(o.name) == null ? 0 : timelinePanel.animation.tracks().get(o.name).size();
-            if (keys > 0) objNode.add(new javax.swing.tree.DefaultMutableTreeNode("Keyframes: " + keys));
-            outlinerRoot.add(objNode);
+            if (o.parent != null && scene.objects().contains(o.parent)) continue; // child will be added under parent
+            addOutlinerObjectNode(outlinerRoot, o, seen);
+        }
+        // safety: add any remaining objects (broken parent refs)
+        for (SceneObject o : scene.objects()) {
+            if (!seen.contains(o)) addOutlinerObjectNode(outlinerRoot, o, seen);
         }
         outlinerTreeModel.reload();
         // expand
