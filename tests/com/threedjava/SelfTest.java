@@ -277,6 +277,18 @@ public final class SelfTest {
             java.nio.file.Files.deleteIfExists(gtrs);
             java.nio.file.Files.deleteIfExists(gtrs.resolveSibling(gtrs.getFileName().toString().replaceFirst("\\\\.gltf$", "") + ".bin"));
 
+            // SceneObject parent/child hierarchy groundwork
+            com.threedjava.scene.SceneObject parentObj = new com.threedjava.scene.SceneObject(9001, "P", com.threedjava.mesh.PrimitiveFactory.create(com.threedjava.mesh.PrimitiveType.CUBE));
+            com.threedjava.scene.SceneObject childObj = new com.threedjava.scene.SceneObject(9002, "C", com.threedjava.mesh.PrimitiveFactory.create(com.threedjava.mesh.PrimitiveType.CUBE));
+            parentObj.transform.position = new com.threedjava.math.Vec3(10, 0, 0);
+            childObj.transform.position = new com.threedjava.math.Vec3(0, 2, 0);
+            childObj.setParent(parentObj);
+            com.threedjava.math.Vec3 worldP = childObj.modelMatrix().transformPoint(new com.threedjava.math.Vec3(0,0,0));
+            check(Math.abs(worldP.x - 10.0) < 1e-6 && Math.abs(worldP.y - 2.0) < 1e-6, "SceneObject hierarchy modelMatrix composes parent");
+            childObj.setParent(null);
+            com.threedjava.math.Vec3 localP = childObj.modelMatrix().transformPoint(new com.threedjava.math.Vec3(0,0,0));
+            check(Math.abs(localP.x - 0.0) < 1e-6 && Math.abs(localP.y - 2.0) < 1e-6, "SceneObject detach keeps local transform");
+
             // glTF embedded texture (data URI) round-trip
             java.awt.image.BufferedImage texImg = new java.awt.image.BufferedImage(2,2,java.awt.image.BufferedImage.TYPE_INT_ARGB);
             texImg.setRGB(0,0,0xFFFF0000); texImg.setRGB(1,0,0xFF00FF00); texImg.setRGB(0,1,0xFF0000FF); texImg.setRGB(1,1,0xFFFFFFFF);

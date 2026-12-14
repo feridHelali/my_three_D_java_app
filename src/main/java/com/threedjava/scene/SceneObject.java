@@ -21,6 +21,8 @@ public final class SceneObject {
     public boolean smoothShading = true;
     public boolean showWire = false; // per-object wire overlay in Solid mode
     public final List<Modifier> modifiers = new ArrayList<>();
+    public SceneObject parent;
+    public final List<SceneObject> children = new ArrayList<>();
 
     public SceneObject(int id, String name, Mesh mesh) {
         this.id = id;
@@ -28,8 +30,22 @@ public final class SceneObject {
         this.mesh = mesh;
     }
 
-    /** Local->world matrix. */
-    public Mat4 modelMatrix() { return transform.toMatrix(); }
+    /** Local->world matrix (respects parent hierarchy). */
+    public Mat4 modelMatrix() {
+        Mat4 local = transform.toMatrix();
+        return (parent == null) ? local : parent.modelMatrix().multiply(local);
+    }
+
+    /** Set parent (maintains children lists). Null clears parent. */
+    public void setParent(SceneObject newParent) {
+        if (newParent == this) return;
+        // prevent cycles
+        SceneObject p = newParent;
+        while (p != null) { if (p == this) return; p = p.parent; }
+        if (this.parent != null) this.parent.children.remove(this);
+        this.parent = newParent;
+        if (newParent != null && !newParent.children.contains(this)) newParent.children.add(this);
+    }
 
     /** Mesh after non-destructive modifiers (for rendering). */
     public Mesh evaluatedMesh() {

@@ -70,7 +70,13 @@ public final class Scene {
     }
 
     public void remove(SceneObject obj) {
-        if (obj != null) obj.selected = false;
+        if (obj != null) {
+            obj.selected = false;
+            // detach from parent
+            obj.setParent(null);
+            // detach children (keep local transform as-is; groundwork behavior)
+            for (SceneObject c : new ArrayList<>(obj.children)) c.setParent(null);
+        }
         objects.remove(obj);
         if (active == obj) {
             active = objects.isEmpty() ? null : objects.get(0);
@@ -80,7 +86,11 @@ public final class Scene {
 
     public void setActive(SceneObject obj) { this.active = obj; }
 
-    public void clear() { objects.clear(); active = null; }
+    public void clear() {
+        for (SceneObject o : objects) { o.parent = null; o.children.clear(); o.selected = false; }
+        objects.clear();
+        active = null;
+    }
 
     /** World bounds of all visible objects. */
     public Bounds worldBounds() {
