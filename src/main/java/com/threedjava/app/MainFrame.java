@@ -1545,6 +1545,7 @@ public final class MainFrame extends JFrame {
                     scene.remove(o);
                 }
                 active.mesh.rebuild();
+                scene.clearSelection(); active.selected = true; scene.setActive(active);
                 refreshOutliner(); viewportPanel.repaint();
             }
             public void undo() {
@@ -1552,6 +1553,7 @@ public final class MainFrame extends JFrame {
                 for (SceneObject o : removed) scene.add(o);
                 removed.clear();
                 active.mesh.rebuild();
+                scene.clearSelection(); active.selected = true; scene.setActive(active);
                 refreshOutliner(); viewportPanel.repaint();
             }
         });
