@@ -1456,6 +1456,21 @@ public final class SelfTest {
         check(bd.faceCount() > 0, "boolean difference produces faces");
         checkNoDegenerate(bd, "boolean difference result");
 
+        // S38.3 coplanar/touching cases (conservative policy)
+        Mesh ca = com.threedjava.mesh.PrimitiveFactory.cube(2.0);
+        Mesh cb = com.threedjava.mesh.PrimitiveFactory.cube(2.0);
+        for (com.threedjava.mesh.Vertex v : cb.vertices()) v.position = v.position.add(new com.threedjava.math.Vec3(2,0,0)); // touching at face
+        cb.rebuild();
+        Mesh cuTouch = com.threedjava.mesh.MeshOps.booleanOp(ca.copy(), cb.copy(), com.threedjava.mesh.MeshOps.BooleanOp.UNION);
+        check(cuTouch.faceCount() > 0, "boolean union touching coplanar faces produces faces");
+        checkNoDegenerate(cuTouch, "boolean union touching coplanar result");
+        Mesh cdTouch = com.threedjava.mesh.MeshOps.booleanOp(ca.copy(), cb.copy(), com.threedjava.mesh.MeshOps.BooleanOp.DIFFERENCE);
+        check(cdTouch.faceCount() > 0, "boolean difference touching coplanar faces produces faces");
+        checkNoDegenerate(cdTouch, "boolean difference touching coplanar result");
+        Mesh ciTouch = com.threedjava.mesh.MeshOps.booleanOp(ca.copy(), cb.copy(), com.threedjava.mesh.MeshOps.BooleanOp.INTERSECT);
+        // touching only at a plane: intersection may be empty in this MVP
+        checkNoDegenerate(ciTouch, "boolean intersect touching coplanar result no degenerate");
+
         Mesh poke = com.threedjava.mesh.PrimitiveFactory.plane(1.0, 1, 1);
         int pokeFacesBefore = poke.faceCount();
         for (com.threedjava.mesh.Face f : poke.faces()) f.selected = true;

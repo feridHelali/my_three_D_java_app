@@ -1037,11 +1037,11 @@ public final class MeshOps {
             for (Face f : src.faces()) {
                 if (faceArea(src, f) < 1e-10) continue;
                 com.threedjava.math.Vec3 c = faceCenter(src, f);
-                boolean insideB = pointInsideMesh(c, tbRef[0]);
+                PointClass cls = classifyPoint(c, tbRef[0]);
                 boolean keep = switch (op) {
-                    case UNION -> !insideB;
-                    case DIFFERENCE -> !insideB;
-                    case INTERSECT -> insideB;
+                    case UNION -> (cls == PointClass.OUTSIDE || cls == PointClass.ON_SURFACE);
+                    case DIFFERENCE -> (cls == PointClass.OUTSIDE);
+                    case INTERSECT -> (cls == PointClass.INSIDE || cls == PointClass.ON_SURFACE);
                 };
                 if (!keep) continue;
                 int base = out.vertexCount();
@@ -1062,11 +1062,11 @@ public final class MeshOps {
             for (Face f : src.faces()) {
                 if (faceArea(src, f) < 1e-10) continue;
                 com.threedjava.math.Vec3 c = faceCenter(src, f);
-                boolean insideA = pointInsideMesh(c, taRef[0]);
+                PointClass cls = classifyPoint(c, taRef[0]);
                 boolean keep = switch (op) {
-                    case UNION -> !insideA;
-                    case DIFFERENCE -> insideA;
-                    case INTERSECT -> insideA;
+                    case UNION -> (cls == PointClass.OUTSIDE); // drop ON_SURFACE to avoid coplanar duplicates
+                    case DIFFERENCE -> (cls == PointClass.INSIDE);
+                    case INTERSECT -> (cls == PointClass.INSIDE);
                 };
                 if (!keep) continue;
                 int base = out.vertexCount();
@@ -1117,7 +1117,39 @@ public final class MeshOps {
         return area.length() * 0.5;
     }
 
+    private enum PointClass { INSIDE, OUTSIDE, ON_SURFACE }
+
+    private static PointClass classifyPoint(com.threedjava.math.Vec3 p, Mesh mesh) {
+        // ON_SURFACE if point lies on any triangle (coplanar/touching case)
+        for (Face f : mesh.faces()) {
+            if (f.verts.length < 3) continue;
+            for (int i=1;i<f.verts.length-1;i++) {
+                com.threedjava.math.Vec3 a=mesh.vertex(f.verts[0]).position;
+                com.threedjava.math.Vec3 b=mesh.vertex(f.verts[i]).position;
+                com.threedjava.math.Vec3 c=mesh.vertex(f.verts[i+1]).position;
+                if (pointOnTriangle(p, a, b, c, 1e-6)) return PointClass.ON_SURFACE;
+            }
+        }
+        return pointInsideMeshRay(p, mesh) ? PointClass.INSIDE : PointClass.OUTSIDE;
+    }
+
+    private static boolean pointOnTriangle(com.threedjava.math.Vec3 p, com.threedjava.math.Vec3 a, com.threedjava.math.Vec3 b, com.threedjava.math.Vec3 c, double eps) {
+        com.threedjava.math.Vec3 n = b.sub(a).cross(c.sub(a));
+        double nn = n.length();
+        if (nn < 1e-12) return false;
+        n = n.mul(1.0/nn);
+        double dist = Math.abs(n.dot(p.sub(a)));
+        if (dist > eps) return false;
+        // project p onto plane and test barycentric
+        com.threedjava.math.Vec3 pp = p.sub(n.mul(n.dot(p.sub(a))));
+        return pointInTri(pp, a, b, c);
+    }
+
     private static boolean pointInsideMesh(com.threedjava.math.Vec3 p, Mesh mesh) {
+        return classifyPoint(p, mesh) == PointClass.INSIDE;
+    }
+
+    private static boolean pointInsideMeshRay(com.threedjava.math.Vec3 p, Mesh mesh) {
         // odd-even ray cast; use multiple oblique directions to reduce edge/vertex hit ambiguity.
         final com.threedjava.math.Vec3[] dirs = {
                 new com.threedjava.math.Vec3(1.0, 0.123456789, 0.314159265).normalized(),
@@ -1137,7 +1169,6 @@ public final class MeshOps {
                     Double t = rayTriangle(p, dir, a,b,c);
                     if (t == null) continue;
                     if (t > 1e-8) {
-                        // near edge/vertex hits are numerically ambiguous
                         if (isNearTriEdge(p.add(dir.mul(t)), a, b, c)) { ambiguous = true; break; }
                         hits++;
                     } else if (t > -1e-8) {
@@ -1148,10 +1179,8 @@ public final class MeshOps {
             }
             if (!ambiguous && (hits % 2) == 1) insideVotes++;
         }
-        // majority vote among unambiguous rays; if all ambiguous fall back to single-ray result
         if (insideVotes >= 2) return true;
         if (insideVotes == 0) {
-            // check if any unambiguous ray voted outside; if none unambiguous, fallback
             int unambiguousOutside = 0;
             for (com.threedjava.math.Vec3 dir : dirs) {
                 int hits = 0; boolean ambiguous = false;
@@ -1171,7 +1200,6 @@ public final class MeshOps {
                 if (!ambiguous && (hits % 2) == 0) unambiguousOutside++;
             }
             if (unambiguousOutside >= 2) return false;
-            // fallback: original single-ray
             com.threedjava.math.Vec3 dir = dirs[0];
             int hits = 0;
             for (Face f : mesh.faces()) {
