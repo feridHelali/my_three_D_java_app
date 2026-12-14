@@ -1296,6 +1296,33 @@ public final class ViewportPanel extends JPanel {
     public void frameAll() { scene.frameAll(); repaint(); onChange.run(); }
     public void frameSelected() {
         com.threedjava.math.Bounds b = new com.threedjava.math.Bounds();
+        SceneObject active = scene.active();
+        if (scene.editMode() == com.threedjava.scene.EditMode.EDIT && active != null) {
+            com.threedjava.math.Mat4 m = active.modelMatrix();
+            boolean any = false;
+            for (com.threedjava.mesh.Vertex v : active.mesh.vertices()) {
+                if (v.selected) { b.include(m.transformPoint(v.position)); any = true; }
+            }
+            if (!any) {
+                for (com.threedjava.mesh.Edge e : active.mesh.edges()) {
+                    if (!e.selected) continue;
+                    com.threedjava.mesh.Vertex v0 = active.mesh.vertex(e.a);
+                    com.threedjava.mesh.Vertex v1 = active.mesh.vertex(e.b);
+                    if (v0 != null) { b.include(m.transformPoint(v0.position)); any = true; }
+                    if (v1 != null) { b.include(m.transformPoint(v1.position)); any = true; }
+                }
+            }
+            if (!any) {
+                for (com.threedjava.mesh.Face f : active.mesh.faces()) {
+                    if (!f.selected) continue;
+                    for (int vi : f.verts) {
+                        com.threedjava.mesh.Vertex v = active.mesh.vertex(vi);
+                        if (v != null) { b.include(m.transformPoint(v.position)); any = true; }
+                    }
+                }
+            }
+            if (any) { scene.camera().frame(b); repaint(); onChange.run(); return; }
+        }
         for (com.threedjava.scene.SceneObject o : scene.selectedObjects()) {
             b.include(o.worldBounds());
         }
