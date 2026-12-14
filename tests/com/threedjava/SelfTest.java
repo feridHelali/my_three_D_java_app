@@ -336,6 +336,22 @@ public final class SelfTest {
             check(lp2 != null && lc2o != null && lc2o.parent == lp2, "SceneIO preserves parent link");
             java.nio.file.Files.deleteIfExists(hsp);
 
+            // Duplicate hierarchy copies children and preserves links
+            com.threedjava.scene.Scene ds = new com.threedjava.scene.Scene();
+            com.threedjava.scene.SceneObject dp = ds.addMesh("P", com.threedjava.mesh.PrimitiveFactory.create(com.threedjava.mesh.PrimitiveType.CUBE));
+            com.threedjava.scene.SceneObject dc = ds.addMesh("C", com.threedjava.mesh.PrimitiveFactory.create(com.threedjava.mesh.PrimitiveType.CUBE));
+            dc.setParent(dp); dc.transform.position = new com.threedjava.math.Vec3(0,1,0);
+            com.threedjava.edit.DuplicateObjectCommand dup = new com.threedjava.edit.DuplicateObjectCommand(ds, dp, null);
+            dup.execute();
+            com.threedjava.scene.SceneObject dp2 = dup.created();
+            check(dp2 != null && ds.objects().size() == 4, "duplicate hierarchy creates parent+child copies");
+            com.threedjava.scene.SceneObject dc2 = null;
+            for (com.threedjava.scene.SceneObject so : dp2.children) if (so.name.startsWith("C")) dc2 = so;
+            check(dc2 != null && dc2.parent == dp2, "duplicate hierarchy preserves child link");
+            check(Math.abs(dc2.transform.position.y - 1.0) < 1e-6, "duplicate hierarchy preserves child local transform");
+            dup.undo();
+            check(ds.objects().size() == 2, "duplicate hierarchy undo removes copies");
+
             // glTF export preserves parent/child hierarchy links
             com.threedjava.scene.Scene hScene = new com.threedjava.scene.Scene();
             com.threedjava.scene.SceneObject hp = hScene.addMesh("Parent", com.threedjava.mesh.PrimitiveFactory.create(com.threedjava.mesh.PrimitiveType.CUBE));
