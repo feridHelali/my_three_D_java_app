@@ -12,6 +12,7 @@
 - **S39.1c:** extracted scene load/save + OBJ/STL/glTF import/export actions into `ImportExportController` (MainFrame delegates). glTF scene import now reapplies parent links by name.
 - **S39.2a:** extracted viewport HUD/overlay painting from `ViewportPanel` into `ViewportOverlay` (no behavior change; package-private field access for now).
 - **S39.3a (started):** extracted selection ops (`growSelection`/`shrinkSelection`/`selectLinked`) into `MeshSelectionOps` with `MeshOps` delegators.
+- **S39.3b (started):** extracted `booleanOp` entry point into `MeshBoolean` (delegator in `MeshOps`); boolean helper methods made package-private for staged extraction.
 - **S39.4a (started):** command-action registry helper (`buildCommandActions`) reused by command search; added **Repeat Last Action (F9)** MVP and menu/binding.
 
 ## Verification

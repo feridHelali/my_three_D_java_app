@@ -704,7 +704,7 @@ public final class MeshOps {
         mesh.rebuild();
     }
 
-    private static boolean pointInTri(com.threedjava.math.Vec3 p, com.threedjava.math.Vec3 a, com.threedjava.math.Vec3 b, com.threedjava.math.Vec3 c) {
+    static boolean pointInTri(com.threedjava.math.Vec3 p, com.threedjava.math.Vec3 a, com.threedjava.math.Vec3 b, com.threedjava.math.Vec3 c) {
         com.threedjava.math.Vec3 v0=c.sub(a), v1=b.sub(a), v2=p.sub(a);
         double dot00=v0.dot(v0), dot01=v0.dot(v1), dot02=v0.dot(v2), dot11=v1.dot(v1), dot12=v1.dot(v2);
         double denom = dot00*dot11 - dot01*dot01;
@@ -715,7 +715,7 @@ public final class MeshOps {
         return u >= -1e-6 && v >= -1e-6 && (u+v) <= 1+1e-6;
     }
 
-    private static com.threedjava.math.Vec3 segPlaneIntersect(com.threedjava.math.Vec3 a, com.threedjava.math.Vec3 b, com.threedjava.math.Vec3 p0, com.threedjava.math.Vec3 n) {
+    static com.threedjava.math.Vec3 segPlaneIntersect(com.threedjava.math.Vec3 a, com.threedjava.math.Vec3 b, com.threedjava.math.Vec3 p0, com.threedjava.math.Vec3 n) {
         double da = n.dot(a.sub(p0));
         double db = n.dot(b.sub(p0));
         if ((da > 1e-8 && db > 1e-8) || (da < -1e-8 && db < -1e-8)) return null;
@@ -726,7 +726,7 @@ public final class MeshOps {
         return a.add(b.sub(a).mul(t));
     }
 
-    private static void splitTriByPoints(Mesh mesh, int[] tri, java.util.List<com.threedjava.math.Vec3> points, java.util.List<int[]> out, int maxFaces) {
+    static void splitTriByPoints(Mesh mesh, int[] tri, java.util.List<com.threedjava.math.Vec3> points, java.util.List<int[]> out, int maxFaces) {
         if (tri == null || tri.length < 3) return;
         if (points == null || points.isEmpty() || out.size() > maxFaces) { out.add(tri.clone()); return; }
         // start with current polygon and split by line through each pair/point using plane cuts
@@ -801,7 +801,7 @@ public final class MeshOps {
         }
     }
 
-    private static void splitIntersectingPairs(Mesh mesh, Mesh cutter, int maxFaces) {
+    static void splitIntersectingPairs(Mesh mesh, Mesh cutter, int maxFaces) {
         if (mesh == null || cutter == null) return;
         mesh.rebuild(); cutter.rebuild();
         java.util.ArrayList<int[]> cutterTris = new java.util.ArrayList<>();
@@ -884,7 +884,7 @@ public final class MeshOps {
         mesh.rebuild();
     }
 
-    private static void splitMeshByPlanes(Mesh mesh, Mesh cutter, int maxFaces) {
+    static void splitMeshByPlanes(Mesh mesh, Mesh cutter, int maxFaces) {
         if (mesh == null || cutter == null) return;
         mesh.rebuild(); cutter.rebuild();
         // collect cutter triangles (plane + bounds + vertex positions for straddle test)
@@ -985,114 +985,10 @@ public final class MeshOps {
 
     /** Naive boolean MVP (centroid classification, closed meshes). Not a full CSG kernel. */
     public static Mesh booleanOp(Mesh a, Mesh b, BooleanOp op) {
-        if (a == null || b == null || op == null) throw new IllegalArgumentException("boolean args");
-        final Mesh[] taRef = { a.copy() };
-        final Mesh[] tbRef = { b.copy() };
-        taRef[0].rebuild(); tbRef[0].rebuild();
-        if (taRef[0].faceCount() == 0) return op == BooleanOp.UNION ? tbRef[0] : taRef[0].copy();
-        if (tbRef[0].faceCount() == 0) return taRef[0].copy();
-        triangulate(taRef[0]); triangulate(tbRef[0]);
-        mergeVerticesByDistance(taRef[0], 1e-8);
-        mergeVerticesByDistance(tbRef[0], 1e-8);
-        cleanDegenerate(taRef[0]); cleanDegenerate(tbRef[0]);
-        // disjoint fast path
-        com.threedjava.math.Bounds ba = taRef[0].bounds();
-        com.threedjava.math.Bounds bb = tbRef[0].bounds();
-        boolean overlaps = ba.max().x >= bb.min().x - 1e-9 && ba.min().x <= bb.max().x + 1e-9
-                && ba.max().y >= bb.min().y - 1e-9 && ba.min().y <= bb.max().y + 1e-9
-                && ba.max().z >= bb.min().z - 1e-9 && ba.min().z <= bb.max().z + 1e-9;
-        if (!overlaps) {
-            if (op == BooleanOp.UNION) {
-                Mesh merged = taRef[0].copy();
-                int base = merged.vertexCount();
-                for (int i = 0; i < tbRef[0].vertexCount(); i++) { com.threedjava.mesh.Vertex v = tbRef[0].vertex(i); merged.addVertex(v.position.x, v.position.y, v.position.z); com.threedjava.mesh.Vertex nv = merged.vertex(merged.vertexCount()-1); nv.u=v.u; nv.v=v.v; nv.normal=v.normal; }
-                for (Face f : tbRef[0].faces()) { int[] ids = new int[f.verts.length]; for (int i=0;i<f.verts.length;i++) ids[i]=base+f.verts[i]; merged.addFace(ids); }
-                merged.rebuild(); return merged;
-            } else if (op == BooleanOp.DIFFERENCE) {
-                return taRef[0].copy();
-            } else {
-                return new Mesh(); // INTERSECT
-            }
-        }
-        // MVP face-split pass: intersection-segment split (conservative) + plane-split fallback
-        int maxFaces = 4000;
-        if (taRef[0].faceCount() * tbRef[0].faceCount() <= 20000) {
-            Mesh taBackup = taRef[0].copy();
-            Mesh tbBackup = tbRef[0].copy();
-            try {
-                splitIntersectingPairs(taRef[0], tbRef[0], maxFaces);
-                splitIntersectingPairs(tbRef[0], taRef[0], maxFaces);
-                // light plane-split pass to catch remaining straddlers
-                splitMeshByPlanes(taRef[0], tbRef[0], maxFaces);
-                splitMeshByPlanes(tbRef[0], taRef[0], maxFaces);
-                triangulate(taRef[0]); triangulate(tbRef[0]);
-            } catch (Exception ex) {
-                // safe-fail: fall back to unsplit copies
-                taRef[0] = taBackup;
-                tbRef[0] = tbBackup;
-            }
-        }
-        Mesh out = new Mesh();
-        java.util.function.BiConsumer<Mesh,Boolean> appendA = (src, invert) -> {
-            for (Face f : src.faces()) {
-                if (faceArea(src, f) < 1e-10) continue;
-                com.threedjava.math.Vec3 c = faceCenter(src, f);
-                PointClass cls = classifyPoint(c, tbRef[0]);
-                boolean keep = switch (op) {
-                    case UNION -> (cls == PointClass.OUTSIDE || cls == PointClass.ON_SURFACE);
-                    case DIFFERENCE -> (cls == PointClass.OUTSIDE);
-                    case INTERSECT -> (cls == PointClass.INSIDE || cls == PointClass.ON_SURFACE);
-                };
-                if (!keep) continue;
-                int base = out.vertexCount();
-                for (int vi : f.verts) {
-                    Vertex v = src.vertex(vi);
-                    out.addVertex(v.position.x, v.position.y, v.position.z);
-                    Vertex nv = out.vertex(out.vertexCount()-1); nv.u=v.u; nv.v=v.v; nv.normal = invert ? v.normal.mul(-1) : v.normal;
-                }
-                if (invert) {
-                    int[] rev = new int[f.verts.length]; for (int i=0;i<f.verts.length;i++) rev[i]=base + (f.verts.length-1-i);
-                    out.addFace(rev);
-                } else {
-                    int[] ids = new int[f.verts.length]; for (int i=0;i<f.verts.length;i++) ids[i]=base+i; out.addFace(ids);
-                }
-            }
-        };
-        java.util.function.BiConsumer<Mesh,Boolean> appendB = (src, invert) -> {
-            for (Face f : src.faces()) {
-                if (faceArea(src, f) < 1e-10) continue;
-                com.threedjava.math.Vec3 c = faceCenter(src, f);
-                PointClass cls = classifyPoint(c, taRef[0]);
-                boolean keep = switch (op) {
-                    case UNION -> (cls == PointClass.OUTSIDE); // drop ON_SURFACE to avoid coplanar duplicates
-                    case DIFFERENCE -> (cls == PointClass.INSIDE);
-                    case INTERSECT -> (cls == PointClass.INSIDE);
-                };
-                if (!keep) continue;
-                int base = out.vertexCount();
-                for (int vi : f.verts) {
-                    Vertex v = src.vertex(vi);
-                    out.addVertex(v.position.x, v.position.y, v.position.z);
-                    Vertex nv = out.vertex(out.vertexCount()-1); nv.u=v.u; nv.v=v.v; nv.normal = invert ? v.normal.mul(-1) : v.normal;
-                }
-                if (invert) {
-                    int[] rev = new int[f.verts.length]; for (int i=0;i<f.verts.length;i++) rev[i]=base + (f.verts.length-1-i);
-                    out.addFace(rev);
-                } else {
-                    int[] ids = new int[f.verts.length]; for (int i=0;i<f.verts.length;i++) ids[i]=base+i; out.addFace(ids);
-                }
-            }
-        };
-        appendA.accept(taRef[0], false);
-        appendB.accept(tbRef[0], op == BooleanOp.DIFFERENCE);
-        weldByDistance(out, 1e-8);
-        cleanDegenerate(out);
-        deleteLooseVertices(out);
-        out.rebuild();
-        return out;
+        return MeshBoolean.booleanOp(a, b, op);
     }
 
-    private static com.threedjava.math.Vec3 faceCenter(Mesh m, Face f) {
+    static com.threedjava.math.Vec3 faceCenter(Mesh m, Face f) {
         double x=0,y=0,z=0; for (int vi : f.verts) { com.threedjava.math.Vec3 p=m.vertex(vi).position; x+=p.x; y+=p.y; z+=p.z; }
         double n = Math.max(1, f.verts.length); return new com.threedjava.math.Vec3(x/n,y/n,z/n);
     }
@@ -1107,7 +1003,7 @@ public final class MeshOps {
         return new com.threedjava.math.Vec3(0,0,1);
     }
 
-    private static double faceArea(Mesh m, Face f) {
+    static double faceArea(Mesh m, Face f) {
         if (f == null || f.verts == null || f.verts.length < 3) return 0;
         com.threedjava.math.Vec3 p0 = m.vertex(f.verts[0]).position;
         com.threedjava.math.Vec3 area = com.threedjava.math.Vec3.ZERO;
@@ -1117,9 +1013,9 @@ public final class MeshOps {
         return area.length() * 0.5;
     }
 
-    private enum PointClass { INSIDE, OUTSIDE, ON_SURFACE }
+    enum PointClass { INSIDE, OUTSIDE, ON_SURFACE }
 
-    private static PointClass classifyPoint(com.threedjava.math.Vec3 p, Mesh mesh) {
+    static PointClass classifyPoint(com.threedjava.math.Vec3 p, Mesh mesh) {
         // ON_SURFACE if point lies on any triangle (coplanar/touching case)
         for (Face f : mesh.faces()) {
             if (f.verts.length < 3) continue;
@@ -1133,7 +1029,7 @@ public final class MeshOps {
         return pointInsideMeshRay(p, mesh) ? PointClass.INSIDE : PointClass.OUTSIDE;
     }
 
-    private static boolean pointOnTriangle(com.threedjava.math.Vec3 p, com.threedjava.math.Vec3 a, com.threedjava.math.Vec3 b, com.threedjava.math.Vec3 c, double eps) {
+    static boolean pointOnTriangle(com.threedjava.math.Vec3 p, com.threedjava.math.Vec3 a, com.threedjava.math.Vec3 b, com.threedjava.math.Vec3 c, double eps) {
         com.threedjava.math.Vec3 n = b.sub(a).cross(c.sub(a));
         double nn = n.length();
         if (nn < 1e-12) return false;
@@ -1145,11 +1041,11 @@ public final class MeshOps {
         return pointInTri(pp, a, b, c);
     }
 
-    private static boolean pointInsideMesh(com.threedjava.math.Vec3 p, Mesh mesh) {
+    static boolean pointInsideMesh(com.threedjava.math.Vec3 p, Mesh mesh) {
         return classifyPoint(p, mesh) == PointClass.INSIDE;
     }
 
-    private static boolean pointInsideMeshRay(com.threedjava.math.Vec3 p, Mesh mesh) {
+    static boolean pointInsideMeshRay(com.threedjava.math.Vec3 p, Mesh mesh) {
         // odd-even ray cast; use multiple oblique directions to reduce edge/vertex hit ambiguity.
         final com.threedjava.math.Vec3[] dirs = {
                 new com.threedjava.math.Vec3(1.0, 0.123456789, 0.314159265).normalized(),
@@ -1217,7 +1113,7 @@ public final class MeshOps {
         return true;
     }
 
-    private static boolean isNearTriEdge(com.threedjava.math.Vec3 p, com.threedjava.math.Vec3 a, com.threedjava.math.Vec3 b, com.threedjava.math.Vec3 c) {
+    static boolean isNearTriEdge(com.threedjava.math.Vec3 p, com.threedjava.math.Vec3 a, com.threedjava.math.Vec3 b, com.threedjava.math.Vec3 c) {
         double eps = 1e-6;
         return distPointSeg(p,a,b) < eps || distPointSeg(p,b,c) < eps || distPointSeg(p,c,a) < eps;
     }
@@ -1230,7 +1126,7 @@ public final class MeshOps {
         return p.sub(a.add(ab.mul(t))).length();
     }
 
-    private static Double rayTriangle(com.threedjava.math.Vec3 orig, com.threedjava.math.Vec3 dir, com.threedjava.math.Vec3 a, com.threedjava.math.Vec3 b, com.threedjava.math.Vec3 c) {
+    static Double rayTriangle(com.threedjava.math.Vec3 orig, com.threedjava.math.Vec3 dir, com.threedjava.math.Vec3 a, com.threedjava.math.Vec3 b, com.threedjava.math.Vec3 c) {
         com.threedjava.math.Vec3 e1=b.sub(a), e2=c.sub(a);
         com.threedjava.math.Vec3 h = dir.cross(e2);
         double det = e1.dot(h);
