@@ -58,6 +58,7 @@ public final class MainFrame extends JFrame {
     final javax.swing.tree.DefaultTreeModel outlinerTreeModel = new javax.swing.tree.DefaultTreeModel(outlinerRoot);
     final javax.swing.JTree outliner = new javax.swing.JTree(outlinerTreeModel);
     private final OutlinerController outlinerController = new OutlinerController(this);
+    private final ImportExportController ioController = new ImportExportController(this);
     private javax.swing.JComponent propsPanel;
     private javax.swing.JLabel propName = new javax.swing.JLabel("Name: -");
     private javax.swing.JLabel propVerts = new javax.swing.JLabel("Verts: -");
@@ -1722,7 +1723,7 @@ public final class MainFrame extends JFrame {
         return m.faceCount() == 0 ? 0 : 0;
     }
 
-    private byte[] snapshotState() {
+    byte[] snapshotState() {
         try {
             java.nio.file.Path p = java.nio.file.Files.createTempFile("tdj-ui-snap-", ".tdj");
             com.threedjava.io.SceneIO.save(scene, timelinePanel.animation, p);
@@ -1732,7 +1733,7 @@ public final class MainFrame extends JFrame {
         } catch (Exception e) { return new byte[0]; }
     }
 
-    private void restoreState(byte[] bytes) {
+    void restoreState(byte[] bytes) {
         if (bytes == null || bytes.length == 0) return;
         try {
             java.nio.file.Path p = java.nio.file.Files.createTempFile("tdj-ui-snap-", ".tdj");
@@ -1743,28 +1744,9 @@ public final class MainFrame extends JFrame {
         } catch (Exception e) { throw new RuntimeException(e); }
     }
 
-    private void applyLoadedScene(Scene loaded) {
-        scene.clear();
-        for (SceneObject o : loaded.objects()) scene.add(o);
-        scene.camera().target = loaded.camera().target;
-        scene.camera().distance = loaded.camera().distance;
-        scene.camera().yaw = loaded.camera().yaw;
-        scene.camera().pitch = loaded.camera().pitch;
-        scene.camera().orthographic = loaded.camera().orthographic;
-        scene.camera().orthoScale = loaded.camera().orthoScale;
-        scene.setProportionalEdit(loaded.proportionalEdit());
-        scene.setProportionalRadius(loaded.proportionalRadius());
-        scene.setAutoKey(loaded.autoKey());
-        solarBodies.clear();
-        if (atoms != null) atoms.clear();
-        SceneObject sel = null;
-        for (SceneObject o : scene.objects()) if (o.selected) { sel = o; break; }
-        if (sel != null) scene.setActive(sel);
-        else if (!scene.objects().isEmpty()) { scene.setActive(scene.objects().get(0)); scene.objects().get(0).selected = true; }
-        refreshOutliner(); timelinePanel.syncUi(); timelinePanel.onFrame.run(); viewportPanel.repaint();
-    }
+    void applyLoadedScene(Scene loaded) { ioController.applyLoadedScene(loaded); }
 
-    private void executeStateCommand(String name, Runnable applyAfter) {
+    void executeStateCommand(String name, Runnable applyAfter) {
         final byte[] before = snapshotState();
         applyAfter.run();
         final byte[] after = snapshotState();
@@ -1776,188 +1758,16 @@ public final class MainFrame extends JFrame {
         });
     }
 
-    private void openScene() {
-        JFileChooser chooser = new JFileChooser();
-        if (chooser.showOpenDialog(this) != JFileChooser.APPROVE_OPTION) return;
-        try {
-            final java.nio.file.Path path = chooser.getSelectedFile().toPath();
-            executeStateCommand("Open Scene", () -> {
-                try {
-                    Scene loaded = com.threedjava.io.SceneIO.load(path, timelinePanel.animation);
-                    applyLoadedScene(loaded);
-                } catch (Exception e) { throw new RuntimeException(e); }
-            });
-            updateStatusBar();
-        } catch (Exception ex) {
-            JOptionPane.showMessageDialog(this, "Open failed: " + ex.getMessage(), "Error", JOptionPane.ERROR_MESSAGE);
-        }
-    }
-
-    private void saveScene() {
-        JFileChooser chooser = new JFileChooser();
-        chooser.setSelectedFile(new File("scene.tdj"));
-        if (chooser.showSaveDialog(this) != JFileChooser.APPROVE_OPTION) return;
-        try {
-            com.threedjava.io.SceneIO.save(scene, timelinePanel.animation, chooser.getSelectedFile().toPath());
-            JOptionPane.showMessageDialog(this, "Saved:\n" + chooser.getSelectedFile());
-        } catch (Exception ex) {
-            JOptionPane.showMessageDialog(this, "Save failed: " + ex.getMessage(), "Error", JOptionPane.ERROR_MESSAGE);
-        }
-    }
-
-    private void importObj() {
-        JFileChooser chooser = new JFileChooser();
-        if (chooser.showOpenDialog(this) != JFileChooser.APPROVE_OPTION) return;
-        try {
-            java.nio.file.Path p = chooser.getSelectedFile().toPath();
-            com.threedjava.mesh.Mesh mesh = com.threedjava.io.ObjImporter.importMesh(p);
-            String name = chooser.getSelectedFile().getName().replaceFirst("\\.[^.]+$", "");
-            final String objName = name.isEmpty() ? "ImportedOBJ" : name;
-            java.nio.file.Path mtl = p.resolveSibling(name + ".mtl");
-            com.threedjava.io.MtlImporter.MaterialData md = com.threedjava.io.MtlImporter.readFirst(mtl);
-            java.awt.image.BufferedImage tex = null; String texPath = null;
-            if (md.mapKd != null) {
-                java.nio.file.Path tp = java.nio.file.Path.of(md.mapKd);
-                if (!tp.isAbsolute()) tp = p.getParent() == null ? tp : p.getParent().resolve(md.mapKd);
-                if (java.nio.file.Files.exists(tp)) { texPath = tp.toString(); tex = javax.imageio.ImageIO.read(tp.toFile()); }
-            }
-            final java.awt.image.BufferedImage ftex = tex; final String ftexPath = texPath;
-            executeStateCommand("Import OBJ", () -> {
-                SceneObject o = scene.addMesh(objName, mesh.copy());
-                o.material.albedo = md.kd;
-                if (ftex != null) { o.material.texturePath = ftexPath; o.material.texture = ftex; }
-            });
-            SceneObject last = scene.objects().isEmpty() ? null : scene.objects().get(scene.objects().size()-1);
-            if (last != null) { scene.clearSelection(); last.selected = true; scene.setActive(last); }
-            scene.frameAll();
-            refreshOutliner(); viewportPanel.repaint();
-        } catch (Exception ex) {
-            JOptionPane.showMessageDialog(this, "Import failed: " + ex.getMessage(), "Error", JOptionPane.ERROR_MESSAGE);
-        }
-    }
-
-    private void importStl() {
-        JFileChooser chooser = new JFileChooser();
-        if (chooser.showOpenDialog(this) != JFileChooser.APPROVE_OPTION) return;
-        try {
-            com.threedjava.mesh.Mesh mesh = com.threedjava.io.StlImporter.importAscii(chooser.getSelectedFile().toPath());
-            String name = chooser.getSelectedFile().getName().replaceFirst("\\.[^.]+$", "");
-            final String stlName = name.isEmpty() ? "ImportedSTL" : name;
-            executeStateCommand("Import STL", () -> scene.addMesh(stlName, mesh.copy()));
-            SceneObject last = scene.objects().isEmpty() ? null : scene.objects().get(scene.objects().size()-1);
-            if (last != null) { scene.clearSelection(); last.selected = true; scene.setActive(last); }
-            scene.frameAll();
-            refreshOutliner(); viewportPanel.repaint();
-        } catch (Exception ex) {
-            JOptionPane.showMessageDialog(this, "Import failed: " + ex.getMessage(), "Error", JOptionPane.ERROR_MESSAGE);
-        }
-    }
-
-    private void importGltf() {
-        JFileChooser chooser = new JFileChooser();
-        if (chooser.showOpenDialog(this) != JFileChooser.APPROVE_OPTION) return;
-        try {
-            String name = chooser.getSelectedFile().getName().replaceFirst("\\.[^.]+$", "");
-            com.threedjava.io.GltfImporter.ImportResult imported = com.threedjava.io.GltfImporter.importSceneWithAnimation(
-                    chooser.getSelectedFile().toPath(), name.isEmpty() ? "ImportedGLTF" : name);
-            executeStateCommand("Import glTF", () -> {
-                for (SceneObject o : imported.scene.objects()) {
-                    SceneObject c = scene.addMesh(o.name, o.mesh.copy());
-                    c.transform.copyFrom(o.transform);
-                    c.material = o.material; c.visible=o.visible; c.smoothShading=o.smoothShading;
-                }
-                if (imported.animation != null) {
-                    for (java.util.Map.Entry<String, java.util.List<com.threedjava.animation.Keyframe>> en : imported.animation.tracks().entrySet()) {
-                        for (com.threedjava.animation.Keyframe k : en.getValue()) {
-                            timelinePanel.animation.insertKeyframe(en.getKey(), k.frame, k.transform);
-                        }
-                    }
-                    timelinePanel.animation.frameCount = Math.max(timelinePanel.animation.frameCount, imported.animation.frameCount);
-                    timelinePanel.animation.fps = imported.animation.fps > 0 ? imported.animation.fps : timelinePanel.animation.fps;
-                    timelinePanel.animation.currentFrame = 0;
-                    timelinePanel.syncUi();
-                    timelinePanel.onFrame.run();
-                }
-            });
-            SceneObject last = scene.objects().isEmpty() ? null : scene.objects().get(scene.objects().size()-1);
-            if (last != null) { scene.clearSelection(); last.selected = true; scene.setActive(last); }
-            scene.frameAll();
-            refreshOutliner(); viewportPanel.repaint();
-        } catch (Exception ex) {
-            JOptionPane.showMessageDialog(this, "Import failed: " + ex.getMessage(), "Error", JOptionPane.ERROR_MESSAGE);
-        }
-    }
-
-    private void exportObj() {
-        JFileChooser chooser = new JFileChooser();
-        chooser.setSelectedFile(new File("mesh.obj"));
-        if (chooser.showSaveDialog(this) != JFileChooser.APPROVE_OPTION) return;
-        try {
-            ObjExporter.export(scene, chooser.getSelectedFile().toPath());
-            JOptionPane.showMessageDialog(this, "Exported OBJ:\n" + chooser.getSelectedFile());
-        } catch (Exception ex) {
-            JOptionPane.showMessageDialog(this, "Export failed: " + ex.getMessage(),
-                    "Error", JOptionPane.ERROR_MESSAGE);
-        }
-    }
-
-    private void exportGltf() {
-        SceneObject o = scene.active();
-        if (o == null) { JOptionPane.showMessageDialog(this, "No active object"); return; }
-        JFileChooser chooser = new JFileChooser();
-        chooser.setSelectedFile(new File(o.name + ".gltf"));
-        if (chooser.showSaveDialog(this) != JFileChooser.APPROVE_OPTION) return;
-        try {
-            com.threedjava.io.GltfExporter.export(o.mesh, chooser.getSelectedFile().toPath(), o.name);
-            JOptionPane.showMessageDialog(this, "Exported glTF:\n" + chooser.getSelectedFile());
-        } catch (Exception ex) {
-            JOptionPane.showMessageDialog(this, "Export failed: " + ex.getMessage(), "Error", JOptionPane.ERROR_MESSAGE);
-        }
-    }
-
-    private void exportGltfScene() {
-        JFileChooser chooser = new JFileChooser();
-        chooser.setSelectedFile(new File("scene.gltf"));
-        if (chooser.showSaveDialog(this) != JFileChooser.APPROVE_OPTION) return;
-        try {
-            java.nio.file.Path out = chooser.getSelectedFile().toPath();
-            if (!out.toString().toLowerCase().endsWith(".gltf")) out = out.resolveSibling(out.getFileName().toString() + ".gltf");
-            com.threedjava.io.GltfExporter.exportScene(scene, out, "scene", timelinePanel.animation);
-            int tracks = timelinePanel.animation == null ? 0 : timelinePanel.animation.tracks().size();
-            JOptionPane.showMessageDialog(this, "Exported glTF scene (" + tracks + " animation track(s)):\n" + out);
-        } catch (Exception ex) {
-            JOptionPane.showMessageDialog(this, "Export failed: " + ex.getMessage(), "Error", JOptionPane.ERROR_MESSAGE);
-        }
-    }
-
-    private void exportGlbScene() {
-        JFileChooser chooser = new JFileChooser();
-        chooser.setSelectedFile(new File("scene.glb"));
-        if (chooser.showSaveDialog(this) != JFileChooser.APPROVE_OPTION) return;
-        try {
-            java.nio.file.Path out = chooser.getSelectedFile().toPath();
-            if (!out.toString().toLowerCase().endsWith(".glb")) out = out.resolveSibling(out.getFileName().toString() + ".glb");
-            com.threedjava.io.GltfExporter.exportSceneGlb(scene, out, "scene", timelinePanel.animation);
-            int tracks = timelinePanel.animation == null ? 0 : timelinePanel.animation.tracks().size();
-            JOptionPane.showMessageDialog(this, "Exported GLB scene (" + tracks + " animation track(s)):\n" + out);
-        } catch (Exception ex) {
-            JOptionPane.showMessageDialog(this, "Export failed: " + ex.getMessage(), "Error", JOptionPane.ERROR_MESSAGE);
-        }
-    }
-
-    private void exportStl() {
-        SceneObject o = scene.active();
-        if (o == null) { JOptionPane.showMessageDialog(this, "No active object"); return; }
-        JFileChooser chooser = new JFileChooser();
-        chooser.setSelectedFile(new File(o.name + ".stl"));
-        if (chooser.showSaveDialog(this) != JFileChooser.APPROVE_OPTION) return;
-        try {
-            com.threedjava.io.StlExporter.export(o.mesh, chooser.getSelectedFile().toPath(), o.name);
-            JOptionPane.showMessageDialog(this, "Exported STL:\n" + chooser.getSelectedFile());
-        } catch (Exception ex) {
-            JOptionPane.showMessageDialog(this, "Export failed: " + ex.getMessage(), "Error", JOptionPane.ERROR_MESSAGE);
-        }
-    }
+    private void openScene() { ioController.openScene(); }
+    private void saveScene() { ioController.saveScene(); }
+    private void importObj() { ioController.importObj(); }
+    private void importStl() { ioController.importStl(); }
+    private void importGltf() { ioController.importGltf(); }
+    private void exportObj() { ioController.exportObj(); }
+    private void exportGltf() { ioController.exportGltf(); }
+    private void exportGltfScene() { ioController.exportGltfScene(); }
+    private void exportGlbScene() { ioController.exportGlbScene(); }
+    private void exportStl() { ioController.exportStl(); }
 
     private void renderMp4() { showRenderDialog(); }
     private void renderPngSequence() { showRenderDialog(); }
@@ -2212,7 +2022,7 @@ public final class MainFrame extends JFrame {
         JOptionPane.showMessageDialog(parent, scroll, title, JOptionPane.ERROR_MESSAGE);
     }
 
-    private java.util.List<com.threedjava.animation.Atom> atoms = new java.util.ArrayList<>();
+    java.util.List<com.threedjava.animation.Atom> atoms = new java.util.ArrayList<>();
     java.util.List<com.threedjava.demo.SolarSystemDemo.Body> solarBodies = new java.util.ArrayList<>();
 
     private void addTwoAtoms() {
