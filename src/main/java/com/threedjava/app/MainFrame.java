@@ -473,6 +473,10 @@ public final class MainFrame extends JFrame {
         objParent.add(item("Set Parent to Active (Keep Transform)", 0, 0, e -> setParentToActive(true)));
         objParent.add(item("Clear Parent (Keep Transform)", 0, 0, e -> clearParentSelected(true)));
         objectMenu.add(objParent);
+        JMenu objSelect = new JMenu("Select");
+        objSelect.add(item("Select Hierarchy", 0, 0, e -> selectHierarchy()));
+        objSelect.add(item("Select Children", 0, 0, e -> selectChildrenOnly()));
+        objectMenu.add(objSelect);
         objectMenu.addSeparator();
         objectMenu.add(item("Join Selected Objects", 0, 0, e -> joinSelected()));
         bar.add(objectMenu);
@@ -1536,6 +1540,43 @@ public final class MainFrame extends JFrame {
             public void execute(){ for (SceneObject o : objs) o.setParent(active, keepWorld); refreshOutliner(); viewportPanel.repaint(); refreshProps(); }
             public void undo(){ for (int i=0;i<objs.size();i++){ SceneObject o=objs.get(i); o.setParent(beforeParents.get(i), false); o.transform.copyFrom(beforeTransforms.get(i)); } refreshOutliner(); viewportPanel.repaint(); refreshProps(); }
         });
+    }
+
+    private void selectHierarchy() {
+        java.util.List<SceneObject> roots = new java.util.ArrayList<>(scene.selectedObjects());
+        if (roots.isEmpty() && scene.active() != null) roots.add(scene.active());
+        java.util.Set<SceneObject> out = java.util.Collections.newSetFromMap(new java.util.IdentityHashMap<>());
+        java.util.ArrayDeque<SceneObject> q = new java.util.ArrayDeque<>(roots);
+        while (!q.isEmpty()) {
+            SceneObject o = q.poll();
+            if (o == null || !out.add(o)) continue;
+            for (SceneObject c : o.children) q.add(c);
+        }
+        if (out.isEmpty()) return;
+        scene.clearSelection();
+        SceneObject last = null;
+        for (SceneObject o : scene.objects()) if (out.contains(o)) { o.selected = true; last = o; }
+        if (last != null) scene.setActive(last);
+        refreshOutliner(); viewportPanel.repaint();
+    }
+
+    private void selectChildrenOnly() {
+        java.util.List<SceneObject> roots = new java.util.ArrayList<>(scene.selectedObjects());
+        if (roots.isEmpty() && scene.active() != null) roots.add(scene.active());
+        java.util.Set<SceneObject> out = java.util.Collections.newSetFromMap(new java.util.IdentityHashMap<>());
+        java.util.ArrayDeque<SceneObject> q = new java.util.ArrayDeque<>();
+        for (SceneObject r : roots) for (SceneObject c : r.children) q.add(c);
+        while (!q.isEmpty()) {
+            SceneObject o = q.poll();
+            if (o == null || !out.add(o)) continue;
+            for (SceneObject c : o.children) q.add(c);
+        }
+        if (out.isEmpty()) return;
+        scene.clearSelection();
+        SceneObject last = null;
+        for (SceneObject o : scene.objects()) if (out.contains(o)) { o.selected = true; last = o; }
+        if (last != null) scene.setActive(last);
+        refreshOutliner(); viewportPanel.repaint();
     }
 
     private void clearParentSelected(boolean keepWorld) {
