@@ -48,9 +48,9 @@ import java.awt.image.BufferedImage;
 public final class ViewportPanel extends JPanel {
     private static final long serialVersionUID = 1L;
 
-    private final Scene scene;
-    private final CommandStack commandStack;
-    private final WireframeRenderer renderer = new WireframeRenderer();
+    final Scene scene;
+    final CommandStack commandStack;
+    final WireframeRenderer renderer = new WireframeRenderer();
     private final Viewport viewport;
 
     private int lastX, lastY;
@@ -58,47 +58,47 @@ public final class ViewportPanel extends JPanel {
     private Runnable onChange = () -> { };
 
     /** Active editing tool (rotation/move/scale...). */
-    private final ToolManager toolManager = new ToolManager();
+    final ToolManager toolManager = new ToolManager();
     /** Contextual mouse-button policy for rotation. */
-    private final ContextualMouseButton mousePolicy = new ContextualMouseButton();
+    final ContextualMouseButton mousePolicy = new ContextualMouseButton();
     /** 3-axis transform gizmo (Move/Rotate/Scale) in a viewport corner. */
-    private final Gizmo gizmo = new Gizmo();
+    final Gizmo gizmo = new Gizmo();
     /** Active interactive Grab/Rotate/Scale session, or null. */
-    private TransformSession transforming;
+    TransformSession transforming;
     private int lastDragDx, lastDragDy;
     private double lastDragWpp = 0.01;
     private com.threedjava.math.Vec3 lastDragRight = com.threedjava.math.Vec3.UNIT_X;
     private com.threedjava.math.Vec3 lastDragUp = com.threedjava.math.Vec3.UNIT_Y;
-    private boolean snapBase;
-    private double snapGrid = 1.0;
+    boolean snapBase;
+    double snapGrid = 1.0;
     public void toggleSnap() { this.snapBase = !this.snapBase; onChange.run(); }
     public boolean isSnapEnabled() { return snapBase; }
     public void setSnapGrid(double g) { this.snapGrid = Math.max(1e-6, g); onChange.run(); }
     public double snapGrid() { return snapGrid; }
     // box select
-    private boolean boxSelecting;
+    boolean boxSelecting;
     private boolean pendingSelectClick;
-    private int boxX1, boxY1, boxX2, boxY2;
+    int boxX1, boxY1, boxX2, boxY2;
     // circle select (C)
-    private boolean circleSelectMode;
-    private int circleRadius = 24;
-    private int circleX, circleY;
+    boolean circleSelectMode;
+    int circleRadius = 24;
+    int circleX, circleY;
     // lasso select (Shift+J)
-    private boolean lassoSelectMode;
-    private boolean lassoActive;
-    private final java.util.List<java.awt.Point> lassoPoints = new java.util.ArrayList<>();
+    boolean lassoSelectMode;
+    boolean lassoActive;
+    final java.util.List<java.awt.Point> lassoPoints = new java.util.ArrayList<>();
     // knife (interactive)
-    private boolean knifeMode;
-    private final StringBuilder numericInput = new StringBuilder();
-    private boolean knifeDragging;
-    private int knifeX0, knifeY0, knifeX1, knifeY1;
-    private Axis knifeAxis;
+    boolean knifeMode;
+    final StringBuilder numericInput = new StringBuilder();
+    boolean knifeDragging;
+    int knifeX0, knifeY0, knifeX1, knifeY1;
+    Axis knifeAxis;
     // interactive edge/vertex slide (GG)
-    private boolean sliding;
+    boolean sliding;
     private SceneObject slideObject;
     private com.threedjava.mesh.Mesh slideBefore;
     private int slideStartX;
-    private double slideFactor;
+    double slideFactor;
 
     public ViewportPanel(Scene scene, CommandStack commandStack) {
         this.scene = scene;
@@ -1348,90 +1348,7 @@ public final class ViewportPanel extends JPanel {
         }
         g0.drawImage(img, 0, 0, null);
         if (g0 instanceof java.awt.Graphics2D g2) {
-            // top-left Blender-like viewport header
-            g2.setColor(new java.awt.Color(35,35,35,170));
-            g2.fillRoundRect(8, 8, 640, 22, 8, 8);
-            g2.setColor(new java.awt.Color(230,230,230));
-            String header = "View: " + (scene.camera().orthographic ? "Ortho" : "Persp")
-                    + "  |  Orient: " + scene.orientation().label()
-                    + "  |  Pivot: " + scene.pivot()
-                    + "  |  Snap: " + (snapBase ? "ON" : "OFF")
-                    + (circleSelectMode ? "  |  CIRCLE r=" + circleRadius : "")
-                    + (lassoSelectMode ? "  |  LASSO" : "");
-            g2.drawString(header, 14, 24);
-            SceneObject ao = scene.active();
-            if (ao != null) {
-                g2.setColor(new java.awt.Color(200,200,200,180));
-                String mode = scene.editMode().name();
-                String em = scene.editMode()==com.threedjava.scene.EditMode.EDIT ? " " + scene.elementMode().name() : "";
-                String rm = renderer.renderMode.name();
-                String snapLabel = snapBase ? " SNAP" : "";
-                String sel = "";
-                if (scene.editMode()==com.threedjava.scene.EditMode.EDIT) {
-                    int sv=0,se=0,sf=0;
-                    for (com.threedjava.mesh.Vertex v: ao.mesh.vertices()) if (v.selected) sv++;
-                    for (com.threedjava.mesh.Edge e: ao.mesh.edges()) if (e.selected) se++;
-                    for (com.threedjava.mesh.Face f: ao.mesh.faces()) if (f.selected) sf++;
-                    sel = " | Sel V:" + sv + " E:" + se + " F:" + sf;
-                }
-                int y = (transforming != null || sliding) ? getHeight() - 24 : getHeight() - 10;
-                String mod = ao.modifiers.isEmpty() ? "" : " | Mods:" + ao.modifiers.size();
-                g2.drawString(ao.name + " | " + rm + " | " + mode + em + snapLabel + " | V:" + ao.mesh.vertexCount() + " E:" + ao.mesh.edgeCount() + " F:" + ao.mesh.faceCount() + sel + mod + " | Objects:" + scene.objects().size(), 10, y);
-            }
-            if (sliding) {
-                g2.setColor(new java.awt.Color(120, 220, 255));
-                String val = numericInput.length() > 0 ? " " + numericInput : String.format(" %.3f", slideFactor);
-                g2.drawString("EDGE/VERTEX SLIDE" + val + "  (LMB/Enter confirm, RMB/Esc cancel, Shift finer)", 10, getHeight() - 10);
-            } else if (transforming != null) {
-                g2.setColor(new java.awt.Color(120, 220, 255));
-                String axis = transforming.axis() == null ? "" : " [" + (transforming.planeConstraint() ? "Plane " : "") + transforming.axis() + "]";
-                String num = numericInput.length() > 0 ? "  Value: " + numericInput : "";
-                String snap = transforming.snap() ? "  SNAP" : "";
-                String pe = scene.proportionalEdit() ? String.format("  PE radius=%.3f", scene.proportionalRadius()) : "";
-                g2.drawString(transforming.mode() + axis + num + snap + pe + "  (LMB/Enter confirm, RMB/Esc cancel, X/Y/Z axis, Shift+X/Y/Z plane, Shift precision, Ctrl snap)", 10, getHeight() - 10);
-            }
-            gizmo.render(g2, w, h, scene.camera());
-            if (boxSelecting) {
-                int minX = Math.min(boxX1, boxX2), maxX = Math.max(boxX1, boxX2);
-                int minY = Math.min(boxY1, boxY2), maxY = Math.max(boxY1, boxY2);
-                g2.setColor(new java.awt.Color(100, 160, 255, 50));
-                g2.fillRect(minX, minY, maxX - minX, maxY - minY);
-                g2.setColor(new java.awt.Color(100, 160, 255, 200));
-                g2.drawRect(minX, minY, maxX - minX, maxY - minY);
-            }
-            if (circleSelectMode) {
-                g2.setColor(new java.awt.Color(255, 200, 80, 200));
-                g2.drawOval(circleX - circleRadius, circleY - circleRadius, circleRadius * 2, circleRadius * 2);
-                g2.drawString("CIRCLE SELECT r=" + circleRadius + " (LMB paint, Shift add, Ctrl subtract, Wheel size, Esc exit)", 10, getHeight() - 26);
-            }
-            if (lassoActive && lassoPoints.size() > 1) {
-                g2.setColor(new java.awt.Color(120, 255, 160, 200));
-                int n = lassoPoints.size();
-                int[] xs = new int[n], ys = new int[n];
-                for (int i = 0; i < n; i++) { xs[i] = lassoPoints.get(i).x; ys[i] = lassoPoints.get(i).y; }
-                g2.drawPolyline(xs, ys, n);
-                g2.drawString("LASSO SELECT (Shift add, Ctrl subtract, Esc cancel)", 10, getHeight() - 26);
-            } else if (lassoSelectMode) {
-                g2.setColor(new java.awt.Color(120, 255, 160, 200));
-                g2.drawString("LASSO MODE (drag to select, Esc exit)", 10, getHeight() - 26);
-            }
-            if (knifeMode || knifeDragging) {
-                g2.setColor(new java.awt.Color(255, 220, 80));
-                String ax = knifeAxis == null ? "" : " axis=" + knifeAxis;
-                g2.drawString("KNIFE (K): drag to cut, X/Y/Z axis" + ax + ", ESC cancel", 10, 20);
-            }
-            if (knifeDragging) {
-                g2.setColor(new java.awt.Color(255, 80, 80));
-                g2.drawLine(knifeX0, knifeY0, knifeX1, knifeY1);
-                g2.fillOval(knifeX0-3, knifeY0-3, 6, 6);
-                g2.fillOval(knifeX1-3, knifeY1-3, 6, 6);
-            }
-            if (transforming != null) {
-                g2.setColor(new java.awt.Color(255, 255, 120));
-                String ax = transforming.axis() == null ? "" : " axis=" + transforming.axis();
-                String val = numericInput.length() > 0 ? " value=" + numericInput : "";
-                g2.drawString(transforming.mode() + ax + val + "  (LMB/Enter confirm, RMB/Esc cancel)", 10, getHeight() - 10);
-            }
+            ViewportOverlay.paint(g2, this, w, h);
         }
     }
 
