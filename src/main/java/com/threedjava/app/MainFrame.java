@@ -271,7 +271,14 @@ public final class MainFrame extends JFrame {
         menu.add(new javax.swing.JMenuItem(new javax.swing.AbstractAction("Hide Others") { public void actionPerformed(java.awt.event.ActionEvent e){ SceneObject o=target[0]; if(o==null) return; scene.clearSelection(); o.selected=true; scene.setActive(o); hideUnselected(); }}));
         menu.add(new javax.swing.JMenuItem(new javax.swing.AbstractAction("Unhide All") { public void actionPerformed(java.awt.event.ActionEvent e){ unhideAll(); }}));
         menu.addSeparator();
+        javax.swing.JMenuItem miParentToThis = new javax.swing.JMenuItem("Make Parent Of Selection");
+        javax.swing.JMenuItem miClearParent = new javax.swing.JMenuItem("Clear Parent (Keep Transform)");
+        menu.add(miParentToThis);
+        menu.add(miClearParent);
+        menu.addSeparator();
         menu.add(miFrame);
+        miParentToThis.addActionListener(e -> { SceneObject o=target[0]; if(o==null) return; scene.setActive(o); setParentToActive(true); });
+        miClearParent.addActionListener(e -> { SceneObject o=target[0]; if(o==null) return; scene.clearSelection(); o.selected=true; scene.setActive(o); clearParentSelected(true); });
         miRename.addActionListener(e -> { SceneObject o=target[0]; if(o==null) return; scene.clearSelection(); o.selected=true; scene.setActive(o); renameSelected(); });
         miDuplicate.addActionListener(e -> { SceneObject o=target[0]; if(o==null) return; scene.clearSelection(); o.selected=true; scene.setActive(o); duplicateSelected(); });
         miDelete.addActionListener(e -> { SceneObject o=target[0]; if(o==null) return; scene.clearSelection(); o.selected=true; scene.setActive(o); deleteSelected(); });
