@@ -204,9 +204,9 @@ public final class GltfImporter {
             Json.Obj sceneObj = sceneIndex >= 0 && sceneIndex < scenesArr.items().size() ? asObj(scenesArr.items().get(sceneIndex)) : null;
             Json.Arr roots = sceneObj == null ? null : arr(sceneObj.get("nodes"));
             if (roots != null && !roots.items().isEmpty()) {
-                for (Json rn : roots.items()) if (rn instanceof Json.Num nn) walkNodeScene((int) nn.value(), nodes, meshes, materials, textures, images, accessors, bufferViews, bufferData, identity4(), scene, baseName, nextId, base);
+                for (Json rn : roots.items()) if (rn instanceof Json.Num nn) walkNodeScene((int) nn.value(), nodes, meshes, materials, textures, images, accessors, bufferViews, bufferData, identity4(), scene, baseName, nextId, base, null, identity4());
             } else {
-                for (int ni = 0; ni < nodes.items().size(); ni++) walkNodeScene(ni, nodes, meshes, materials, textures, images, accessors, bufferViews, bufferData, identity4(), scene, baseName, nextId, base);
+                for (int ni = 0; ni < nodes.items().size(); ni++) walkNodeScene(ni, nodes, meshes, materials, textures, images, accessors, bufferViews, bufferData, identity4(), scene, baseName, nextId, base, null, identity4());
             }
         }
         if (scene.objects().isEmpty()) { // fallback
@@ -239,21 +239,31 @@ public final class GltfImporter {
         for (Json c : children.items()) if (c instanceof Json.Num cn) walkNode((int) cn.value(), nodes, meshes, accessors, bufferViews, bufferData, world, out);
     }
 
-    private static void walkNodeScene(int nodeIndex, Json.Arr nodes, Json.Arr meshes, Json.Arr materials, Json.Arr textures, Json.Arr images, Json.Arr accessors, Json.Arr bufferViews, List<byte[]> bufferData, double[] parent, com.threedjava.scene.Scene scene, String baseName, java.util.concurrent.atomic.AtomicInteger nextId, Path base) throws IOException {
+    private static void walkNodeScene(int nodeIndex, Json.Arr nodes, Json.Arr meshes, Json.Arr materials, Json.Arr textures, Json.Arr images, Json.Arr accessors, Json.Arr bufferViews, List<byte[]> bufferData, double[] parent, com.threedjava.scene.Scene scene, String baseName, java.util.concurrent.atomic.AtomicInteger nextId, Path base, com.threedjava.scene.SceneObject parentObject, double[] parentObjectWorld) throws IOException {
         if (nodeIndex < 0 || nodeIndex >= nodes.items().size()) return;
         Json.Obj node = asObj(nodes.items().get(nodeIndex));
         if (node == null) return;
         double[] local = nodeMatrix(node);
         double[] world = mul4(parent, local);
+        com.threedjava.scene.SceneObject created = null;
         if (node.get("mesh") instanceof Json.Num mn) {
             int mi = (int) mn.value();
             if (mi >= 0 && mi < meshes.items().size()) {
                 Mesh out = new Mesh();
                 Json.Obj meshObj = asObj(meshes.items().get(mi));
-                com.threedjava.scene.Transform worldTransform = new com.threedjava.scene.Transform();
-                boolean decomposed = decomposeTRS(world, worldTransform);
-                // Safe bake policy: keep mesh local and apply world TRS when decomposable; otherwise bake world into vertices.
-                double[] meshMatrix = decomposed ? identity4() : world;
+                double[] meshMatrix = identity4();
+                com.threedjava.scene.Transform localTransform = new com.threedjava.scene.Transform();
+                boolean decomposed = false;
+                if (parentObject == null) {
+                    // No mesh-bearing ancestor: preserve flattened world TRS (legacy safe behavior).
+                    decomposed = decomposeTRS(world, localTransform);
+                    meshMatrix = decomposed ? identity4() : world;
+                } else {
+                    // Mesh-bearing ancestor exists: keep hierarchy link and use local transform relative to it.
+                    double[] rel = mul4(new com.threedjava.math.Mat4(parentObjectWorld).inverse().m, world);
+                    decomposed = decomposeTRS(rel, localTransform);
+                    meshMatrix = decomposed ? identity4() : rel;
+                }
                 appendMesh(meshObj, accessors, bufferViews, bufferData, meshMatrix, out);
                 if (out.vertexCount() > 0) {
                     out.rebuild();
@@ -261,14 +271,18 @@ public final class GltfImporter {
                     String mname = meshObj == null ? null : meshObj.getString("name", null);
                     String name = nname != null ? nname : (mname != null ? mname : (baseName == null ? "ImportedGLTF" : baseName));
                     com.threedjava.scene.SceneObject so = new com.threedjava.scene.SceneObject(nextId.getAndIncrement(), name, out);
-                    if (decomposed) so.transform.copyFrom(worldTransform);
+                    if (decomposed) so.transform.copyFrom(localTransform);
+                    if (parentObject != null) so.setParent(parentObject);
                     applyFirstMaterial(so, meshObj, materials, textures, images, base, bufferData, bufferViews);
                     scene.add(so);
+                    created = so;
                 }
             }
         }
         Json.Arr children = arr(node.get("children"));
-        for (Json c : children.items()) if (c instanceof Json.Num cn) walkNodeScene((int) cn.value(), nodes, meshes, materials, textures, images, accessors, bufferViews, bufferData, world, scene, baseName, nextId, base);
+        com.threedjava.scene.SceneObject nextParentObject = (created != null) ? created : parentObject;
+        double[] nextParentObjectWorld = (created != null) ? world : parentObjectWorld;
+        for (Json c : children.items()) if (c instanceof Json.Num cn) walkNodeScene((int) cn.value(), nodes, meshes, materials, textures, images, accessors, bufferViews, bufferData, world, scene, baseName, nextId, base, nextParentObject, nextParentObjectWorld);
     }
 
     private static void applyFirstMaterial(com.threedjava.scene.SceneObject so, Json.Obj meshObj, Json.Arr materials, Json.Arr textures, Json.Arr images, Path base, List<byte[]> bufferData, Json.Arr bufferViews) {

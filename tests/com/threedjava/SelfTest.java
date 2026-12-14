@@ -257,6 +257,28 @@ public final class SelfTest {
             check(Math.abs(nbmin.x - 0.0) < 1e-3 && Math.abs(nbmax.x - 1.0) < 1e-3, "nested glTF keeps mesh local");
             java.nio.file.Files.deleteIfExists(ng);
 
+            // glTF mesh-bearing parent/child nodes: create real SceneObject parent link with local TRS
+            String linkedGltf = "{\n" +
+                " \"asset\":{\"version\":\"2.0\"},\n" +
+                " \"buffers\":[{\"uri\":\"data:application/octet-stream;base64," + b64 + "\",\"byteLength\":48}],\n" +
+                " \"bufferViews\":[{\"buffer\":0,\"byteOffset\":0,\"byteLength\":36},{\"buffer\":0,\"byteOffset\":36,\"byteLength\":12}],\n" +
+                " \"accessors\":[{\"bufferView\":0,\"componentType\":5126,\"count\":3,\"type\":\"VEC3\"},{\"bufferView\":1,\"componentType\":5125,\"count\":3,\"type\":\"SCALAR\"}],\n" +
+                " \"meshes\":[{\"primitives\":[{\"attributes\":{\"POSITION\":0},\"indices\":1}]}],\n" +
+                " \"nodes\":[{\"name\":\"P\",\"mesh\":0,\"translation\":[10,0,0],\"children\":[1]},{\"name\":\"C\",\"mesh\":0,\"translation\":[0,2,0]}],\n" +
+                " \"scenes\":[{\"nodes\":[0]}],\"scene\":0\n" +
+                "}";
+            java.nio.file.Path lg = java.nio.file.Files.createTempFile("tdj_linked", ".gltf");
+            java.nio.file.Files.writeString(lg, linkedGltf);
+            com.threedjava.io.GltfImporter.ImportResult lir = com.threedjava.io.GltfImporter.importSceneWithAnimation(lg, "linked");
+            com.threedjava.scene.SceneObject lp = null; com.threedjava.scene.SceneObject lc = null;
+            for (com.threedjava.scene.SceneObject so : lir.scene.objects()) { if ("P".equals(so.name)) lp = so; if ("C".equals(so.name)) lc = so; }
+            check(lp != null && lc != null, "linked glTF imports parent and child mesh nodes");
+            check(lc.parent == lp, "linked glTF sets SceneObject parent link");
+            check(Math.abs(lc.transform.position.y - 2.0) < 1e-3 && Math.abs(lc.transform.position.x - 0.0) < 1e-3, "linked glTF child keeps local transform");
+            com.threedjava.math.Vec3 lcw = lc.modelMatrix().transformPoint(new com.threedjava.math.Vec3(0,0,0));
+            check(Math.abs(lcw.x - 10.0) < 1e-3 && Math.abs(lcw.y - 2.0) < 1e-3, "linked glTF child world transform composes parent");
+            java.nio.file.Files.deleteIfExists(lg);
+
             // glTF transform round-trip (preserve TRS on top-level node)
             com.threedjava.scene.Scene trsScene = new com.threedjava.scene.Scene();
             com.threedjava.scene.SceneObject trsObj = trsScene.addMesh("TrsCube", com.threedjava.mesh.PrimitiveFactory.cube(1));
