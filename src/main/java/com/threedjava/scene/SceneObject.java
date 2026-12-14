@@ -36,15 +36,24 @@ public final class SceneObject {
         return (parent == null) ? local : parent.modelMatrix().multiply(local);
     }
 
-    /** Set parent (maintains children lists). Null clears parent. */
-    public void setParent(SceneObject newParent) {
+    /** Set parent (maintains children lists). Null clears parent. Does not preserve world position. */
+    public void setParent(SceneObject newParent) { setParent(newParent, false); }
+
+    /** Set parent. If keepWorld is true, attempts to preserve world transform by decomposing matrices. */
+    public void setParent(SceneObject newParent, boolean keepWorld) {
         if (newParent == this) return;
         // prevent cycles
         SceneObject p = newParent;
         while (p != null) { if (p == this) return; p = p.parent; }
+        Mat4 world = keepWorld ? modelMatrix() : null;
         if (this.parent != null) this.parent.children.remove(this);
         this.parent = newParent;
         if (newParent != null && !newParent.children.contains(this)) newParent.children.add(this);
+        if (keepWorld && world != null) {
+            Mat4 local = (newParent == null) ? world : newParent.modelMatrix().inverse().multiply(world);
+            Transform t = Transform.fromMatrix(local);
+            if (t != null) this.transform.copyFrom(t);
+        }
     }
 
     /** Mesh after non-destructive modifiers (for rendering). */

@@ -72,10 +72,10 @@ public final class Scene {
     public void remove(SceneObject obj) {
         if (obj != null) {
             obj.selected = false;
-            // detach from parent
+            // detach children first, preserving world transform
+            for (SceneObject c : new ArrayList<>(obj.children)) c.setParent(null, true);
+            // detach from parent (keep local transform)
             obj.setParent(null);
-            // detach children (keep local transform as-is; groundwork behavior)
-            for (SceneObject c : new ArrayList<>(obj.children)) c.setParent(null);
         }
         objects.remove(obj);
         if (active == obj) {

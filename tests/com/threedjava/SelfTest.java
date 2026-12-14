@@ -310,6 +310,14 @@ public final class SelfTest {
             childObj.setParent(null);
             com.threedjava.math.Vec3 localP = childObj.modelMatrix().transformPoint(new com.threedjava.math.Vec3(0,0,0));
             check(Math.abs(localP.x - 0.0) < 1e-6 && Math.abs(localP.y - 2.0) < 1e-6, "SceneObject detach keeps local transform");
+            // keepWorld reparent preserves world position
+            com.threedjava.scene.SceneObject p2 = new com.threedjava.scene.SceneObject(9003, "P2", com.threedjava.mesh.PrimitiveFactory.create(com.threedjava.mesh.PrimitiveType.CUBE));
+            com.threedjava.scene.SceneObject c2 = new com.threedjava.scene.SceneObject(9004, "C2", com.threedjava.mesh.PrimitiveFactory.create(com.threedjava.mesh.PrimitiveType.CUBE));
+            p2.transform.position = new com.threedjava.math.Vec3(5, 0, 0);
+            c2.transform.position = new com.threedjava.math.Vec3(1, 2, 3);
+            c2.setParent(p2, true);
+            com.threedjava.math.Vec3 c2w = c2.modelMatrix().transformPoint(new com.threedjava.math.Vec3(0,0,0));
+            check(Math.abs(c2w.x - 1.0) < 1e-4 && Math.abs(c2w.y - 2.0) < 1e-4 && Math.abs(c2w.z - 3.0) < 1e-4, "setParent keepWorld preserves world position");
 
             // glTF export preserves parent/child hierarchy links
             com.threedjava.scene.Scene hScene = new com.threedjava.scene.Scene();
