@@ -32,6 +32,7 @@ Sprints 1–2 done + committed; **Sprint 3 is next.**
 | S16 | Playback + apply animation | 🔨 in progress |
 | S37 | Blender Feel MVP+ (modal transform UX, selection/object polish, hardening) | 🔨 in progress (MVP pass landed) |
 | S38 | Transform precision + hierarchy/boolean polish | 🔨 in progress (S38.1-S38.3 landed) |
+| S39 | R1+E1 architecture & UX foundations (refactor + operator/redo-last) | 📋 planned |
 
 ---
 
