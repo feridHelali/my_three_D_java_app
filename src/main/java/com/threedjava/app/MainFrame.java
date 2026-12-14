@@ -743,33 +743,8 @@ public final class MainFrame extends JFrame {
         }
         pivotMenu.addSeparator();
         pivotMenu.add(item("Cursor to Origin", 0, 0, e -> { scene.cursor().cursorToOrigin(); viewportPanel.repaint(); }));
-        pivotMenu.add(item("Cursor to Selected", 0, 0, e -> {
-            SceneObject o=scene.active(); if(o==null) return;
-            com.threedjava.math.Vec3 p = o.mesh.bounds().center();
-            if (scene.editMode() == com.threedjava.scene.EditMode.EDIT) {
-                double x=0,y=0,z=0; int n=0;
-                for (com.threedjava.mesh.Vertex v: o.mesh.vertices()) if (v.selected) { x+=v.position.x; y+=v.position.y; z+=v.position.z; n++; }
-                if (n>0) p = new com.threedjava.math.Vec3(x/n,y/n,z/n);
-            }
-            scene.cursor().cursorToSelection(o.modelMatrix().transformPoint(p));
-            viewportPanel.repaint();
-        }));
-        pivotMenu.add(item("Selection to Cursor", 0, 0, e -> {
-            SceneObject o=scene.active(); if(o==null) return;
-            final com.threedjava.math.Vec3 target = scene.cursor().position;
-            if (scene.editMode() == com.threedjava.scene.EditMode.EDIT) {
-                final com.threedjava.math.Vec3 local = o.modelMatrix().inverse().transformPoint(target);
-                applyMeshOp("Selection to Cursor", m -> {
-                    boolean any=false; for (com.threedjava.mesh.Vertex v: m.vertices()) if (v.selected) { any=true; break; }
-                    for (com.threedjava.mesh.Vertex v: m.vertices()) if (!any || v.selected) v.position = local;
-                });
-            } else {
-                final com.threedjava.scene.Transform before = o.transform.copy();
-                final com.threedjava.scene.Transform after = o.transform.copy();
-                after.position = target;
-                executeTransformCommand(o, before, after, "Selection to Cursor");
-            }
-        }));
+        pivotMenu.add(item("Cursor to Selected", 0, 0, e -> cursorToSelected()));
+        pivotMenu.add(item("Selection to Cursor", 0, 0, e -> selectionToCursor()));
         viewTransformUi.add(pivotMenu);
         JMenu peMenu = new JMenu("Proportional Edit");
         peMenu.add(item("Toggle (O)", 0, 0, e -> { scene.setProportionalEdit(!scene.proportionalEdit()); updateStatusBar(); viewportPanel.repaint(); }));
@@ -1187,10 +1162,15 @@ public final class MainFrame extends JFrame {
                 for (com.threedjava.mesh.Vertex v: m.vertices()) if (!any || v.selected) v.position = local;
             });
         } else {
-            final com.threedjava.scene.Transform before = o.transform.copy();
-            final com.threedjava.scene.Transform after = o.transform.copy();
-            after.position = target;
-            executeTransformCommand(o, before, after, "Selection to Cursor");
+            final java.util.List<SceneObject> objs = new java.util.ArrayList<>(scene.selectedObjects());
+            if (objs.isEmpty()) return;
+            final java.util.List<com.threedjava.scene.Transform> befores = new java.util.ArrayList<>();
+            for (SceneObject so : objs) befores.add(so.transform.copy());
+            commandStack.execute(new com.threedjava.edit.Command() {
+                public void execute() { for (SceneObject so : objs) { so.transform.position = target; } updateStatusBar(); refreshProps(); refreshOutliner(); viewportPanel.repaint(); }
+                public void undo() { for (int i = 0; i < objs.size(); i++) objs.get(i).transform.copyFrom(befores.get(i)); updateStatusBar(); refreshProps(); refreshOutliner(); viewportPanel.repaint(); }
+                public String name() { return "Selection to Cursor"; }
+            });
         }
     }
 
