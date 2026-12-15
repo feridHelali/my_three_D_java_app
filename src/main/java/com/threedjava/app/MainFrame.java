@@ -779,6 +779,7 @@ public final class MainFrame extends JFrame {
     private String lastActionName = null;
     private String lastActionId = null;
     private Runnable lastAction = null;
+    private final java.util.Map<String, String> lastActionParams = new java.util.HashMap<>();
 
     void repeatLastAction() {
         if (lastAction == null) { updateStatusBar(); JOptionPane.showMessageDialog(this, "No last action to repeat."); return; }
@@ -809,18 +810,21 @@ public final class MainFrame extends JFrame {
             return;
         }
         if ("transform.proportional.radius".equals(lastActionId)) {
-            String v = JOptionPane.showInputDialog(this, "Proportional radius:", String.valueOf(scene.proportionalRadius()));
-            if (v != null) { try { scene.setProportionalRadius(Double.parseDouble(v.trim())); updateStatusBar(); } catch (Exception ignored) {} }
+            String def = lastActionParams.getOrDefault("transform.proportional.radius", String.valueOf(scene.proportionalRadius()));
+            String v = JOptionPane.showInputDialog(this, "Proportional radius:", def);
+            if (v != null) { try { double r = Double.parseDouble(v.trim()); scene.setProportionalRadius(r); lastActionParams.put("transform.proportional.radius", String.valueOf(r)); updateStatusBar(); } catch (Exception ignored) {} }
             return;
         }
         if ("view.set.snap.grid".equals(lastActionId) || "view.toggle.snap".equals(lastActionId)) {
-            String v = JOptionPane.showInputDialog(this, "Snap grid:", String.valueOf(viewportPanel.snapGrid()));
-            if (v != null) { try { viewportPanel.setSnapGrid(Double.parseDouble(v.trim())); updateStatusBar(); } catch (Exception ignored) {} }
+            String def = lastActionParams.getOrDefault("view.set.snap.grid", String.valueOf(viewportPanel.snapGrid()));
+            String v = JOptionPane.showInputDialog(this, "Snap grid:", def);
+            if (v != null) { try { double g = Double.parseDouble(v.trim()); viewportPanel.setSnapGrid(g); lastActionParams.put("view.set.snap.grid", String.valueOf(g)); updateStatusBar(); } catch (Exception ignored) {} }
             return;
         }
         if ("animation.add.marker".equals(lastActionId)) {
-            String n = JOptionPane.showInputDialog(this, "Marker name:", "Marker");
-            if (n != null) { timelinePanel.animation.addMarker(timelinePanel.animation.currentFrame, n.trim().isEmpty()?"Marker":n.trim()); timelinePanel.syncUi(); updateStatusBar(); }
+            String def = lastActionParams.getOrDefault("animation.add.marker", "Marker");
+            String n = JOptionPane.showInputDialog(this, "Marker name:", def);
+            if (n != null) { String name = n.trim().isEmpty()?"Marker":n.trim(); timelinePanel.animation.addMarker(timelinePanel.animation.currentFrame, name); lastActionParams.put("animation.add.marker", name); timelinePanel.syncUi(); updateStatusBar(); }
             return;
         }
         // fallback: repeat
