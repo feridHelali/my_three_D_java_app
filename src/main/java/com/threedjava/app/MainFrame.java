@@ -824,27 +824,26 @@ public final class MainFrame extends JFrame {
                 case "Plane" -> addPrimitive(com.threedjava.mesh.PrimitiveType.PLANE);
                 default -> { }
             }
-            lastActionName = "Add: " + choice;
-            lastActionId = "add." + String.valueOf(choice).toLowerCase().replace(' ', '.');
+            recordOperator("Add: " + choice, "add." + String.valueOf(choice).toLowerCase().replace(' ', '.'));
             updateStatusBar();
             return;
         }
         if ("transform.proportional.radius".equals(lastActionId)) {
             String def = lastActionParams.getOrDefault("transform.proportional.radius", String.valueOf(scene.proportionalRadius()));
             String v = JOptionPane.showInputDialog(this, "Proportional radius:", def);
-            if (v != null) { try { double r = Double.parseDouble(v.trim()); scene.setProportionalRadius(r); lastActionParams.put("transform.proportional.radius", String.valueOf(r)); updateStatusBar(); } catch (Exception ignored) {} }
+            if (v != null) { try { double r = Double.parseDouble(v.trim()); scene.setProportionalRadius(r); lastActionParams.put("transform.proportional.radius", String.valueOf(r)); recordOperator("Transform: Proportional Radius...", "transform.proportional.radius"); updateStatusBar(); } catch (Exception ignored) {} }
             return;
         }
         if ("view.set.snap.grid".equals(lastActionId) || "view.toggle.snap".equals(lastActionId)) {
             String def = lastActionParams.getOrDefault("view.set.snap.grid", String.valueOf(viewportPanel.snapGrid()));
             String v = JOptionPane.showInputDialog(this, "Snap grid:", def);
-            if (v != null) { try { double g = Double.parseDouble(v.trim()); viewportPanel.setSnapGrid(g); lastActionParams.put("view.set.snap.grid", String.valueOf(g)); updateStatusBar(); } catch (Exception ignored) {} }
+            if (v != null) { try { double g = Double.parseDouble(v.trim()); viewportPanel.setSnapGrid(g); lastActionParams.put("view.set.snap.grid", String.valueOf(g)); recordOperator("View: Set Snap Grid...", "view.set.snap.grid"); updateStatusBar(); } catch (Exception ignored) {} }
             return;
         }
         if ("animation.add.marker".equals(lastActionId)) {
             String def = lastActionParams.getOrDefault("animation.add.marker", "Marker");
             String n = JOptionPane.showInputDialog(this, "Marker name:", def);
-            if (n != null) { String name = n.trim().isEmpty()?"Marker":n.trim(); timelinePanel.animation.addMarker(timelinePanel.animation.currentFrame, name); lastActionParams.put("animation.add.marker", name); timelinePanel.syncUi(); updateStatusBar(); }
+            if (n != null) { String name = n.trim().isEmpty()?"Marker":n.trim(); timelinePanel.animation.addMarker(timelinePanel.animation.currentFrame, name); lastActionParams.put("animation.add.marker", name); timelinePanel.syncUi(); recordOperator("Animation: Add Marker", "animation.add.marker"); updateStatusBar(); }
             return;
         }
         if ("mesh.extrude".equals(lastActionId)) {
@@ -853,6 +852,7 @@ public final class MainFrame extends JFrame {
             if (v == null) return;
             try { double d = Double.parseDouble(v.trim()); lastActionParams.put("mesh.extrude", String.valueOf(d));
                 SceneObject obj = scene.active(); if (obj != null) viewportPanel.execute(new com.threedjava.edit.MeshEditCommand(obj, "Extrude", m -> com.threedjava.mesh.MeshOps.extrudeSelectedFaces(m, d)));
+                recordOperator("Extrude", "mesh.extrude");
             } catch (Exception ignored) {}
             return;
         }
@@ -862,6 +862,7 @@ public final class MainFrame extends JFrame {
             if (v == null) return;
             try { String[] p = v.split(","); double amount=Double.parseDouble(p[0].trim()); double height=p.length>1?Double.parseDouble(p[1].trim()):0.0; lastActionParams.put("mesh.bevel", amount+","+height);
                 SceneObject obj = scene.active(); if (obj != null) { final boolean edgeMode = scene.elementMode()==com.threedjava.scene.ElementMode.EDGE; boolean has=false; if(obj.mesh!=null) for (com.threedjava.mesh.Edge e: obj.mesh.edges()) if(e.selected){has=true;break;} final boolean useEdge=edgeMode||has; viewportPanel.execute(new com.threedjava.edit.MeshEditCommand(obj, "Bevel", m -> { if(useEdge) com.threedjava.mesh.MeshOps.bevelSelectedEdges(m, amount, height); else com.threedjava.mesh.MeshOps.bevelSelectedFaces(m, amount, height); })); }
+                recordOperator("Bevel", "mesh.bevel");
             } catch (Exception ignored) {}
             return;
         }
@@ -871,6 +872,7 @@ public final class MainFrame extends JFrame {
             if (v == null) return;
             try { String[] parts = v.split(","); int eid=Integer.parseInt(parts[0].trim()); double t=parts.length>1?Double.parseDouble(parts[1].trim()):0.5; lastActionParams.put("mesh.loop_cut", eid+","+t);
                 SceneObject obj = scene.active(); if (obj != null) viewportPanel.execute(new com.threedjava.edit.MeshEditCommand(obj, "Loop Cut", m -> com.threedjava.mesh.MeshOps.loopCut(m, eid, t)));
+                recordOperator("Loop Cut", "mesh.loop_cut");
             } catch (Exception ignored) {}
             return;
         }
@@ -878,42 +880,42 @@ public final class MainFrame extends JFrame {
             String def = lastActionParams.getOrDefault("mesh.inset", "0.15");
             String v = JOptionPane.showInputDialog(this, "Inset amount (0..1):", def);
             if (v == null) return;
-            try { double amt = Double.parseDouble(v.trim()); lastActionParams.put("mesh.inset", String.valueOf(amt)); SceneObject obj = scene.active(); if (obj != null) viewportPanel.execute(new com.threedjava.edit.MeshEditCommand(obj, "Inset Faces", m -> com.threedjava.mesh.MeshOps.insetSelectedFaces(m, amt))); } catch (Exception ignored) {}
+            try { double amt = Double.parseDouble(v.trim()); lastActionParams.put("mesh.inset", String.valueOf(amt)); SceneObject obj = scene.active(); if (obj != null) viewportPanel.execute(new com.threedjava.edit.MeshEditCommand(obj, "Inset Faces", m -> com.threedjava.mesh.MeshOps.insetSelectedFaces(m, amt))); recordOperator("Inset Faces", "mesh.inset"); } catch (Exception ignored) {}
             return;
         }
         if ("mesh.smooth".equals(lastActionId)) {
             String def = lastActionParams.getOrDefault("mesh.smooth", "1,0.5");
             String v = JOptionPane.showInputDialog(this, "Smooth iterations,factor:", def);
             if (v == null) return;
-            try { String[] p=v.split(","); int it=Integer.parseInt(p[0].trim()); double f=p.length>1?Double.parseDouble(p[1].trim()):0.5; lastActionParams.put("mesh.smooth", it+","+f); SceneObject obj = scene.active(); if (obj != null) viewportPanel.execute(new com.threedjava.edit.MeshEditCommand(obj, "Smooth Vertices", m -> com.threedjava.mesh.MeshOps.smoothVertices(m, it, f))); } catch (Exception ignored) {}
+            try { String[] p=v.split(","); int it=Integer.parseInt(p[0].trim()); double f=p.length>1?Double.parseDouble(p[1].trim()):0.5; lastActionParams.put("mesh.smooth", it+","+f); SceneObject obj = scene.active(); if (obj != null) viewportPanel.execute(new com.threedjava.edit.MeshEditCommand(obj, "Smooth Vertices", m -> com.threedjava.mesh.MeshOps.smoothVertices(m, it, f))); recordOperator("Smooth Vertices", "mesh.smooth"); } catch (Exception ignored) {}
             return;
         }
         if ("mesh.merge_by_distance".equals(lastActionId) || "mesh.merge.by.distance".equals(lastActionId)) {
             String def = lastActionParams.getOrDefault("mesh.merge_by_distance", "0.001");
             String v = JOptionPane.showInputDialog(this, "Merge distance:", def);
             if (v == null) return;
-            try { double d = Double.parseDouble(v.trim()); lastActionParams.put("mesh.merge_by_distance", String.valueOf(d)); SceneObject obj = scene.active(); if (obj != null) viewportPanel.execute(new com.threedjava.edit.MeshEditCommand(obj, "Merge By Distance", m -> com.threedjava.mesh.MeshOps.mergeVerticesByDistance(m, d))); } catch (Exception ignored) {}
+            try { double d = Double.parseDouble(v.trim()); lastActionParams.put("mesh.merge_by_distance", String.valueOf(d)); SceneObject obj = scene.active(); if (obj != null) viewportPanel.execute(new com.threedjava.edit.MeshEditCommand(obj, "Merge By Distance", m -> com.threedjava.mesh.MeshOps.mergeVerticesByDistance(m, d))); recordOperator("Merge By Distance", "mesh.merge_by_distance"); } catch (Exception ignored) {}
             return;
         }
         if ("mesh.weld".equals(lastActionId)) {
             String def = lastActionParams.getOrDefault("mesh.weld", "0.0001");
             String v = JOptionPane.showInputDialog(this, "Weld distance epsilon:", def);
             if (v == null) return;
-            try { double eps = Double.parseDouble(v.trim()); lastActionParams.put("mesh.weld", String.valueOf(eps)); SceneObject obj = scene.active(); if (obj != null) viewportPanel.execute(new com.threedjava.edit.MeshEditCommand(obj, "Weld", m -> com.threedjava.mesh.MeshOps.weldByDistance(m, eps))); } catch (Exception ignored) {}
+            try { double eps = Double.parseDouble(v.trim()); lastActionParams.put("mesh.weld", String.valueOf(eps)); SceneObject obj = scene.active(); if (obj != null) viewportPanel.execute(new com.threedjava.edit.MeshEditCommand(obj, "Weld", m -> com.threedjava.mesh.MeshOps.weldByDistance(m, eps))); recordOperator("Weld", "mesh.weld"); } catch (Exception ignored) {}
             return;
         }
         if ("mesh.shrink_fatten".equals(lastActionId)) {
             String def = lastActionParams.getOrDefault("mesh.shrink_fatten", "0.1");
             String v = JOptionPane.showInputDialog(this, "Shrink/Fatten amount:", def);
             if (v == null) return;
-            try { double a = Double.parseDouble(v.trim()); lastActionParams.put("mesh.shrink_fatten", String.valueOf(a)); SceneObject obj = scene.active(); if (obj != null) viewportPanel.execute(new com.threedjava.edit.MeshEditCommand(obj, "Shrink/Fatten", m -> com.threedjava.mesh.MeshOps.shrinkFatten(m, a))); } catch (Exception ignored) {}
+            try { double a = Double.parseDouble(v.trim()); lastActionParams.put("mesh.shrink_fatten", String.valueOf(a)); SceneObject obj = scene.active(); if (obj != null) viewportPanel.execute(new com.threedjava.edit.MeshEditCommand(obj, "Shrink/Fatten", m -> com.threedjava.mesh.MeshOps.shrinkFatten(m, a))); recordOperator("Shrink/Fatten", "mesh.shrink_fatten"); } catch (Exception ignored) {}
             return;
         }
         if ("mesh.decimate".equals(lastActionId)) {
             String def = lastActionParams.getOrDefault("mesh.decimate", "0.5");
             String v = JOptionPane.showInputDialog(this, "Decimate ratio (0.1..1):", def);
             if (v == null) return;
-            try { double r = Double.parseDouble(v.trim()); lastActionParams.put("mesh.decimate", String.valueOf(r)); SceneObject obj = scene.active(); if (obj != null) viewportPanel.execute(new com.threedjava.edit.MeshEditCommand(obj, "Decimate", m -> com.threedjava.mesh.MeshOps.decimate(m, r))); } catch (Exception ignored) {}
+            try { double r = Double.parseDouble(v.trim()); lastActionParams.put("mesh.decimate", String.valueOf(r)); SceneObject obj = scene.active(); if (obj != null) viewportPanel.execute(new com.threedjava.edit.MeshEditCommand(obj, "Decimate", m -> com.threedjava.mesh.MeshOps.decimate(m, r))); recordOperator("Decimate", "mesh.decimate"); } catch (Exception ignored) {}
             return;
         }
         // fallback: repeat
