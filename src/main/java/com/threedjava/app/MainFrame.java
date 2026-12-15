@@ -855,6 +855,20 @@ public final class MainFrame extends JFrame {
             } catch (Exception ignored) {}
             return;
         }
+        if ("mesh.inset".equals(lastActionId)) {
+            String def = lastActionParams.getOrDefault("mesh.inset", "0.15");
+            String v = JOptionPane.showInputDialog(this, "Inset amount (0..1):", def);
+            if (v == null) return;
+            try { double amt = Double.parseDouble(v.trim()); lastActionParams.put("mesh.inset", String.valueOf(amt)); SceneObject obj = scene.active(); if (obj != null) viewportPanel.execute(new com.threedjava.edit.MeshEditCommand(obj, "Inset Faces", m -> com.threedjava.mesh.MeshOps.insetSelectedFaces(m, amt))); } catch (Exception ignored) {}
+            return;
+        }
+        if ("mesh.smooth".equals(lastActionId)) {
+            String def = lastActionParams.getOrDefault("mesh.smooth", "1,0.5");
+            String v = JOptionPane.showInputDialog(this, "Smooth iterations,factor:", def);
+            if (v == null) return;
+            try { String[] p=v.split(","); int it=Integer.parseInt(p[0].trim()); double f=p.length>1?Double.parseDouble(p[1].trim()):0.5; lastActionParams.put("mesh.smooth", it+","+f); SceneObject obj = scene.active(); if (obj != null) viewportPanel.execute(new com.threedjava.edit.MeshEditCommand(obj, "Smooth Vertices", m -> com.threedjava.mesh.MeshOps.smoothVertices(m, it, f))); } catch (Exception ignored) {}
+            return;
+        }
         // fallback: repeat
         lastAction.run();
         updateStatusBar();
