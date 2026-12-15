@@ -195,7 +195,7 @@ public final class MainFrame extends JFrame {
         try { keymap.load(keymap.defaultFile()); } catch (Exception ignored) {}
         installViewportKeyBindings();
         viewportPanel.setOnChange(() -> { refreshOutliner(); timelinePanel.syncUi(); });
-        viewportPanel.setOnOpParam((k,v) -> { lastActionParams.put(k,v); lastActionId=k; lastActionName=k; updateStatusBar(); });
+        viewportPanel.setOnOpParam((k,v) -> { lastActionParams.put(k,v); recordOperator(k, k); updateStatusBar(); });
         viewportPanel.setAutoKeyContext(timelinePanel.animation, () -> timelinePanel.animation.currentFrame);
         viewportPanel.setOnAutoKey(o -> {
             timelinePanel.syncUi();
@@ -777,6 +777,7 @@ public final class MainFrame extends JFrame {
         help.add(item("List Action IDs...", 0, 0, e -> showActionIdsDialog()));
         help.add(item("Run Action by ID...", 0, 0, e -> promptRunActionById()));
         help.add(item("Last Operator Info...", 0, 0, e -> showLastOperatorInfo()));
+        help.add(item("Operator Log...", 0, 0, e -> showOperatorLog()));
         help.add(item("Keymap...", 0, 0, e -> showKeymapDialog()));
         help.add(item("Hotkeys...", 0, 0, e -> showHotkeys()));
         bar.add(help);
@@ -788,9 +789,17 @@ public final class MainFrame extends JFrame {
     private String lastActionId = null;
     private Runnable lastAction = null;
     private final java.util.Map<String, String> lastActionParams = new java.util.HashMap<>();
+    private final java.util.Deque<String> operatorLog = new java.util.ArrayDeque<>();
     String lastActionName() { return lastActionName; }
     String lastActionId() { return lastActionId; }
     String lastActionParam(String id) { return id == null ? null : lastActionParams.get(id); }
+    void recordOperator(String name, String id) {
+        lastActionName = name;
+        lastActionId = id;
+        String entry = java.time.LocalTime.now().withNano(0) + "  " + (name == null ? "(unnamed)" : name) + (id == null ? "" : "  [" + id + "]");
+        operatorLog.addFirst(entry);
+        while (operatorLog.size() > 50) operatorLog.removeLast();
+    }
 
     void repeatLastAction() {
         if (lastAction == null) { updateStatusBar(); JOptionPane.showMessageDialog(this, "No last action to repeat."); return; }
@@ -939,20 +948,30 @@ public final class MainFrame extends JFrame {
         JOptionPane.showMessageDialog(this, new javax.swing.JScrollPane(ta), "Last Operator", JOptionPane.PLAIN_MESSAGE);
     }
 
+    void showOperatorLog() {
+        StringBuilder sb = new StringBuilder();
+        if (operatorLog.isEmpty()) sb.append("(no operators recorded)");
+        else for (String e : operatorLog) sb.append(e).append("\n");
+        javax.swing.JTextArea ta = new javax.swing.JTextArea(sb.toString(), 20, 60);
+        ta.setEditable(false);
+        ta.setCaretPosition(0);
+        JOptionPane.showMessageDialog(this, new javax.swing.JScrollPane(ta), "Operator Log", JOptionPane.PLAIN_MESSAGE);
+    }
+
     void promptProportionalRadius() {
         String def = lastActionParams.getOrDefault("transform.proportional.radius", String.valueOf(scene.proportionalRadius()));
         String v = JOptionPane.showInputDialog(this, "Proportional radius:", def);
-        if (v != null) { try { double r = Double.parseDouble(v.trim()); scene.setProportionalRadius(r); lastActionParams.put("transform.proportional.radius", String.valueOf(r)); lastActionName="Transform: Proportional Radius..."; lastActionId="transform.proportional.radius"; updateStatusBar(); } catch (Exception ignored) {} }
+        if (v != null) { try { double r = Double.parseDouble(v.trim()); scene.setProportionalRadius(r); lastActionParams.put("transform.proportional.radius", String.valueOf(r)); recordOperator("Transform: Proportional Radius...", "transform.proportional.radius"); updateStatusBar(); } catch (Exception ignored) {} }
     }
     void promptSnapGrid() {
         String def = lastActionParams.getOrDefault("view.set.snap.grid", String.valueOf(viewportPanel.snapGrid()));
         String v = JOptionPane.showInputDialog(this, "Snap grid:", def);
-        if (v != null) { try { double g = Double.parseDouble(v.trim()); viewportPanel.setSnapGrid(g); lastActionParams.put("view.set.snap.grid", String.valueOf(g)); lastActionName="View: Set Snap Grid..."; lastActionId="view.set.snap.grid"; updateStatusBar(); } catch (Exception ignored) {} }
+        if (v != null) { try { double g = Double.parseDouble(v.trim()); viewportPanel.setSnapGrid(g); lastActionParams.put("view.set.snap.grid", String.valueOf(g)); recordOperator("View: Set Snap Grid...", "view.set.snap.grid"); updateStatusBar(); } catch (Exception ignored) {} }
     }
     void promptAddMarker() {
         String def = lastActionParams.getOrDefault("animation.add.marker", "Marker");
         String n = JOptionPane.showInputDialog(this, "Marker name:", def);
-        if (n != null) { String name = n.trim().isEmpty()?"Marker":n.trim(); timelinePanel.animation.addMarker(timelinePanel.animation.currentFrame, name); lastActionParams.put("animation.add.marker", name); timelinePanel.syncUi(); lastActionName="Animation: Add Marker"; lastActionId="animation.add.marker"; updateStatusBar(); }
+        if (n != null) { String name = n.trim().isEmpty()?"Marker":n.trim(); timelinePanel.animation.addMarker(timelinePanel.animation.currentFrame, name); lastActionParams.put("animation.add.marker", name); timelinePanel.syncUi(); recordOperator("Animation: Add Marker", "animation.add.marker"); updateStatusBar(); }
     }
     void promptMergeByDistance() {
         String def = lastActionParams.getOrDefault("mesh.merge_by_distance", "0.0001");
@@ -961,9 +980,7 @@ public final class MainFrame extends JFrame {
         try {
             final double d = Double.parseDouble(v.trim());
             lastActionParams.put("mesh.merge_by_distance", String.valueOf(d));
-            lastActionName = "Mesh: Merge by Distance";
-            lastActionId = "mesh.merge.by.distance";
-            applyMeshOp("Merge by Distance", m -> com.threedjava.mesh.MeshOps.mergeVerticesByDistance(m, d));
+            applyMeshOp("mesh.merge.by.distance", "Merge by Distance", m -> com.threedjava.mesh.MeshOps.mergeVerticesByDistance(m, d));
         } catch (Exception ignored) {}
     }
 
@@ -971,8 +988,7 @@ public final class MainFrame extends JFrame {
         if (id == null || id.isBlank()) return false;
         for (AppAction a : buildCommandActions()) {
             if (a.id.equals(id.trim())) {
-                lastActionName = a.label;
-                lastActionId = a.id;
+                recordOperator(a.label, a.id);
                 lastAction = a.run;
                 a.run.run();
                 updateStatusBar();
@@ -1364,8 +1380,7 @@ public final class MainFrame extends JFrame {
         SceneObject obj = scene.active();
         if (obj == null) return;
         viewportPanel.execute(new MeshEditCommand(obj, name, op));
-        lastActionName = name;
-        lastActionId = id;
+        recordOperator(name, id);
         lastAction = () -> {
             SceneObject o = scene.active();
             if (o == null) return;

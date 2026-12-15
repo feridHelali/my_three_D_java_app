@@ -1,12 +1,13 @@
 # Sprint 47 Status (rolling)
 
 ## Planned
-- S47.1 Operator/last-op UX
+- S47.1 Operator/last-op UX (continue)
 - S47.2 Outliner/properties polish
 - S47.3 Decomposition/hardening
 
 ## Landed
-- (none yet)
+- **S47 plan:** created sprint plan/roadmap entry.
+- **S47.1a:** added in-memory operator log and "Operator Log..." dialog/action (records recent actions).
 
 ## Verification
-- Not started.
+- `./build.sh` green (`ALL SELF-TESTS PASSED`, 470 passed / 0 failed).
