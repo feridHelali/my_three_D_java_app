@@ -870,7 +870,7 @@ public final class MainFrame extends JFrame {
             try { String[] p=v.split(","); int it=Integer.parseInt(p[0].trim()); double f=p.length>1?Double.parseDouble(p[1].trim()):0.5; lastActionParams.put("mesh.smooth", it+","+f); SceneObject obj = scene.active(); if (obj != null) viewportPanel.execute(new com.threedjava.edit.MeshEditCommand(obj, "Smooth Vertices", m -> com.threedjava.mesh.MeshOps.smoothVertices(m, it, f))); } catch (Exception ignored) {}
             return;
         }
-        if ("mesh.merge_by_distance".equals(lastActionId)) {
+        if ("mesh.merge_by_distance".equals(lastActionId) || "mesh.merge.by.distance".equals(lastActionId)) {
             String def = lastActionParams.getOrDefault("mesh.merge_by_distance", "0.001");
             String v = JOptionPane.showInputDialog(this, "Merge distance:", def);
             if (v == null) return;
@@ -932,6 +932,18 @@ public final class MainFrame extends JFrame {
         String def = lastActionParams.getOrDefault("animation.add.marker", "Marker");
         String n = JOptionPane.showInputDialog(this, "Marker name:", def);
         if (n != null) { String name = n.trim().isEmpty()?"Marker":n.trim(); timelinePanel.animation.addMarker(timelinePanel.animation.currentFrame, name); lastActionParams.put("animation.add.marker", name); timelinePanel.syncUi(); lastActionName="Animation: Add Marker"; lastActionId="animation.add.marker"; updateStatusBar(); }
+    }
+    void promptMergeByDistance() {
+        String def = lastActionParams.getOrDefault("mesh.merge_by_distance", "0.0001");
+        String v = JOptionPane.showInputDialog(this, "Merge distance:", def);
+        if (v == null) return;
+        try {
+            final double d = Double.parseDouble(v.trim());
+            lastActionParams.put("mesh.merge_by_distance", String.valueOf(d));
+            lastActionName = "Mesh: Merge by Distance";
+            lastActionId = "mesh.merge.by.distance";
+            applyMeshOp("Merge by Distance", m -> com.threedjava.mesh.MeshOps.mergeVerticesByDistance(m, d));
+        } catch (Exception ignored) {}
     }
 
     boolean runActionById(String id) {

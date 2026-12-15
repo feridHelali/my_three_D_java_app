@@ -27,7 +27,7 @@ final class AppActions {
         actions.add(new AppAction("mesh.triangulate", "Mesh: Triangulate", () -> frame.applyMeshOp("Triangulate", MeshOps::triangulate)));
         actions.add(new AppAction("mesh.recalculate.normals", "Mesh: Recalculate Normals", () -> frame.applyMeshOp("Recalculate Normals", MeshOps::recalculateNormals)));
         actions.add(new AppAction("mesh.flip.normals", "Mesh: Flip Normals", () -> frame.applyMeshOp("Flip Normals", MeshOps::flipNormals)));
-        actions.add(new AppAction("mesh.merge.by.distance", "Mesh: Merge by Distance", () -> frame.applyMeshOp("Merge by Distance", m -> MeshOps.mergeVerticesByDistance(m, 1e-4))));
+        actions.add(new AppAction("mesh.merge.by.distance", "Mesh: Merge by Distance", frame::promptMergeByDistance));
         actions.add(new AppAction("mesh.separate.loose.parts", "Mesh: Separate Loose Parts", frame::separateLooseParts));
         actions.add(new AppAction("mesh.boolean.union.mvp", "Mesh: Boolean Union (MVP)", () -> frame.booleanOp(com.threedjava.mesh.MeshOps.BooleanOp.UNION)));
         actions.add(new AppAction("mesh.boolean.difference.mvp", "Mesh: Boolean Difference (MVP)", () -> frame.booleanOp(com.threedjava.mesh.MeshOps.BooleanOp.DIFFERENCE)));
