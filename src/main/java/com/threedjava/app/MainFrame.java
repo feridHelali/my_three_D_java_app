@@ -776,6 +776,7 @@ public final class MainFrame extends JFrame {
         help.add(item("Adjust Last Action (Shift+F9)...", 0, 0, e -> adjustLastAction()));
         help.add(item("List Action IDs...", 0, 0, e -> showActionIdsDialog()));
         help.add(item("Run Action by ID...", 0, 0, e -> promptRunActionById()));
+        help.add(item("Last Operator Info...", 0, 0, e -> showLastOperatorInfo()));
         help.add(item("Keymap...", 0, 0, e -> showKeymapDialog()));
         help.add(item("Hotkeys...", 0, 0, e -> showHotkeys()));
         bar.add(help);
@@ -921,6 +922,18 @@ public final class MainFrame extends JFrame {
         p.add(new javax.swing.JLabel("Action IDs (tab-separated: id\tlabel)"), java.awt.BorderLayout.NORTH);
         p.add(new javax.swing.JScrollPane(ta), java.awt.BorderLayout.CENTER);
         JOptionPane.showMessageDialog(this, p, "Action IDs", JOptionPane.PLAIN_MESSAGE);
+    }
+
+    void showLastOperatorInfo() {
+        StringBuilder sb = new StringBuilder();
+        sb.append("Name: ").append(lastActionName == null ? "(none)" : lastActionName).append("\n");
+        sb.append("ID: ").append(lastActionId == null ? "(none)" : lastActionId).append("\n");
+        sb.append("Adjustable: ").append(lastAction == null ? "no" : "yes (F9 repeat / Shift+F9 adjust)").append("\n");
+        String params = (lastActionId == null) ? null : lastActionParams.get(lastActionId);
+        sb.append("Stored params: ").append(params == null ? "(none)" : params).append("\n");
+        javax.swing.JTextArea ta = new javax.swing.JTextArea(sb.toString(), 8, 40);
+        ta.setEditable(false);
+        JOptionPane.showMessageDialog(this, new javax.swing.JScrollPane(ta), "Last Operator", JOptionPane.PLAIN_MESSAGE);
     }
 
     void promptProportionalRadius() {

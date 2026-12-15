@@ -1,12 +1,13 @@
 # Sprint 46 Status (rolling)
 
 ## Planned
-- S46.1 Operator/last-op UX
+- S46.1 Operator/last-op UX (continue)
 - S46.2 Outliner/properties polish
 - S46.3 Decomposition/hardening
 
 ## Landed
-- (none yet)
+- **S46 plan:** created sprint plan/roadmap entry.
+- **S46.1a:** added "Last Operator Info..." (Help/menu/action registry) showing last action name/id/params.
 
 ## Verification
-- Not started.
+- `./build.sh` green (`ALL SELF-TESTS PASSED`, 470 passed / 0 failed).
