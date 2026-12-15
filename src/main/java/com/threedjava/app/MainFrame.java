@@ -869,6 +869,13 @@ public final class MainFrame extends JFrame {
             try { String[] p=v.split(","); int it=Integer.parseInt(p[0].trim()); double f=p.length>1?Double.parseDouble(p[1].trim()):0.5; lastActionParams.put("mesh.smooth", it+","+f); SceneObject obj = scene.active(); if (obj != null) viewportPanel.execute(new com.threedjava.edit.MeshEditCommand(obj, "Smooth Vertices", m -> com.threedjava.mesh.MeshOps.smoothVertices(m, it, f))); } catch (Exception ignored) {}
             return;
         }
+        if ("mesh.merge_by_distance".equals(lastActionId)) {
+            String def = lastActionParams.getOrDefault("mesh.merge_by_distance", "0.001");
+            String v = JOptionPane.showInputDialog(this, "Merge distance:", def);
+            if (v == null) return;
+            try { double d = Double.parseDouble(v.trim()); lastActionParams.put("mesh.merge_by_distance", String.valueOf(d)); SceneObject obj = scene.active(); if (obj != null) viewportPanel.execute(new com.threedjava.edit.MeshEditCommand(obj, "Merge By Distance", m -> com.threedjava.mesh.MeshOps.mergeVerticesByDistance(m, d))); } catch (Exception ignored) {}
+            return;
+        }
         // fallback: repeat
         lastAction.run();
         updateStatusBar();

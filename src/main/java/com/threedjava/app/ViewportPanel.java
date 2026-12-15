@@ -723,7 +723,7 @@ public final class ViewportPanel extends JPanel {
         else if (choice == 1) {
             String s = javax.swing.JOptionPane.showInputDialog(this, "Merge distance:", "0.001");
             if (s == null) return;
-            try { final double d = Double.parseDouble(s.trim()); execute(new com.threedjava.edit.MeshEditCommand(obj, "Merge By Distance", m -> com.threedjava.mesh.MeshOps.mergeVerticesByDistance(m, d))); } catch (Exception ignored) {}
+            try { final double d = Double.parseDouble(s.trim()); onOpParam.accept("mesh.merge_by_distance", String.valueOf(d)); execute(new com.threedjava.edit.MeshEditCommand(obj, "Merge By Distance", m -> com.threedjava.mesh.MeshOps.mergeVerticesByDistance(m, d))); } catch (Exception ignored) {}
         }
     }
 
