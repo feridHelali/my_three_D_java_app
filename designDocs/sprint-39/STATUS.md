@@ -14,6 +14,7 @@
 - **S39.1e:** extracted join/separate/delete-selected object commands into `ObjectCommands` (MainFrame delegates).
 - **S39.2a:** extracted viewport HUD/overlay painting from `ViewportPanel` into `ViewportOverlay` (no behavior change; package-private field access for now).
 - **S39.2b:** extracted transform drag policy/state application into `ViewportTransformController` (Shift precision / Ctrl snap toggle) with `DragState`; `ViewportPanel` delegates.
+- **S39.2c:** extracted box/circle/lasso selection logic into `ViewportSelectionController` (delegators in `ViewportPanel`).
 - **S39.3a (started):** extracted selection ops (`growSelection`/`shrinkSelection`/`selectLinked`) into `MeshSelectionOps` with `MeshOps` delegators.
 - **S39.3b (started):** extracted `booleanOp` entry point into `MeshBoolean` (delegator in `MeshOps`); boolean helper methods made package-private for staged extraction.
 - **S39.3c:** moved boolean classification/ray helpers (`PointClass`, classify/pointInside/ray/edge distance) into `MeshBoolean`.
