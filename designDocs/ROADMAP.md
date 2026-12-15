@@ -39,7 +39,8 @@ Sprints 1–2 done + committed; **Sprint 3 is next.**
 | S43 | Blender parity (next) | 🔨 in progress (S43.1-S43.3 slices landed) |
 | S44 | Blender parity (operator/UI polish) | 🔨 in progress (S44.1-S44.3 slices landed) |
 | S45 | Blender parity (operator/outliner polish) | 🔨 in progress (S45.1-S45.3 slices landed) |
-| S46 | Blender parity (operator panel foundations) | 📋 planned |
+| S46 | Blender parity (operator panel foundations) | 🔨 in progress (S46.1-S46.3 slices landed) |
+| S47 | Blender parity (operator feedback) | 📋 planned |
 
 ---
 
