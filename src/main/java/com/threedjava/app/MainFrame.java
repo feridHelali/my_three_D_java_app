@@ -60,26 +60,27 @@ public final class MainFrame extends JFrame {
     private final OutlinerController outlinerController = new OutlinerController(this);
     private final ImportExportController ioController = new ImportExportController(this);
     private final ObjectCommands objectCommands = new ObjectCommands(this);
+    private final PropertiesController propertiesController = new PropertiesController(this);
     private javax.swing.JComponent propsPanel;
-    private javax.swing.JLabel propName = new javax.swing.JLabel("Name: -");
-    private javax.swing.JLabel propParent = new javax.swing.JLabel("Parent: -");
-    private javax.swing.JLabel propVerts = new javax.swing.JLabel("Verts: -");
-    private javax.swing.JLabel propMat = new javax.swing.JLabel("Material: -");
-    private javax.swing.JLabel propTex = new javax.swing.JLabel("Texture: -");
-    private javax.swing.JLabel propShade = new javax.swing.JLabel("Shading: -");
-    private javax.swing.JLabel propMods = new javax.swing.JLabel("Modifiers: -");
-    private javax.swing.JLabel propTransform = new javax.swing.JLabel("Transform: -");
-    private final javax.swing.JTextField propPX = new javax.swing.JTextField(5);
-    private final javax.swing.JTextField propPY = new javax.swing.JTextField(5);
-    private final javax.swing.JTextField propPZ = new javax.swing.JTextField(5);
-    private final javax.swing.JTextField propRX = new javax.swing.JTextField(5);
-    private final javax.swing.JTextField propRY = new javax.swing.JTextField(5);
-    private final javax.swing.JTextField propRZ = new javax.swing.JTextField(5);
-    private final javax.swing.JTextField propSX = new javax.swing.JTextField(5);
-    private final javax.swing.JTextField propSY = new javax.swing.JTextField(5);
-    private final javax.swing.JTextField propSZ = new javax.swing.JTextField(5);
+    javax.swing.JLabel propName = new javax.swing.JLabel("Name: -");
+    javax.swing.JLabel propParent = new javax.swing.JLabel("Parent: -");
+    javax.swing.JLabel propVerts = new javax.swing.JLabel("Verts: -");
+    javax.swing.JLabel propMat = new javax.swing.JLabel("Material: -");
+    javax.swing.JLabel propTex = new javax.swing.JLabel("Texture: -");
+    javax.swing.JLabel propShade = new javax.swing.JLabel("Shading: -");
+    javax.swing.JLabel propMods = new javax.swing.JLabel("Modifiers: -");
+    javax.swing.JLabel propTransform = new javax.swing.JLabel("Transform: -");
+    final javax.swing.JTextField propPX = new javax.swing.JTextField(5);
+    final javax.swing.JTextField propPY = new javax.swing.JTextField(5);
+    final javax.swing.JTextField propPZ = new javax.swing.JTextField(5);
+    final javax.swing.JTextField propRX = new javax.swing.JTextField(5);
+    final javax.swing.JTextField propRY = new javax.swing.JTextField(5);
+    final javax.swing.JTextField propRZ = new javax.swing.JTextField(5);
+    final javax.swing.JTextField propSX = new javax.swing.JTextField(5);
+    final javax.swing.JTextField propSY = new javax.swing.JTextField(5);
+    final javax.swing.JTextField propSZ = new javax.swing.JTextField(5);
     private final javax.swing.DefaultListModel<String> modifierListModel = new javax.swing.DefaultListModel<>();
-    private Runnable refreshModifierList = () -> {};
+    Runnable refreshModifierList = () -> {};
 
     public MainFrame() {
         super("three_d_java — mesh editor");
@@ -1213,7 +1214,7 @@ public final class MainFrame extends JFrame {
         timelinePanel.syncUi();
     }
 
-    private void executeTransformCommand(SceneObject o, com.threedjava.scene.Transform before, com.threedjava.scene.Transform after, String name) {
+    void executeTransformCommand(SceneObject o, com.threedjava.scene.Transform before, com.threedjava.scene.Transform after, String name) {
         if (o == null) return;
         com.threedjava.edit.TransformCommand cmd = new com.threedjava.edit.TransformCommand(o, before, after, name);
         if (scene.autoKey()) {
@@ -1323,19 +1324,7 @@ public final class MainFrame extends JFrame {
         }
     }
 
-    private void applyTransformFromProps() {
-        SceneObject o = scene.active(); if (o == null) return;
-        try {
-            final com.threedjava.scene.Transform before = o.transform.copy();
-            final com.threedjava.scene.Transform after = o.transform.copy();
-            after.position = new com.threedjava.math.Vec3(Double.parseDouble(propPX.getText()), Double.parseDouble(propPY.getText()), Double.parseDouble(propPZ.getText()));
-            after.rotation = new com.threedjava.math.Vec3(Double.parseDouble(propRX.getText()), Double.parseDouble(propRY.getText()), Double.parseDouble(propRZ.getText()));
-            after.scale = new com.threedjava.math.Vec3(Double.parseDouble(propSX.getText()), Double.parseDouble(propSY.getText()), Double.parseDouble(propSZ.getText()));
-            executeTransformCommand(o, before, after, "Set Transform");
-        } catch (Exception ex) {
-            JOptionPane.showMessageDialog(this, "Invalid transform values: " + ex.getMessage());
-        }
-    }
+    private void applyTransformFromProps() { propertiesController.applyTransformFromProps(); }
 
     private void setTransformDialog() {
         SceneObject o = scene.active(); if (o == null) return;
@@ -2057,40 +2046,7 @@ public final class MainFrame extends JFrame {
         }
     }
 
-    void refreshProps() {
-        SceneObject o = scene.active();
-        if (o == null) { propName.setText("Name: -"); propParent.setText("Parent: -"); propTransform.setText("Transform: -"); propPX.setText(""); propPY.setText(""); propPZ.setText(""); propRX.setText(""); propRY.setText(""); propRZ.setText(""); propSX.setText(""); propSY.setText(""); propSZ.setText(""); propVerts.setText("Verts: -"); propMat.setText("Material: -"); propTex.setText("Texture: -"); propShade.setText("Shading: -"); propMods.setText("Modifiers: -"); refreshModifierList.run(); return; }
-        propName.setText("Name: " + o.name);
-        propParent.setText("Parent: " + (o.parent == null ? "(none)" : o.parent.name) + "  |  Children: " + o.children.size());
-        propTransform.setText(String.format(java.util.Locale.ROOT,
-                "Loc: %.2f %.2f %.2f  Rot: %.2f %.2f %.2f  Scl: %.2f %.2f %.2f",
-                o.transform.position.x, o.transform.position.y, o.transform.position.z,
-                o.transform.rotation.x, o.transform.rotation.y, o.transform.rotation.z,
-                o.transform.scale.x, o.transform.scale.y, o.transform.scale.z));
-        java.util.function.DoubleFunction<String> fmt = v -> String.format(java.util.Locale.ROOT, "%.4f", v);
-        if (!propPX.isFocusOwner()) propPX.setText(fmt.apply(o.transform.position.x));
-        if (!propPY.isFocusOwner()) propPY.setText(fmt.apply(o.transform.position.y));
-        if (!propPZ.isFocusOwner()) propPZ.setText(fmt.apply(o.transform.position.z));
-        if (!propRX.isFocusOwner()) propRX.setText(fmt.apply(o.transform.rotation.x));
-        if (!propRY.isFocusOwner()) propRY.setText(fmt.apply(o.transform.rotation.y));
-        if (!propRZ.isFocusOwner()) propRZ.setText(fmt.apply(o.transform.rotation.z));
-        if (!propSX.isFocusOwner()) propSX.setText(fmt.apply(o.transform.scale.x));
-        if (!propSY.isFocusOwner()) propSY.setText(fmt.apply(o.transform.scale.y));
-        if (!propSZ.isFocusOwner()) propSZ.setText(fmt.apply(o.transform.scale.z));
-        propVerts.setText("V:" + o.mesh.vertexCount() + " E:" + o.mesh.edgeCount() + " F:" + o.mesh.faceCount());
-        com.threedjava.math.Vec3 a = o.material.albedo;
-        propMat.setText(String.format("Material RGB: %.2f %.2f %.2f  M:%.2f R:%.2f", a.x, a.y, a.z, o.material.metallic, o.material.roughness));
-        propTex.setText("Texture: " + (o.material.texturePath == null ? "(none)" : o.material.texturePath));
-        propShade.setText("Shading: " + (o.smoothShading ? "Smooth" : "Flat") + "  Visible: " + o.visible + "  Wire: " + o.showWire);
-        StringBuilder mods = new StringBuilder("Modifiers: ");
-        if (o.modifiers.isEmpty()) mods.append("(none)");
-        else for (int i=0;i<o.modifiers.size();i++) { if(i>0) mods.append(", "); mods.append(o.modifiers.get(i).name()); }
-        int keyCount = 0;
-        java.util.List<com.threedjava.animation.Keyframe> track = timelinePanel.animation.tracks().get(o.name);
-        if (track != null) keyCount = track.size();
-        propMods.setText(mods.toString() + "  |  Keys: " + keyCount);
-        refreshModifierList.run();
-    }
+    void refreshProps() { propertiesController.refreshProps(); }
 
     private void syncViewportHeader() {
         if (syncingUi) return;

@@ -1,0 +1,58 @@
+package com.threedjava.app;
+
+import com.threedjava.scene.SceneObject;
+
+/** S45.3a: extracted properties-panel refresh/apply logic (no behavior change). */
+final class PropertiesController {
+    private final MainFrame frame;
+    PropertiesController(MainFrame frame) { this.frame = frame; }
+
+    void refreshProps() {
+        SceneObject o = frame.scene.active();
+        if (o == null) { frame.propName.setText("Name: -"); frame.propParent.setText("Parent: -"); frame.propTransform.setText("Transform: -"); frame.propPX.setText(""); frame.propPY.setText(""); frame.propPZ.setText(""); frame.propRX.setText(""); frame.propRY.setText(""); frame.propRZ.setText(""); frame.propSX.setText(""); frame.propSY.setText(""); frame.propSZ.setText(""); frame.propVerts.setText("Verts: -"); frame.propMat.setText("Material: -"); frame.propTex.setText("Texture: -"); frame.propShade.setText("Shading: -"); frame.propMods.setText("Modifiers: -"); frame.refreshModifierList.run(); return; }
+        frame.propName.setText("Name: " + o.name);
+        frame.propParent.setText("Parent: " + (o.parent == null ? "(none)" : o.parent.name) + "  |  Children: " + o.children.size());
+        frame.propTransform.setText(String.format(java.util.Locale.ROOT,
+                "Loc: %.2f %.2f %.2f  Rot: %.2f %.2f %.2f  Scl: %.2f %.2f %.2f",
+                o.transform.position.x, o.transform.position.y, o.transform.position.z,
+                o.transform.rotation.x, o.transform.rotation.y, o.transform.rotation.z,
+                o.transform.scale.x, o.transform.scale.y, o.transform.scale.z));
+        java.util.function.DoubleFunction<String> fmt = v -> String.format(java.util.Locale.ROOT, "%.4f", v);
+        if (!frame.propPX.isFocusOwner()) frame.propPX.setText(fmt.apply(o.transform.position.x));
+        if (!frame.propPY.isFocusOwner()) frame.propPY.setText(fmt.apply(o.transform.position.y));
+        if (!frame.propPZ.isFocusOwner()) frame.propPZ.setText(fmt.apply(o.transform.position.z));
+        if (!frame.propRX.isFocusOwner()) frame.propRX.setText(fmt.apply(o.transform.rotation.x));
+        if (!frame.propRY.isFocusOwner()) frame.propRY.setText(fmt.apply(o.transform.rotation.y));
+        if (!frame.propRZ.isFocusOwner()) frame.propRZ.setText(fmt.apply(o.transform.rotation.z));
+        if (!frame.propSX.isFocusOwner()) frame.propSX.setText(fmt.apply(o.transform.scale.x));
+        if (!frame.propSY.isFocusOwner()) frame.propSY.setText(fmt.apply(o.transform.scale.y));
+        if (!frame.propSZ.isFocusOwner()) frame.propSZ.setText(fmt.apply(o.transform.scale.z));
+        frame.propVerts.setText("V:" + o.mesh.vertexCount() + " E:" + o.mesh.edgeCount() + " F:" + o.mesh.faceCount());
+        com.threedjava.math.Vec3 a = o.material.albedo;
+        frame.propMat.setText(String.format("Material RGB: %.2f %.2f %.2f  M:%.2f R:%.2f", a.x, a.y, a.z, o.material.metallic, o.material.roughness));
+        frame.propTex.setText("Texture: " + (o.material.texturePath == null ? "(none)" : o.material.texturePath));
+        frame.propShade.setText("Shading: " + (o.smoothShading ? "Smooth" : "Flat") + "  Visible: " + o.visible + "  Wire: " + o.showWire);
+        StringBuilder mods = new StringBuilder("Modifiers: ");
+        if (o.modifiers.isEmpty()) mods.append("(none)");
+        else for (int i=0;i<o.modifiers.size();i++) { if(i>0) mods.append(", "); mods.append(o.modifiers.get(i).name()); }
+        int keyCount = 0;
+        java.util.List<com.threedjava.animation.Keyframe> track = frame.timelinePanel.animation.tracks().get(o.name);
+        if (track != null) keyCount = track.size();
+        frame.propMods.setText(mods.toString() + "  |  Keys: " + keyCount);
+        frame.refreshModifierList.run();
+    }
+
+    void applyTransformFromProps() {
+        SceneObject o = frame.scene.active(); if (o == null) return;
+        try {
+            final com.threedjava.scene.Transform before = o.transform.copy();
+            final com.threedjava.scene.Transform after = o.transform.copy();
+            after.position = new com.threedjava.math.Vec3(Double.parseDouble(frame.propPX.getText()), Double.parseDouble(frame.propPY.getText()), Double.parseDouble(frame.propPZ.getText()));
+            after.rotation = new com.threedjava.math.Vec3(Double.parseDouble(frame.propRX.getText()), Double.parseDouble(frame.propRY.getText()), Double.parseDouble(frame.propRZ.getText()));
+            after.scale = new com.threedjava.math.Vec3(Double.parseDouble(frame.propSX.getText()), Double.parseDouble(frame.propSY.getText()), Double.parseDouble(frame.propSZ.getText()));
+            frame.executeTransformCommand(o, before, after, "Set Transform");
+        } catch (Exception ex) {
+            javax.swing.JOptionPane.showMessageDialog(frame, "Invalid transform values: " + ex.getMessage());
+        }
+    }
+}
