@@ -56,6 +56,14 @@ final class DemoActions {
         javax.swing.JOptionPane.showMessageDialog(frame, "Baked solar system to keyframes (step " + step + ").");
     }
 
+    void toggleOrbitLines() {
+        boolean anyVisible = false;
+        for (SceneObject o : frame.scene.objects()) if (o.name.endsWith("_Orbit")) { anyVisible = anyVisible || o.visible; }
+        boolean newVis = !anyVisible;
+        for (SceneObject o : frame.scene.objects()) if (o.name.endsWith("_Orbit")) o.visible = newVis;
+        frame.refreshOutliner();
+    }
+
     void addSolarSystemDemo() {
         final byte[] before = frame.snapshotState();
         frame.commandStack.execute(new com.threedjava.edit.Command() {

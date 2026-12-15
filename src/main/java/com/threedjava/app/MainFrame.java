@@ -602,7 +602,7 @@ public final class MainFrame extends JFrame {
         viewDisplay.add(item("Toggle Backface Culling", 0, 0, e -> { viewportPanel.renderer().style.backfaceCulling = !viewportPanel.renderer().style.backfaceCulling; viewportPanel.repaint(); }));
         viewDisplay.add(item("Toggle Flat Fill (unlit)", 0, 0, e -> { viewportPanel.renderer().style.flatFill = !viewportPanel.renderer().style.flatFill; viewportPanel.repaint(); }));
         viewDisplay.add(item("Toggle Shadows (S11)", 0, 0, e -> { viewportPanel.renderer().style.shadows = !viewportPanel.renderer().style.shadows; viewportPanel.repaint(); }));
-        viewDisplay.add(item("Show/Hide Orbit Lines", 0, 0, e -> { toggleOrbitLines(); viewportPanel.repaint(); }));
+        viewDisplay.add(item("Show/Hide Orbit Lines", 0, 0, e -> { new DemoActions(this).toggleOrbitLines(); viewportPanel.repaint(); }));
         viewDisplay.add(item("Toggle Origins", 0, 0, e -> { viewportPanel.renderer().style.showOrigins = !viewportPanel.renderer().style.showOrigins; viewportPanel.repaint(); }));
         viewDisplay.add(item("Toggle 3D Cursor", 0, 0, e -> { viewportPanel.renderer().style.show3dCursor = !viewportPanel.renderer().style.show3dCursor; viewportPanel.repaint(); }));
         viewDisplay.add(item("Toggle Face Normals", 0, 0, e -> { viewportPanel.renderer().style.showNormals = !viewportPanel.renderer().style.showNormals; viewportPanel.repaint(); }));
@@ -1769,13 +1769,6 @@ public final class MainFrame extends JFrame {
         try { return Double.parseDouble(s.trim()); } catch (Exception e) { return def; }
     }
 
-    private void toggleOrbitLines() {
-        boolean anyVisible = false;
-        for (SceneObject o : scene.objects()) if (o.name.endsWith("_Orbit")) { anyVisible = anyVisible || o.visible; }
-        boolean newVis = !anyVisible;
-        for (SceneObject o : scene.objects()) if (o.name.endsWith("_Orbit")) o.visible = newVis;
-        refreshOutliner();
-    }
 
 
     java.util.List<com.threedjava.animation.Atom> atoms = new java.util.ArrayList<>();
