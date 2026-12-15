@@ -10,6 +10,7 @@
 - **S43.1b:** adjust-last param capture/replay for Weld, Shrink/Fatten, Decimate mesh ops.
 - **S43.2a:** viewport overlay/status bar show hidden state for active object.
 - **S43.3a:** split basic math/primitive/mesh/undo self-tests into `SelfTestBasics` (runner unchanged).
+- **S43.3b:** split IO/import/export self-test into `SelfTestIoRender` (runner unchanged).
 
 ## Verification
 - `./build.sh` green (`ALL SELF-TESTS PASSED`, 470 passed / 0 failed).
