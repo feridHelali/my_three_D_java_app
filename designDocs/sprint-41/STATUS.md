@@ -1,7 +1,7 @@
 # Sprint 41 Status (rolling)
 
-## Planned
-- S41.3 Decomposition/polish
+## Goal
+Operator properties & registry reuse (run-by-id, adjustable params).
 
 ## Landed
 - **S41 plan:** created sprint plan/roadmap entry.
@@ -13,3 +13,13 @@
 
 ## Verification
 - `./build.sh` green (`ALL SELF-TESTS PASSED`, 470 passed / 0 failed).
+
+## Manual smoke checklist (Win/Linux)
+- [ ] Help > Run Action by ID works for known IDs
+- [ ] MCP `list_actions` / `run_action` work in GUI MCP session
+- [ ] Adjust Last (Shift+F9) pre-fills remembered params for supported actions
+
+## Follow-ups (S42)
+- Adjustable params for mesh operators (bevel/extrude/inset etc.)
+- Action registry reuse in menus/keymap
+- More MainFrame/ViewportPanel/SelfTest decomposition
