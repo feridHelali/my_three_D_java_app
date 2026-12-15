@@ -10,7 +10,7 @@ final class PropertiesController {
     void refreshProps() {
         SceneObject o = frame.scene.active();
         if (o == null) { frame.propName.setText("Name: -"); frame.propParent.setText("Parent: -"); frame.propTransform.setText("Transform: -"); frame.propPX.setText(""); frame.propPY.setText(""); frame.propPZ.setText(""); frame.propRX.setText(""); frame.propRY.setText(""); frame.propRZ.setText(""); frame.propSX.setText(""); frame.propSY.setText(""); frame.propSZ.setText(""); frame.propVerts.setText("Verts: -"); frame.propMat.setText("Material: -"); frame.propTex.setText("Texture: -"); frame.propShade.setText("Shading: -"); frame.propMods.setText("Modifiers: -"); frame.refreshModifierList.run(); return; }
-        frame.propName.setText("Name: " + o.name);
+        frame.propName.setText("Name: " + o.name + "  (#" + o.id + ")");
         frame.propParent.setText("Parent: " + (o.parent == null ? "(none)" : o.parent.name) + "  |  Children: " + o.children.size());
         frame.propTransform.setText(String.format(java.util.Locale.ROOT,
                 "Loc: %.2f %.2f %.2f  Rot: %.2f %.2f %.2f  Scl: %.2f %.2f %.2f",
