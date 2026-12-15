@@ -124,8 +124,11 @@ final class OutlinerController {
         menu.addSeparator();
         javax.swing.JMenuItem miParentToThis = new javax.swing.JMenuItem("Make Parent Of Selection");
         javax.swing.JMenuItem miClearParent = new javax.swing.JMenuItem("Clear Parent (Keep Transform)");
+        javax.swing.JMenuItem miSelectParent = new javax.swing.JMenuItem("Select Parent");
         menu.add(miParentToThis);
         menu.add(miClearParent);
+        menu.add(miSelectParent);
+        miSelectParent.addActionListener(e -> { SceneObject o=target[0]; if(o==null || o.parent==null) return; frame.scene.clearSelection(); o.parent.selected=true; frame.scene.setActive(o.parent); frame.refreshOutliner(); frame.viewportPanel.repaint(); frame.refreshProps(); frame.updateStatusBar(); });
         menu.addSeparator();
         menu.add(new javax.swing.JMenuItem(new javax.swing.AbstractAction("Select All") { public void actionPerformed(java.awt.event.ActionEvent e){ frame.selectAllContext(); }}));
         menu.add(new javax.swing.JMenuItem(new javax.swing.AbstractAction("Invert Selection") { public void actionPerformed(java.awt.event.ActionEvent e){ frame.invertSelectionContext(); }}));
