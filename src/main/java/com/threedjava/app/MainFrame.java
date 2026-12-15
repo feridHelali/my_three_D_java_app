@@ -62,6 +62,7 @@ public final class MainFrame extends JFrame {
     private final ObjectCommands objectCommands = new ObjectCommands(this);
     private javax.swing.JComponent propsPanel;
     private javax.swing.JLabel propName = new javax.swing.JLabel("Name: -");
+    private javax.swing.JLabel propParent = new javax.swing.JLabel("Parent: -");
     private javax.swing.JLabel propVerts = new javax.swing.JLabel("Verts: -");
     private javax.swing.JLabel propMat = new javax.swing.JLabel("Material: -");
     private javax.swing.JLabel propTex = new javax.swing.JLabel("Texture: -");
@@ -2055,7 +2056,7 @@ public final class MainFrame extends JFrame {
         javax.swing.JPanel p = new javax.swing.JPanel();
         p.setLayout(new javax.swing.BoxLayout(p, javax.swing.BoxLayout.Y_AXIS));
         p.setBorder(BorderFactory.createTitledBorder("Properties"));
-        p.add(propName); p.add(propTransform);
+        p.add(propName); p.add(propParent); p.add(propTransform);
         java.util.function.BiFunction<String, javax.swing.JTextField[], javax.swing.JPanel> row = (label, fields) -> {
             javax.swing.JPanel r = new javax.swing.JPanel(new java.awt.FlowLayout(java.awt.FlowLayout.LEFT, 2, 0));
             r.add(new javax.swing.JLabel(label));
@@ -2148,8 +2149,9 @@ public final class MainFrame extends JFrame {
 
     void refreshProps() {
         SceneObject o = scene.active();
-        if (o == null) { propName.setText("Name: -"); propTransform.setText("Transform: -"); propPX.setText(""); propPY.setText(""); propPZ.setText(""); propRX.setText(""); propRY.setText(""); propRZ.setText(""); propSX.setText(""); propSY.setText(""); propSZ.setText(""); propVerts.setText("Verts: -"); propMat.setText("Material: -"); propTex.setText("Texture: -"); propShade.setText("Shading: -"); propMods.setText("Modifiers: -"); refreshModifierList.run(); return; }
+        if (o == null) { propName.setText("Name: -"); propParent.setText("Parent: -"); propTransform.setText("Transform: -"); propPX.setText(""); propPY.setText(""); propPZ.setText(""); propRX.setText(""); propRY.setText(""); propRZ.setText(""); propSX.setText(""); propSY.setText(""); propSZ.setText(""); propVerts.setText("Verts: -"); propMat.setText("Material: -"); propTex.setText("Texture: -"); propShade.setText("Shading: -"); propMods.setText("Modifiers: -"); refreshModifierList.run(); return; }
         propName.setText("Name: " + o.name);
+        propParent.setText("Parent: " + (o.parent == null ? "(none)" : o.parent.name));
         propTransform.setText(String.format(java.util.Locale.ROOT,
                 "Loc: %.2f %.2f %.2f  Rot: %.2f %.2f %.2f  Scl: %.2f %.2f %.2f",
                 o.transform.position.x, o.transform.position.y, o.transform.position.z,
