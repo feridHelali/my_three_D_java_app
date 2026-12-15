@@ -35,7 +35,8 @@ Sprints 1–2 done + committed; **Sprint 3 is next.**
 | S39 | R1+E1 architecture & UX foundations (refactor + operator/redo-last) | 🔨 in progress (S39.1-S39.4 slices landed) |
 | S40 | Operator/redo-last foundations (registry reuse, adjust MVP) | 🔨 in progress (S40.1-S40.3 slices landed) |
 | S41 | Operator properties & registry reuse (run-by-id, adjustable params) | 🔨 in progress (S41.1-S41.3 slices landed) |
-| S42 | Blender parity & polish (gizmo/outliner/operators/decomposition) | 📋 planned |
+| S42 | Blender parity & polish (gizmo/outliner/operators/decomposition) | 🔨 in progress (S42.1-S42.3 slices landed) |
+| S43 | Blender parity (next) | 📋 planned |
 
 ---
 
