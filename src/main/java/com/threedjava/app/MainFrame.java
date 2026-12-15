@@ -1370,9 +1370,21 @@ public final class MainFrame extends JFrame {
     void addPrimitive(PrimitiveType type) { objectCommands.addPrimitive(type); }
 
     void applyMeshOp(String name, java.util.function.Consumer<com.threedjava.mesh.Mesh> op) {
+        applyMeshOp(null, name, op);
+    }
+
+    void applyMeshOp(String id, String name, java.util.function.Consumer<com.threedjava.mesh.Mesh> op) {
         SceneObject obj = scene.active();
         if (obj == null) return;
         viewportPanel.execute(new MeshEditCommand(obj, name, op));
+        lastActionName = name;
+        lastActionId = id;
+        lastAction = () -> {
+            SceneObject o = scene.active();
+            if (o == null) return;
+            viewportPanel.execute(new MeshEditCommand(o, name, op));
+        };
+        updateStatusBar();
     }
 
     void hideSelected() { objectCommands.hideSelected(); }
