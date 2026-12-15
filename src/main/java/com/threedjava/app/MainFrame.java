@@ -842,26 +842,27 @@ public final class MainFrame extends JFrame {
 
         javax.swing.JTextField filter = new javax.swing.JTextField();
         javax.swing.DefaultListModel<String> model = new javax.swing.DefaultListModel<>();
-        java.util.LinkedHashMap<String, AppAction> byLabel = new java.util.LinkedHashMap<>();
-        for (AppAction a : actions) { byLabel.put(a.label, a); model.addElement(a.label); }
+        java.util.LinkedHashMap<String, AppAction> byDisplay = new java.util.LinkedHashMap<>();
+        java.util.function.Function<AppAction, String> disp = a -> a.label + "   [" + a.id + "]";
+        for (AppAction a : actions) { String d = disp.apply(a); byDisplay.put(d, a); model.addElement(d); }
         javax.swing.JList<String> list = new javax.swing.JList<>(model);
         list.setSelectionMode(javax.swing.ListSelectionModel.SINGLE_SELECTION);
         if (!model.isEmpty()) list.setSelectedIndex(0);
         filter.getDocument().addDocumentListener(new javax.swing.event.DocumentListener() {
-            void upd() { String q = filter.getText().toLowerCase(); model.clear(); for (AppAction a : actions) if (q.isEmpty() || a.label.toLowerCase().contains(q) || a.id.contains(q)) model.addElement(a.label); if (!model.isEmpty()) list.setSelectedIndex(0); }
+            void upd() { String q = filter.getText().toLowerCase(); model.clear(); for (AppAction a : actions) { String d = disp.apply(a); if (q.isEmpty() || d.toLowerCase().contains(q) || a.id.contains(q)) model.addElement(d); } if (!model.isEmpty()) list.setSelectedIndex(0); }
             public void insertUpdate(javax.swing.event.DocumentEvent e) { upd(); }
             public void removeUpdate(javax.swing.event.DocumentEvent e) { upd(); }
             public void changedUpdate(javax.swing.event.DocumentEvent e) { upd(); }
         });
         javax.swing.JPanel panel = new javax.swing.JPanel(new java.awt.BorderLayout(4,4));
-        panel.add(new javax.swing.JLabel("Search command (F3):"), java.awt.BorderLayout.NORTH);
+        panel.add(new javax.swing.JLabel("Search command (F3) - matches name or id:"), java.awt.BorderLayout.NORTH);
         panel.add(filter, java.awt.BorderLayout.CENTER);
         panel.add(new javax.swing.JScrollPane(list), java.awt.BorderLayout.SOUTH);
-        panel.setPreferredSize(new java.awt.Dimension(520, 360));
+        panel.setPreferredSize(new java.awt.Dimension(620, 380));
         int r = JOptionPane.showConfirmDialog(this, panel, "Command Search", JOptionPane.OK_CANCEL_OPTION, JOptionPane.PLAIN_MESSAGE);
         if (r == JOptionPane.OK_OPTION) {
             String sel = list.getSelectedValue();
-            AppAction a = sel == null ? null : byLabel.get(sel);
+            AppAction a = sel == null ? null : byDisplay.get(sel);
             if (a != null) { lastActionName = a.label; lastAction = a.run; a.run.run(); updateStatusBar(); }
         }
     }
