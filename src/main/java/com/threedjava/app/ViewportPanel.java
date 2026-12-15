@@ -56,6 +56,7 @@ public final class ViewportPanel extends JPanel {
     private int lastX, lastY;
     private int transformStartX, transformStartY;
     private Runnable onChange = () -> { };
+    private java.util.function.BiConsumer<String,String> onOpParam = (k,v) -> {};
 
     /** Active editing tool (rotation/move/scale...). */
     final ToolManager toolManager = new ToolManager();
@@ -965,6 +966,7 @@ public final class ViewportPanel extends JPanel {
         if (s == null) return;
         try {
             final double d = Double.parseDouble(s.trim());
+            onOpParam.accept("mesh.extrude", String.valueOf(d));
             execute(new com.threedjava.edit.MeshEditCommand(obj, "Extrude", m -> com.threedjava.mesh.MeshOps.extrudeSelectedFaces(m, d)));
         } catch (Exception ignored) {}
     }
@@ -983,6 +985,7 @@ public final class ViewportPanel extends JPanel {
             final double amount = Double.parseDouble(p[0].trim());
             final double height = p.length > 1 ? Double.parseDouble(p[1].trim()) : 0.0;
             final boolean useEdge = edgeMode || hasSelectedEdges;
+            onOpParam.accept("mesh.bevel", amount + "," + height);
             execute(new com.threedjava.edit.MeshEditCommand(obj, "Bevel", m -> {
                 if (useEdge) com.threedjava.mesh.MeshOps.bevelSelectedEdges(m, amount, height);
                 else com.threedjava.mesh.MeshOps.bevelSelectedFaces(m, amount, height);
@@ -1002,6 +1005,7 @@ public final class ViewportPanel extends JPanel {
             String[] parts = s.split(",");
             final int eid = Integer.parseInt(parts[0].trim());
             final double t = parts.length > 1 ? Double.parseDouble(parts[1].trim()) : 0.5;
+            onOpParam.accept("mesh.loop_cut", eid + "," + t);
             execute(new com.threedjava.edit.MeshEditCommand(obj, "Loop Cut", m -> com.threedjava.mesh.MeshOps.loopCut(m, eid, t)));
         } catch (Exception ignored) { }
     }
@@ -1104,6 +1108,7 @@ public final class ViewportPanel extends JPanel {
     public CommandStack commandStack() { return commandStack; }
     public WireframeRenderer renderer() { return renderer; }
     public void setOnChange(Runnable r) { this.onChange = r == null ? () -> { } : r; }
+    public void setOnOpParam(java.util.function.BiConsumer<String,String> c) { this.onOpParam = c == null ? (k,v)->{} : c; }
     public void setProportionalRadiusLive(double radius) { if (transforming != null) transforming.setProportional(scene.proportionalEdit(), radius); }
 
     public String statusHint() {

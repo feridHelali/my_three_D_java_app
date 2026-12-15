@@ -193,6 +193,7 @@ public final class MainFrame extends JFrame {
         try { keymap.load(keymap.defaultFile()); } catch (Exception ignored) {}
         installViewportKeyBindings();
         viewportPanel.setOnChange(() -> { refreshOutliner(); timelinePanel.syncUi(); });
+        viewportPanel.setOnOpParam((k,v) -> { lastActionParams.put(k,v); lastActionId=k; lastActionName=k; updateStatusBar(); });
         viewportPanel.setAutoKeyContext(timelinePanel.animation, () -> timelinePanel.animation.currentFrame);
         viewportPanel.setOnAutoKey(o -> {
             timelinePanel.syncUi();
@@ -825,6 +826,33 @@ public final class MainFrame extends JFrame {
             String def = lastActionParams.getOrDefault("animation.add.marker", "Marker");
             String n = JOptionPane.showInputDialog(this, "Marker name:", def);
             if (n != null) { String name = n.trim().isEmpty()?"Marker":n.trim(); timelinePanel.animation.addMarker(timelinePanel.animation.currentFrame, name); lastActionParams.put("animation.add.marker", name); timelinePanel.syncUi(); updateStatusBar(); }
+            return;
+        }
+        if ("mesh.extrude".equals(lastActionId)) {
+            String def = lastActionParams.getOrDefault("mesh.extrude", "0.25");
+            String v = JOptionPane.showInputDialog(this, "Extrude distance:", def);
+            if (v == null) return;
+            try { double d = Double.parseDouble(v.trim()); lastActionParams.put("mesh.extrude", String.valueOf(d));
+                SceneObject obj = scene.active(); if (obj != null) viewportPanel.execute(new com.threedjava.edit.MeshEditCommand(obj, "Extrude", m -> com.threedjava.mesh.MeshOps.extrudeSelectedFaces(m, d)));
+            } catch (Exception ignored) {}
+            return;
+        }
+        if ("mesh.bevel".equals(lastActionId)) {
+            String def = lastActionParams.getOrDefault("mesh.bevel", "0.1,0.05");
+            String v = JOptionPane.showInputDialog(this, "Bevel amount,height:", def);
+            if (v == null) return;
+            try { String[] p = v.split(","); double amount=Double.parseDouble(p[0].trim()); double height=p.length>1?Double.parseDouble(p[1].trim()):0.0; lastActionParams.put("mesh.bevel", amount+","+height);
+                SceneObject obj = scene.active(); if (obj != null) { final boolean edgeMode = scene.elementMode()==com.threedjava.scene.ElementMode.EDGE; boolean has=false; if(obj.mesh!=null) for (com.threedjava.mesh.Edge e: obj.mesh.edges()) if(e.selected){has=true;break;} final boolean useEdge=edgeMode||has; viewportPanel.execute(new com.threedjava.edit.MeshEditCommand(obj, "Bevel", m -> { if(useEdge) com.threedjava.mesh.MeshOps.bevelSelectedEdges(m, amount, height); else com.threedjava.mesh.MeshOps.bevelSelectedFaces(m, amount, height); })); }
+            } catch (Exception ignored) {}
+            return;
+        }
+        if ("mesh.loop_cut".equals(lastActionId)) {
+            String def = lastActionParams.getOrDefault("mesh.loop_cut", "0,0.5");
+            String v = JOptionPane.showInputDialog(this, "Loop cut edge id / slide t (0..1):", def);
+            if (v == null) return;
+            try { String[] parts = v.split(","); int eid=Integer.parseInt(parts[0].trim()); double t=parts.length>1?Double.parseDouble(parts[1].trim()):0.5; lastActionParams.put("mesh.loop_cut", eid+","+t);
+                SceneObject obj = scene.active(); if (obj != null) viewportPanel.execute(new com.threedjava.edit.MeshEditCommand(obj, "Loop Cut", m -> com.threedjava.mesh.MeshOps.loopCut(m, eid, t)));
+            } catch (Exception ignored) {}
             return;
         }
         // fallback: repeat
