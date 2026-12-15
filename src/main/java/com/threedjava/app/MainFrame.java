@@ -1836,41 +1836,7 @@ public final class MainFrame extends JFrame {
     }
 
     void startMcpTcp(int port) {
-        com.threedjava.mcp.McpServer server = new com.threedjava.mcp.McpServer(scene, timelinePanel.animation);
-        server.setRenderStyle(viewportPanel.renderer().style);
-        server.setOnSolarBodies(list -> { solarBodies.clear(); solarBodies.addAll(list); });
-        server.setCommandStack(commandStack, r -> {
-            try { javax.swing.SwingUtilities.invokeAndWait(r); }
-            catch (Exception e) { throw new RuntimeException(e); }
-        });
-        server.setUndoRedo(() -> javax.swing.SwingUtilities.invokeLater(() -> { viewportPanel.undo(); refreshOutliner(); viewportPanel.repaint(); }),
-                           () -> javax.swing.SwingUtilities.invokeLater(() -> { viewportPanel.redo(); refreshOutliner(); viewportPanel.repaint(); }));
-        server.setOnChange(() -> javax.swing.SwingUtilities.invokeLater(() -> {
-            refreshOutliner();
-            timelinePanel.syncUi();
-            viewportPanel.repaint();
-        }));
-        server.setActionBridge(
-                () -> {
-                    java.util.List<String[]> out = new java.util.ArrayList<>();
-                    for (AppAction a : buildCommandActions()) out.add(new String[]{a.id, a.label});
-                    return out;
-                },
-                id -> {
-                    final boolean[] ok = {false};
-                    try {
-                        javax.swing.SwingUtilities.invokeAndWait(() -> ok[0] = runActionById(id));
-                    } catch (Exception e) { return false; }
-                    return ok[0];
-                }
-        );
-        Thread t = new Thread(() -> {
-            try { server.serveTcp(port); }
-            catch (java.net.BindException e) { System.err.println("MCP TCP port " + port + " already in use (is another server running?). Skipping MCP TCP."); }
-            catch (Exception e) { System.err.println("MCP TCP server error: " + e.getMessage()); }
-        }, "mcp-tcp");
-        t.setDaemon(true);
-        t.start();
+        McpGuiBridge.start(this, port);
     }
 
     private void addSolarSystemDemo() {
