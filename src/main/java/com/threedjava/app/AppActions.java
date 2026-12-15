@@ -45,8 +45,8 @@ final class AppActions {
         actions.add(new AppAction("transform.pivot.cursor", "Transform: Pivot Cursor", () -> { frame.scene.setPivot(com.threedjava.scene.Pivot.CURSOR); frame.updateStatusBar(); }));
         actions.add(new AppAction("transform.pivot.selection.center", "Transform: Pivot Selection Center", () -> { frame.scene.setPivot(com.threedjava.scene.Pivot.SELECTION_CENTER); frame.updateStatusBar(); }));
         actions.add(new AppAction("transform.toggle.proportional.edit", "Transform: Toggle Proportional Edit", () -> { frame.scene.setProportionalEdit(!frame.scene.proportionalEdit()); frame.updateStatusBar(); frame.viewportPanel.repaint(); }));
-        actions.add(new AppAction("transform.proportional.radius", "Transform: Proportional Radius...", () -> { String v = JOptionPane.showInputDialog(frame, "Proportional radius:", String.valueOf(frame.scene.proportionalRadius())); if(v!=null){ try{ frame.scene.setProportionalRadius(Double.parseDouble(v.trim())); frame.updateStatusBar(); } catch(Exception ignored){} } }));
-        actions.add(new AppAction("animation.add.marker", "Animation: Add Marker", () -> { String n = JOptionPane.showInputDialog(frame, "Marker name:", "Marker"); if(n!=null){ frame.timelinePanel.animation.addMarker(frame.timelinePanel.animation.currentFrame, n.trim().isEmpty()?"Marker":n.trim()); frame.timelinePanel.syncUi(); } }));
+        actions.add(new AppAction("transform.proportional.radius", "Transform: Proportional Radius...", frame::promptProportionalRadius));
+        actions.add(new AppAction("animation.add.marker", "Animation: Add Marker", frame::promptAddMarker));
         actions.add(new AppAction("animation.interpolation.linear", "Animation: Interpolation Linear", () -> { frame.timelinePanel.animation.interpolation = com.threedjava.animation.Interpolation.LINEAR; frame.timelinePanel.syncUi(); }));
         actions.add(new AppAction("animation.interpolation.ease.in.out", "Animation: Interpolation Ease In Out", () -> { frame.timelinePanel.animation.interpolation = com.threedjava.animation.Interpolation.EASE_IN_OUT; frame.timelinePanel.syncUi(); }));
         actions.add(new AppAction("render.current.frame.png", "Render: Current Frame PNG", frame::renderCurrentFramePng));
@@ -67,7 +67,7 @@ final class AppActions {
         actions.add(new AppAction("select.invert", "Select: Invert", () -> { frame.invertSelectionContext(); frame.viewportPanel.repaint(); frame.refreshOutliner(); }));
         actions.add(new AppAction("select.clear", "Select: Clear", () -> { frame.clearSelectionContext(); frame.viewportPanel.repaint(); frame.refreshOutliner(); }));
         actions.add(new AppAction("view.toggle.snap", "View: Toggle Snap", () -> { frame.viewportPanel.toggleSnap(); frame.updateStatusBar(); }));
-        actions.add(new AppAction("view.set.snap.grid", "View: Set Snap Grid...", () -> { String v = JOptionPane.showInputDialog(frame, "Snap grid:", String.valueOf(frame.viewportPanel.snapGrid())); if(v!=null){ try{ frame.viewportPanel.setSnapGrid(Double.parseDouble(v.trim())); frame.updateStatusBar(); } catch(Exception ignored){} } }));
+        actions.add(new AppAction("view.set.snap.grid", "View: Set Snap Grid...", frame::promptSnapGrid));
         actions.add(new AppAction("frame.scene.frame.all", "Scene: Frame All", () -> { frame.viewportPanel.frameAll(); }));
         return actions;
     }

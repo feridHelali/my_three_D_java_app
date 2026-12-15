@@ -847,6 +847,22 @@ public final class MainFrame extends JFrame {
         JOptionPane.showMessageDialog(this, p, "Action IDs", JOptionPane.PLAIN_MESSAGE);
     }
 
+    void promptProportionalRadius() {
+        String def = lastActionParams.getOrDefault("transform.proportional.radius", String.valueOf(scene.proportionalRadius()));
+        String v = JOptionPane.showInputDialog(this, "Proportional radius:", def);
+        if (v != null) { try { double r = Double.parseDouble(v.trim()); scene.setProportionalRadius(r); lastActionParams.put("transform.proportional.radius", String.valueOf(r)); lastActionName="Transform: Proportional Radius..."; lastActionId="transform.proportional.radius"; updateStatusBar(); } catch (Exception ignored) {} }
+    }
+    void promptSnapGrid() {
+        String def = lastActionParams.getOrDefault("view.set.snap.grid", String.valueOf(viewportPanel.snapGrid()));
+        String v = JOptionPane.showInputDialog(this, "Snap grid:", def);
+        if (v != null) { try { double g = Double.parseDouble(v.trim()); viewportPanel.setSnapGrid(g); lastActionParams.put("view.set.snap.grid", String.valueOf(g)); lastActionName="View: Set Snap Grid..."; lastActionId="view.set.snap.grid"; updateStatusBar(); } catch (Exception ignored) {} }
+    }
+    void promptAddMarker() {
+        String def = lastActionParams.getOrDefault("animation.add.marker", "Marker");
+        String n = JOptionPane.showInputDialog(this, "Marker name:", def);
+        if (n != null) { String name = n.trim().isEmpty()?"Marker":n.trim(); timelinePanel.animation.addMarker(timelinePanel.animation.currentFrame, name); lastActionParams.put("animation.add.marker", name); timelinePanel.syncUi(); lastActionName="Animation: Add Marker"; lastActionId="animation.add.marker"; updateStatusBar(); }
+    }
+
     boolean runActionById(String id) {
         if (id == null || id.isBlank()) return false;
         for (AppAction a : buildCommandActions()) {
