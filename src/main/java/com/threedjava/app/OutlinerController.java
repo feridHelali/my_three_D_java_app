@@ -18,6 +18,7 @@ final class OutlinerController {
         java.util.Set<SceneObject> selected = java.util.Collections.newSetFromMap(new java.util.IdentityHashMap<>());
         for (SceneObject o : frame.scene.objects()) if (o.selected) selected.add(o);
         SceneObject active = frame.scene.active();
+        frame.outlinerRoot.setUserObject("Scene (" + frame.scene.objects().size() + " objects, " + selected.size() + " selected)");
 
         frame.outlinerRoot.removeAllChildren();
         java.util.Set<SceneObject> seen = java.util.Collections.newSetFromMap(new java.util.IdentityHashMap<>());
