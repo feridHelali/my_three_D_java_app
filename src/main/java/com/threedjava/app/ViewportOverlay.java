@@ -37,7 +37,8 @@ final class ViewportOverlay {
             }
             int y = (p.transforming != null || p.sliding) ? h - 24 : h - 10;
             String mod = ao.modifiers.isEmpty() ? "" : " | Mods:" + ao.modifiers.size();
-            g2.drawString(ao.name + " | " + rm + " | " + mode + em + snapLabel + " | V:" + ao.mesh.vertexCount() + " E:" + ao.mesh.edgeCount() + " F:" + ao.mesh.faceCount() + sel + mod + " | Objects:" + p.scene.objects().size(), 10, y);
+            String parent = ao.parent == null ? "" : " | Parent:" + ao.parent.name;
+            g2.drawString(ao.name + parent + " | " + rm + " | " + mode + em + snapLabel + " | V:" + ao.mesh.vertexCount() + " E:" + ao.mesh.edgeCount() + " F:" + ao.mesh.faceCount() + sel + mod + " | Objects:" + p.scene.objects().size(), 10, y);
         }
         if (p.sliding) {
             g2.setColor(new Color(120, 220, 255));

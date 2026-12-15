@@ -2134,6 +2134,7 @@ public final class MainFrame extends JFrame {
     void updateStatusBar() {
         SceneObject a = scene.active();
         String name = a == null ? "(none)" : a.name;
+        String parent = (a != null && a.parent != null) ? " | Parent: " + a.parent.name : "";
         String mode = scene.editMode().name();
         String em = scene.editMode() == com.threedjava.scene.EditMode.EDIT ? " / " + scene.elementMode().name() : "";
         String snap = viewportPanel.isSnapEnabled() ? "ON(" + viewportPanel.snapGrid() + ")" : "OFF";
@@ -2152,7 +2153,7 @@ public final class MainFrame extends JFrame {
             elemSel = " | V/E/F sel: " + sv + "/" + se + "/" + sf;
         }
         String last = (lastActionName == null || lastActionName.isEmpty()) ? "" : " | Last: " + lastActionName + " (F9)";
-        statusBar.setText("Mode: " + mode + em + " | Orient: " + scene.orientation().label() + " | Pivot: " + scene.pivot() + " | PE: " + pe + " | AutoKey: " + ak + " | Active: " + name + " | Sel: " + selCount + "/" + objCount + elemSel + " | Snap: " + snap + " | Wire: " + overlay + " | " + hint + last);
+        statusBar.setText("Mode: " + mode + em + " | Orient: " + scene.orientation().label() + " | Pivot: " + scene.pivot() + " | PE: " + pe + " | AutoKey: " + ak + " | Active: " + name + parent + " | Sel: " + selCount + "/" + objCount + elemSel + " | Snap: " + snap + " | Wire: " + overlay + " | " + hint + last);
         syncViewportHeader();
     }
 
