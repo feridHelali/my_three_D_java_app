@@ -24,6 +24,7 @@
 - **S39.3e (started):** split IO/render and animation/MCP/atoms test blocks into `SelfTestIoRender` and `SelfTestAnimation` (SelfTest remains runner/entrypoint; helpers package-private).
 - **S39.4a (started):** command-action registry helper (`buildCommandActions`) reused by command search; added **Repeat Last Action (F9)** MVP and menu/binding.
 - **S39.4b:** added `AppAction` (id/label/run) and converted command registry to id-backed actions; F3 search matches label/id; added a few common actions (undo/redo/repeat/hide).
+- **S39.4c:** command discoverability polish (status bar shows last action, more id-backed actions including select/snap).
 
 ## Verification
 - `./build.sh` green (`ALL SELF-TESTS PASSED`, 470 passed / 0 failed).

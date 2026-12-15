@@ -829,6 +829,11 @@ public final class MainFrame extends JFrame {
         actions.add(new AppAction("object.hide.selected", "Object: Hide Selected", this::hideSelected));
         actions.add(new AppAction("object.hide.unselected", "Object: Hide Unselected", this::hideUnselected));
         actions.add(new AppAction("object.unhide.all", "Object: Unhide All", this::unhideAll));
+        actions.add(new AppAction("select.all", "Select: All", () -> { selectAllContext(); viewportPanel.repaint(); refreshOutliner(); }));
+        actions.add(new AppAction("select.invert", "Select: Invert", () -> { invertSelectionContext(); viewportPanel.repaint(); refreshOutliner(); }));
+        actions.add(new AppAction("select.clear", "Select: Clear", () -> { clearSelectionContext(); viewportPanel.repaint(); refreshOutliner(); }));
+        actions.add(new AppAction("view.toggle.snap", "View: Toggle Snap", () -> { viewportPanel.toggleSnap(); updateStatusBar(); }));
+        actions.add(new AppAction("scene.frame.all", "Scene: Frame All", () -> { viewportPanel.frameAll(); }));
         return actions;
     }
 
@@ -2199,7 +2204,8 @@ public final class MainFrame extends JFrame {
             for (com.threedjava.mesh.Face f : a.mesh.faces()) if (f.selected) sf++;
             elemSel = " | V/E/F sel: " + sv + "/" + se + "/" + sf;
         }
-        statusBar.setText("Mode: " + mode + em + " | Orient: " + scene.orientation().label() + " | Pivot: " + scene.pivot() + " | PE: " + pe + " | AutoKey: " + ak + " | Active: " + name + " | Sel: " + selCount + "/" + objCount + elemSel + " | Snap: " + snap + " | Wire: " + overlay + " | " + hint);
+        String last = (lastActionName == null || lastActionName.isEmpty()) ? "" : " | Last: " + lastActionName + " (F9)";
+        statusBar.setText("Mode: " + mode + em + " | Orient: " + scene.orientation().label() + " | Pivot: " + scene.pivot() + " | PE: " + pe + " | AutoKey: " + ak + " | Active: " + name + " | Sel: " + selCount + "/" + objCount + elemSel + " | Snap: " + snap + " | Wire: " + overlay + " | " + hint + last);
         syncViewportHeader();
     }
 
