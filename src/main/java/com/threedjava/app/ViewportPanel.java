@@ -65,10 +65,7 @@ public final class ViewportPanel extends JPanel {
     final Gizmo gizmo = new Gizmo();
     /** Active interactive Grab/Rotate/Scale session, or null. */
     TransformSession transforming;
-    private int lastDragDx, lastDragDy;
-    private double lastDragWpp = 0.01;
-    private com.threedjava.math.Vec3 lastDragRight = com.threedjava.math.Vec3.UNIT_X;
-    private com.threedjava.math.Vec3 lastDragUp = com.threedjava.math.Vec3.UNIT_Y;
+    private final ViewportTransformController.DragState dragState = new ViewportTransformController.DragState();
     boolean snapBase;
     double snapGrid = 1.0;
     public void toggleSnap() { this.snapBase = !this.snapBase; onChange.run(); }
@@ -269,7 +266,7 @@ public final class ViewportPanel extends JPanel {
                     double factor = e.getWheelRotation() < 0 ? 1.1 : 0.9;
                     scene.setProportionalRadius(scene.proportionalRadius() * factor);
                     transforming.setProportional(true, scene.proportionalRadius());
-                    transforming.drag(lastDragDx, lastDragDy, lastDragWpp, lastDragRight, lastDragUp);
+                    transforming.drag(dragState.dx, dragState.dy, dragState.worldPerPixel, dragState.right, dragState.up);
                     repaint(); onChange.run();
                     return;
                 }
@@ -702,18 +699,7 @@ public final class ViewportPanel extends JPanel {
     }
 
     private void applyTransformDrag(int dx, int dy, MouseEvent e) {
-        Camera cam = scene.camera();
-        Vec3 fwd = cam.target.sub(cam.eye()).normalized();
-        Vec3 right = fwd.cross(cam.up).normalized();
-        Vec3 upv = right.cross(fwd).normalized();
-        double worldPerPixel = Math.max(0.0001, cam.distance) * 0.002;
-        boolean shift = (e.getModifiersEx() & InputEvent.SHIFT_DOWN_MASK) != 0;
-        boolean ctrl = (e.getModifiersEx() & InputEvent.CTRL_DOWN_MASK) != 0;
-        boolean effectiveSnap = snapBase != ctrl; // S38.1: Ctrl toggles snap during transform
-        double precision = shift ? 0.1 : 1.0;       // S38.1: Shift = precision
-        transforming.setSnap(effectiveSnap);
-        lastDragDx = dx; lastDragDy = dy; lastDragWpp = worldPerPixel; lastDragRight = right; lastDragUp = upv;
-        transforming.drag(dx * precision, dy * precision, worldPerPixel, right, upv);
+        ViewportTransformController.applyDrag(scene, transforming, snapBase, dx, dy, e, dragState);
     }
 
     /** Activate a transform tool by mode. Starts immediate transform if an object is selected. */
