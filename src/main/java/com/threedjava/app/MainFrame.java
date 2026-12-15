@@ -788,6 +788,9 @@ public final class MainFrame extends JFrame {
     private String lastActionId = null;
     private Runnable lastAction = null;
     private final java.util.Map<String, String> lastActionParams = new java.util.HashMap<>();
+    String lastActionName() { return lastActionName; }
+    String lastActionId() { return lastActionId; }
+    String lastActionParam(String id) { return id == null ? null : lastActionParams.get(id); }
 
     void repeatLastAction() {
         if (lastAction == null) { updateStatusBar(); JOptionPane.showMessageDialog(this, "No last action to repeat."); return; }

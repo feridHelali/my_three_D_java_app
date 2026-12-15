@@ -40,9 +40,13 @@ public final class McpServer {
     private java.util.function.Consumer<Runnable> uiExec;
     private java.util.function.Supplier<java.util.List<String[]>> actionList = java.util.List::of;
     private java.util.function.Function<String, Boolean> actionRun = id -> false;
+    private java.util.function.Supplier<String[]> lastActionInfo = () -> new String[]{"","",""};
     public void setActionBridge(java.util.function.Supplier<java.util.List<String[]>> list, java.util.function.Function<String, Boolean> run) {
         this.actionList = list == null ? java.util.List::of : list;
         this.actionRun = run == null ? id -> false : run;
+    }
+    public void setLastActionInfo(java.util.function.Supplier<String[]> lastActionInfo) {
+        this.lastActionInfo = lastActionInfo == null ? () -> new String[]{"","",""} : lastActionInfo;
     }
 
     public McpServer() {
@@ -371,6 +375,7 @@ public final class McpServer {
         tools.add(tool("submit_feedback", "Report issue", schema(Map.of("summary", prop("string", ""), "details", prop("string", "")))));
         tools.add(tool("list_actions", "List available UI/operator action IDs and labels", schema(Map.of())));
         tools.add(tool("run_action", "Run a UI/operator action by stable ID", schema(Map.of("id", prop("string","action id")))));
+        tools.add(tool("last_action", "Get last action name/id/params (GUI bridge)", schema(Map.of())));
         return new Json.Obj(Map.of("tools", new Json.Arr(tools)));
     }
 
@@ -1198,6 +1203,14 @@ public final class McpServer {
                     final boolean[] ok = {false};
                     runUi(() -> ok[0] = Boolean.TRUE.equals(actionRun.apply(aid)));
                     yield ok[0] ? textContent("ok") : toolError("unknown action id: " + aid);
+                }
+                case "last_action" -> {
+                    String[] info = lastActionInfo.get();
+                    Map<String, Json> m = new LinkedHashMap<>();
+                    m.put("name", new Json.Str(info.length > 0 && info[0] != null ? info[0] : ""));
+                    m.put("id", new Json.Str(info.length > 1 && info[1] != null ? info[1] : ""));
+                    m.put("params", new Json.Str(info.length > 2 && info[2] != null ? info[2] : ""));
+                    yield textContent(Json.write(new Json.Obj(m)));
                 }
                 default -> toolError("unknown tool: " + name);
             };
