@@ -1450,33 +1450,9 @@ public final class MainFrame extends JFrame {
         });
     }
 
-    void selectAllContext() {
-        if (scene.editMode() == com.threedjava.scene.EditMode.EDIT) {
-            SceneObject obj = scene.active(); if (obj == null) return;
-            boolean v = scene.elementMode() == com.threedjava.scene.ElementMode.VERTEX;
-            boolean e = scene.elementMode() == com.threedjava.scene.ElementMode.EDGE;
-            boolean f = scene.elementMode() == com.threedjava.scene.ElementMode.FACE;
-            for (com.threedjava.mesh.Vertex x : obj.mesh.vertices()) x.selected = v;
-            for (com.threedjava.mesh.Edge x : obj.mesh.edges()) x.selected = e;
-            for (com.threedjava.mesh.Face x : obj.mesh.faces()) x.selected = f;
-        } else scene.selectAll();
-    }
-    private void clearSelectionContext() {
-        if (scene.editMode() == com.threedjava.scene.EditMode.EDIT) {
-            SceneObject obj = scene.active(); if (obj == null) return;
-            for (com.threedjava.mesh.Vertex x : obj.mesh.vertices()) x.selected = false;
-            for (com.threedjava.mesh.Edge x : obj.mesh.edges()) x.selected = false;
-            for (com.threedjava.mesh.Face x : obj.mesh.faces()) x.selected = false;
-        } else scene.clearSelection();
-    }
-    void invertSelectionContext() {
-        if (scene.editMode() == com.threedjava.scene.EditMode.EDIT) {
-            SceneObject obj = scene.active(); if (obj == null) return;
-            if (scene.elementMode() == com.threedjava.scene.ElementMode.VERTEX) for (com.threedjava.mesh.Vertex x : obj.mesh.vertices()) x.selected = !x.selected;
-            else if (scene.elementMode() == com.threedjava.scene.ElementMode.EDGE) for (com.threedjava.mesh.Edge x : obj.mesh.edges()) x.selected = !x.selected;
-            else for (com.threedjava.mesh.Face x : obj.mesh.faces()) x.selected = !x.selected;
-        } else scene.invertSelection();
-    }
+    void selectAllContext() { HierarchyActions.selectAllContext(scene); }
+    private void clearSelectionContext() { HierarchyActions.clearSelectionContext(scene); }
+    void invertSelectionContext() { HierarchyActions.invertSelectionContext(scene); }
 
     private void joinSelected() { objectCommands.joinSelected(); }
     private void separateLooseParts() { objectCommands.separateLooseParts(); }
