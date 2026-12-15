@@ -59,6 +59,7 @@ public final class MainFrame extends JFrame {
     final javax.swing.JTree outliner = new javax.swing.JTree(outlinerTreeModel);
     private final OutlinerController outlinerController = new OutlinerController(this);
     private final ImportExportController ioController = new ImportExportController(this);
+    private final ObjectCommands objectCommands = new ObjectCommands(this);
     private javax.swing.JComponent propsPanel;
     private javax.swing.JLabel propName = new javax.swing.JLabel("Name: -");
     private javax.swing.JLabel propVerts = new javax.swing.JLabel("Verts: -");
@@ -1235,69 +1236,11 @@ public final class MainFrame extends JFrame {
         viewportPanel.execute(new MeshEditCommand(obj, name, op));
     }
 
-    void hideSelected() {
-        java.util.List<SceneObject> targets = new java.util.ArrayList<>(scene.selectedObjects());
-        if (targets.isEmpty()) return;
-        commandStack.execute(new com.threedjava.edit.Command() {
-            public String name(){ return "Hide"; }
-            public void execute(){ for (SceneObject o: targets) o.visible=false; refreshOutliner(); viewportPanel.repaint(); }
-            public void undo(){ for (SceneObject o: targets) o.visible=true; refreshOutliner(); viewportPanel.repaint(); }
-        });
-    }
-    void hideUnselected() {
-        java.util.List<SceneObject> targets = new java.util.ArrayList<>();
-        for (SceneObject o : scene.objects()) if (!o.selected) targets.add(o);
-        if (targets.isEmpty()) return;
-        commandStack.execute(new com.threedjava.edit.Command() {
-            public String name(){ return "Hide Unselected"; }
-            public void execute(){ for (SceneObject o: targets) o.visible=false; refreshOutliner(); viewportPanel.repaint(); }
-            public void undo(){ for (SceneObject o: targets) o.visible=true; refreshOutliner(); viewportPanel.repaint(); }
-        });
-    }
-    void unhideAll() {
-        java.util.List<SceneObject> targets = new java.util.ArrayList<>();
-        for (SceneObject o : scene.objects()) if (!o.visible) targets.add(o);
-        if (targets.isEmpty()) return;
-        commandStack.execute(new com.threedjava.edit.Command() {
-            public String name(){ return "Unhide All"; }
-            public void execute(){ for (SceneObject o: targets) o.visible=true; refreshOutliner(); viewportPanel.repaint(); }
-            public void undo(){ for (SceneObject o: targets) o.visible=false; refreshOutliner(); viewportPanel.repaint(); }
-        });
-    }
-
-    void renameSelected() {
-        SceneObject o = scene.active();
-        if (o == null) return;
-        String name = JOptionPane.showInputDialog(this, "Rename object:", o.name);
-        if (name == null) return;
-        final String newName = name.trim();
-        if (newName.isEmpty() || newName.equals(o.name)) return;
-        final String oldName = o.name;
-        commandStack.execute(new com.threedjava.edit.Command() {
-            public String name(){ return "Rename"; }
-            public void execute(){ renameObject(o, oldName, newName); }
-            public void undo(){ renameObject(o, newName, oldName); }
-        });
-    }
-
-    private void renameObject(SceneObject o, String from, String to) {
-        if (timelinePanel.animation.tracks().containsKey(from)) {
-            java.util.List<com.threedjava.animation.Keyframe> ks = timelinePanel.animation.tracks().remove(from);
-            timelinePanel.animation.tracks().put(to, ks);
-        }
-        o.name = to;
-        refreshOutliner(); viewportPanel.repaint();
-    }
-
-    void duplicateSelected() {
-        SceneObject obj = scene.active();
-        if (obj == null) return;
-        viewportPanel.execute(new com.threedjava.edit.DuplicateObjectCommand(scene, obj, timelinePanel.animation));
-        // Blender-like: immediately enter Grab so user can place the duplicate
-        viewportPanel.activateTransformTool(com.threedjava.edit.TransformSession.Mode.GRAB);
-        refreshOutliner();
-        viewportPanel.requestFocusInWindow();
-    }
+    void hideSelected() { objectCommands.hideSelected(); }
+    void hideUnselected() { objectCommands.hideUnselected(); }
+    void unhideAll() { objectCommands.unhideAll(); }
+    void renameSelected() { objectCommands.renameSelected(); }
+    void duplicateSelected() { objectCommands.duplicateSelected(); }
 
     private void addModifierToActive(java.util.function.Supplier<com.threedjava.mesh.Modifier> sup, String name) {
         SceneObject o = scene.active(); if (o == null) return;
