@@ -775,67 +775,13 @@ public final class MainFrame extends JFrame {
     private String lastActionName = null;
     private Runnable lastAction = null;
 
-    private void repeatLastAction() {
+    void repeatLastAction() {
         if (lastAction == null) { updateStatusBar(); JOptionPane.showMessageDialog(this, "No last action to repeat."); return; }
         lastAction.run();
         updateStatusBar();
     }
 
-    private java.util.List<AppAction> buildCommandActions() {
-        java.util.List<AppAction> actions = new java.util.ArrayList<>();
-        actions.add(new AppAction("add.cube", "Add: Cube", () -> addPrimitive(PrimitiveType.CUBE)));
-        actions.add(new AppAction("add.uv.sphere", "Add: UV Sphere", () -> addPrimitive(PrimitiveType.UV_SPHERE)));
-        actions.add(new AppAction("add.cylinder", "Add: Cylinder", () -> addPrimitive(PrimitiveType.CYLINDER)));
-        actions.add(new AppAction("add.plane", "Add: Plane", () -> addPrimitive(PrimitiveType.PLANE)));
-        actions.add(new AppAction("object.duplicate", "Object: Duplicate", this::duplicateSelected));
-        actions.add(new AppAction("object.delete", "Object: Delete", this::deleteSelected));
-        actions.add(new AppAction("object.join.selected", "Object: Join Selected", this::joinSelected));
-        actions.add(new AppAction("object.shade.smooth", "Object: Shade Smooth", () -> { SceneObject o=scene.active(); if(o==null) return; final boolean old=o.smoothShading; commandStack.execute(new com.threedjava.edit.Command(){ public void execute(){ o.smoothShading=true; viewportPanel.repaint(); refreshOutliner(); } public void undo(){ o.smoothShading=old; viewportPanel.repaint(); refreshOutliner(); } public String name(){ return "Shade Smooth"; } }); }));
-        actions.add(new AppAction("object.shade.flat", "Object: Shade Flat", () -> { SceneObject o=scene.active(); if(o==null) return; final boolean old=o.smoothShading; commandStack.execute(new com.threedjava.edit.Command(){ public void execute(){ o.smoothShading=false; viewportPanel.repaint(); refreshOutliner(); } public void undo(){ o.smoothShading=old; viewportPanel.repaint(); refreshOutliner(); } public String name(){ return "Shade Flat"; } }); }));
-        actions.add(new AppAction("mesh.subdivide", "Mesh: Subdivide", () -> applyMeshOp("Subdivide", MeshOps::subdivideSelectedFaces)));
-        actions.add(new AppAction("mesh.triangulate", "Mesh: Triangulate", () -> applyMeshOp("Triangulate", MeshOps::triangulate)));
-        actions.add(new AppAction("mesh.recalculate.normals", "Mesh: Recalculate Normals", () -> applyMeshOp("Recalculate Normals", MeshOps::recalculateNormals)));
-        actions.add(new AppAction("mesh.flip.normals", "Mesh: Flip Normals", () -> applyMeshOp("Flip Normals", MeshOps::flipNormals)));
-        actions.add(new AppAction("mesh.merge.by.distance", "Mesh: Merge by Distance", () -> applyMeshOp("Merge by Distance", m -> MeshOps.mergeVerticesByDistance(m, 1e-4))));
-        actions.add(new AppAction("mesh.separate.loose.parts", "Mesh: Separate Loose Parts", this::separateLooseParts));
-        actions.add(new AppAction("mesh.boolean.union.mvp", "Mesh: Boolean Union (MVP)", () -> booleanOp(com.threedjava.mesh.MeshOps.BooleanOp.UNION)));
-        actions.add(new AppAction("mesh.boolean.difference.mvp", "Mesh: Boolean Difference (MVP)", () -> booleanOp(com.threedjava.mesh.MeshOps.BooleanOp.DIFFERENCE)));
-        actions.add(new AppAction("view.frame.all", "View: Frame All", () -> viewportPanel.frameAll()));
-        actions.add(new AppAction("view.frame.selected", "View: Frame Selected", () -> viewportPanel.frameSelected()));
-        actions.add(new AppAction("view.wireframe", "View: Wireframe", () -> { viewportPanel.renderer().renderMode = com.threedjava.render.RenderMode.WIREFRAME; viewportPanel.renderer().style.flatFill=false; viewportPanel.repaint(); updateStatusBar(); }));
-        actions.add(new AppAction("view.solid", "View: Solid", () -> { viewportPanel.renderer().renderMode = com.threedjava.render.RenderMode.SOLID; viewportPanel.renderer().style.flatFill=true; viewportPanel.repaint(); updateStatusBar(); }));
-        actions.add(new AppAction("view.solid.wire.overlay.off", "View: Solid Wire Overlay Off", () -> { viewportPanel.renderer().style.solidWireOverlay = com.threedjava.render.RenderStyle.SolidWireOverlay.OFF; viewportPanel.repaint(); updateStatusBar(); }));
-        actions.add(new AppAction("view.solid.wire.overlay.light", "View: Solid Wire Overlay Light", () -> { viewportPanel.renderer().style.solidWireOverlay = com.threedjava.render.RenderStyle.SolidWireOverlay.LIGHT; viewportPanel.repaint(); updateStatusBar(); }));
-        actions.add(new AppAction("view.toggle.origins", "View: Toggle Origins", () -> { viewportPanel.renderer().style.showOrigins = !viewportPanel.renderer().style.showOrigins; viewportPanel.repaint(); }));
-        actions.add(new AppAction("view.toggle.face.orientation", "View: Toggle Face Orientation", () -> { viewportPanel.renderer().style.faceOrientation = !viewportPanel.renderer().style.faceOrientation; viewportPanel.repaint(); }));
-        actions.add(new AppAction("view.toggle.normals", "View: Toggle Normals", () -> { viewportPanel.renderer().style.showNormals = !viewportPanel.renderer().style.showNormals; viewportPanel.repaint(); }));
-        actions.add(new AppAction("transform.orientation.global", "Transform: Orientation Global", () -> { scene.setOrientation(com.threedjava.scene.TransformOrientation.GLOBAL); updateStatusBar(); }));
-        actions.add(new AppAction("transform.orientation.local", "Transform: Orientation Local", () -> { scene.setOrientation(com.threedjava.scene.TransformOrientation.LOCAL); updateStatusBar(); }));
-        actions.add(new AppAction("transform.pivot.cursor", "Transform: Pivot Cursor", () -> { scene.setPivot(com.threedjava.scene.Pivot.CURSOR); updateStatusBar(); }));
-        actions.add(new AppAction("transform.pivot.selection.center", "Transform: Pivot Selection Center", () -> { scene.setPivot(com.threedjava.scene.Pivot.SELECTION_CENTER); updateStatusBar(); }));
-        actions.add(new AppAction("transform.toggle.proportional.edit", "Transform: Toggle Proportional Edit", () -> { scene.setProportionalEdit(!scene.proportionalEdit()); updateStatusBar(); viewportPanel.repaint(); }));
-        actions.add(new AppAction("transform.proportional.radius", "Transform: Proportional Radius...", () -> { String v = JOptionPane.showInputDialog(this, "Proportional radius:", String.valueOf(scene.proportionalRadius())); if(v!=null){ try{ scene.setProportionalRadius(Double.parseDouble(v.trim())); updateStatusBar(); } catch(Exception ignored){} } }));
-        actions.add(new AppAction("animation.add.marker", "Animation: Add Marker", () -> { String n = JOptionPane.showInputDialog(this, "Marker name:", "Marker"); if(n!=null){ timelinePanel.animation.addMarker(timelinePanel.animation.currentFrame, n.trim().isEmpty()?"Marker":n.trim()); timelinePanel.syncUi(); } }));
-        actions.add(new AppAction("animation.interpolation.linear", "Animation: Interpolation Linear", () -> { timelinePanel.animation.interpolation = com.threedjava.animation.Interpolation.LINEAR; timelinePanel.syncUi(); }));
-        actions.add(new AppAction("animation.interpolation.ease.in.out", "Animation: Interpolation Ease In Out", () -> { timelinePanel.animation.interpolation = com.threedjava.animation.Interpolation.EASE_IN_OUT; timelinePanel.syncUi(); }));
-        actions.add(new AppAction("render.current.frame.png", "Render: Current Frame PNG", this::renderCurrentFramePng));
-        actions.add(new AppAction("render.png.sequence", "Render: PNG Sequence", this::renderPngSequence));
-        actions.add(new AppAction("render.mp4", "Render: MP4", this::renderMp4));
-        actions.add(new AppAction("file.save.scene", "File: Save Scene", this::saveScene));
-        actions.add(new AppAction("file.open.scene", "File: Open Scene", this::openScene));
-        actions.add(new AppAction("edit.undo", "Edit: Undo", () -> { commandStack.undo(); refreshOutliner(); viewportPanel.repaint(); refreshProps(); updateStatusBar(); }));
-        actions.add(new AppAction("edit.redo", "Edit: Redo", () -> { commandStack.redo(); refreshOutliner(); viewportPanel.repaint(); refreshProps(); updateStatusBar(); }));
-        actions.add(new AppAction("edit.repeat.last", "Edit: Repeat Last Action", this::repeatLastAction));
-        actions.add(new AppAction("object.hide.selected", "Object: Hide Selected", this::hideSelected));
-        actions.add(new AppAction("object.hide.unselected", "Object: Hide Unselected", this::hideUnselected));
-        actions.add(new AppAction("object.unhide.all", "Object: Unhide All", this::unhideAll));
-        actions.add(new AppAction("select.all", "Select: All", () -> { selectAllContext(); viewportPanel.repaint(); refreshOutliner(); }));
-        actions.add(new AppAction("select.invert", "Select: Invert", () -> { invertSelectionContext(); viewportPanel.repaint(); refreshOutliner(); }));
-        actions.add(new AppAction("select.clear", "Select: Clear", () -> { clearSelectionContext(); viewportPanel.repaint(); refreshOutliner(); }));
-        actions.add(new AppAction("view.toggle.snap", "View: Toggle Snap", () -> { viewportPanel.toggleSnap(); updateStatusBar(); }));
-        actions.add(new AppAction("scene.frame.all", "Scene: Frame All", () -> { viewportPanel.frameAll(); }));
-        return actions;
-    }
+    java.util.List<AppAction> buildCommandActions() { return AppActions.build(this); }
 
     private void showCommandSearch() {
         java.util.List<AppAction> actions = buildCommandActions();
@@ -1457,12 +1403,12 @@ public final class MainFrame extends JFrame {
     }
 
     void selectAllContext() { HierarchyActions.selectAllContext(scene); }
-    private void clearSelectionContext() { HierarchyActions.clearSelectionContext(scene); }
+    void clearSelectionContext() { HierarchyActions.clearSelectionContext(scene); }
     void invertSelectionContext() { HierarchyActions.invertSelectionContext(scene); }
 
-    private void joinSelected() { objectCommands.joinSelected(); }
-    private void separateLooseParts() { objectCommands.separateLooseParts(); }
-    private void separateSelected() { objectCommands.separateSelected(); }
+    void joinSelected() { objectCommands.joinSelected(); }
+    void separateLooseParts() { objectCommands.separateLooseParts(); }
+    void separateSelected() { objectCommands.separateSelected(); }
     void deleteSelected() { objectCommands.deleteSelected(); }
 
     private static int firstFace(com.threedjava.mesh.Mesh m) {
@@ -1504,21 +1450,21 @@ public final class MainFrame extends JFrame {
         });
     }
 
-    private void openScene() { ioController.openScene(); }
-    private void saveScene() { ioController.saveScene(); }
-    private void importObj() { ioController.importObj(); }
-    private void importStl() { ioController.importStl(); }
-    private void importGltf() { ioController.importGltf(); }
-    private void exportObj() { ioController.exportObj(); }
-    private void exportGltf() { ioController.exportGltf(); }
-    private void exportGltfScene() { ioController.exportGltfScene(); }
-    private void exportGlbScene() { ioController.exportGlbScene(); }
-    private void exportStl() { ioController.exportStl(); }
+    void openScene() { ioController.openScene(); }
+    void saveScene() { ioController.saveScene(); }
+    void importObj() { ioController.importObj(); }
+    void importStl() { ioController.importStl(); }
+    void importGltf() { ioController.importGltf(); }
+    void exportObj() { ioController.exportObj(); }
+    void exportGltf() { ioController.exportGltf(); }
+    void exportGltfScene() { ioController.exportGltfScene(); }
+    void exportGlbScene() { ioController.exportGlbScene(); }
+    void exportStl() { ioController.exportStl(); }
 
-    private void renderMp4() { showRenderDialog(); }
-    private void renderPngSequence() { showRenderDialog(); }
+    void renderMp4() { showRenderDialog(); }
+    void renderPngSequence() { showRenderDialog(); }
 
-    private void renderCurrentFramePng() {
+    void renderCurrentFramePng() {
         JFileChooser chooser = new JFileChooser();
         chooser.setSelectedFile(new File("frame.png"));
         if (chooser.showSaveDialog(this) != JFileChooser.APPROVE_OPTION) return;
@@ -1540,7 +1486,7 @@ public final class MainFrame extends JFrame {
     private static String lastRenderOut = new java.io.File("render.mp4").getAbsolutePath();
     private static int lastRenderFormat = 0;
 
-    private void showRenderDialog() {
+    void showRenderDialog() {
         javax.swing.JDialog dlg = new javax.swing.JDialog(this, "Render Animation", true);
         dlg.setLayout(new java.awt.BorderLayout());
         javax.swing.JPanel form = new javax.swing.JPanel(new java.awt.GridLayout(0, 2, 6, 6));
