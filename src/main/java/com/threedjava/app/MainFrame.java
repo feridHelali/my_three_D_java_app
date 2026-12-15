@@ -876,6 +876,27 @@ public final class MainFrame extends JFrame {
             try { double d = Double.parseDouble(v.trim()); lastActionParams.put("mesh.merge_by_distance", String.valueOf(d)); SceneObject obj = scene.active(); if (obj != null) viewportPanel.execute(new com.threedjava.edit.MeshEditCommand(obj, "Merge By Distance", m -> com.threedjava.mesh.MeshOps.mergeVerticesByDistance(m, d))); } catch (Exception ignored) {}
             return;
         }
+        if ("mesh.weld".equals(lastActionId)) {
+            String def = lastActionParams.getOrDefault("mesh.weld", "0.0001");
+            String v = JOptionPane.showInputDialog(this, "Weld distance epsilon:", def);
+            if (v == null) return;
+            try { double eps = Double.parseDouble(v.trim()); lastActionParams.put("mesh.weld", String.valueOf(eps)); SceneObject obj = scene.active(); if (obj != null) viewportPanel.execute(new com.threedjava.edit.MeshEditCommand(obj, "Weld", m -> com.threedjava.mesh.MeshOps.weldByDistance(m, eps))); } catch (Exception ignored) {}
+            return;
+        }
+        if ("mesh.shrink_fatten".equals(lastActionId)) {
+            String def = lastActionParams.getOrDefault("mesh.shrink_fatten", "0.1");
+            String v = JOptionPane.showInputDialog(this, "Shrink/Fatten amount:", def);
+            if (v == null) return;
+            try { double a = Double.parseDouble(v.trim()); lastActionParams.put("mesh.shrink_fatten", String.valueOf(a)); SceneObject obj = scene.active(); if (obj != null) viewportPanel.execute(new com.threedjava.edit.MeshEditCommand(obj, "Shrink/Fatten", m -> com.threedjava.mesh.MeshOps.shrinkFatten(m, a))); } catch (Exception ignored) {}
+            return;
+        }
+        if ("mesh.decimate".equals(lastActionId)) {
+            String def = lastActionParams.getOrDefault("mesh.decimate", "0.5");
+            String v = JOptionPane.showInputDialog(this, "Decimate ratio (0.1..1):", def);
+            if (v == null) return;
+            try { double r = Double.parseDouble(v.trim()); lastActionParams.put("mesh.decimate", String.valueOf(r)); SceneObject obj = scene.active(); if (obj != null) viewportPanel.execute(new com.threedjava.edit.MeshEditCommand(obj, "Decimate", m -> com.threedjava.mesh.MeshOps.decimate(m, r))); } catch (Exception ignored) {}
+            return;
+        }
         // fallback: repeat
         lastAction.run();
         updateStatusBar();
