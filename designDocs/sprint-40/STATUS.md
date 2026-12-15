@@ -1,8 +1,7 @@
 # Sprint 40 Status (rolling)
 
-## Planned
-- S40.2 Redo-last adjust MVP (continue)
-- S40.3 Decomposition follow-up (continue)
+## Goal (E1 continued)
+Operator/redo-last foundations and continued decomposition toward Blender-like workflows.
 
 ## Landed
 - **S40 plan:** created sprint plan/roadmap entry.
@@ -17,3 +16,16 @@
 
 ## Verification
 - `./build.sh` green (`ALL SELF-TESTS PASSED`, 470 passed / 0 failed).
+
+## Manual smoke checklist (Win/Linux)
+- [ ] F3 search finds actions by label/id; Enter runs action
+- [ ] F9 repeats last action; Shift+F9 adjusts supported actions (add primitive / proportional radius / snap grid / marker)
+- [ ] Help > List Action IDs shows id/label list
+- [ ] Ctrl+J join still works (delegated path)
+- [ ] Boolean/transform apply still work after extraction
+
+## Follow-ups (S41)
+- Real redo-last adjustable operator properties (per-op params, not prompt-only)
+- Reuse action registry for menus/keymap/MCP command IDs
+- Continue MainFrame/ViewportPanel/SelfTest decomposition
+- Gizmo/transform parity and outliner polish
