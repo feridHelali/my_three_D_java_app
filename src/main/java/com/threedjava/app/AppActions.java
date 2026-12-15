@@ -59,6 +59,7 @@ final class AppActions {
         actions.add(new AppAction("edit.repeat.last", "Edit: Repeat Last Action", frame::repeatLastAction));
         actions.add(new AppAction("edit.adjust.last", "Edit: Adjust Last Action...", frame::adjustLastAction));
         actions.add(new AppAction("help.list.action.ids", "Help: List Action IDs", frame::showActionIdsDialog));
+        actions.add(new AppAction("help.run.action.by.id", "Help: Run Action by ID...", frame::promptRunActionById));
         actions.add(new AppAction("object.hide.selected", "Object: Hide Selected", frame::hideSelected));
         actions.add(new AppAction("object.hide.unselected", "Object: Hide Unselected", frame::hideUnselected));
         actions.add(new AppAction("object.unhide.all", "Object: Unhide All", frame::unhideAll));

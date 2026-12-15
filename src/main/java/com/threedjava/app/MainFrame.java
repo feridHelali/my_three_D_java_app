@@ -768,6 +768,7 @@ public final class MainFrame extends JFrame {
         help.add(item("Repeat Last Action (F9)", 0, 0, e -> repeatLastAction()));
         help.add(item("Adjust Last Action (Shift+F9)...", 0, 0, e -> adjustLastAction()));
         help.add(item("List Action IDs...", 0, 0, e -> showActionIdsDialog()));
+        help.add(item("Run Action by ID...", 0, 0, e -> promptRunActionById()));
         help.add(item("Keymap...", 0, 0, e -> showKeymapDialog()));
         help.add(item("Hotkeys...", 0, 0, e -> showHotkeys()));
         bar.add(help);
@@ -840,6 +841,27 @@ public final class MainFrame extends JFrame {
         p.add(new javax.swing.JLabel("Action IDs (tab-separated: id\tlabel)"), java.awt.BorderLayout.NORTH);
         p.add(new javax.swing.JScrollPane(ta), java.awt.BorderLayout.CENTER);
         JOptionPane.showMessageDialog(this, p, "Action IDs", JOptionPane.PLAIN_MESSAGE);
+    }
+
+    boolean runActionById(String id) {
+        if (id == null || id.isBlank()) return false;
+        for (AppAction a : buildCommandActions()) {
+            if (a.id.equals(id.trim())) {
+                lastActionName = a.label;
+                lastActionId = a.id;
+                lastAction = a.run;
+                a.run.run();
+                updateStatusBar();
+                return true;
+            }
+        }
+        return false;
+    }
+
+    void promptRunActionById() {
+        String id = JOptionPane.showInputDialog(this, "Run action by ID:", "Run Action ID");
+        if (id == null || id.isBlank()) return;
+        if (!runActionById(id.trim())) JOptionPane.showMessageDialog(this, "Unknown action id: " + id);
     }
 
     private void showCommandSearch() {
