@@ -39,6 +39,7 @@ final class McpGuiBridge {
             String id = frame.lastActionId();
             return new String[]{frame.lastActionName(), id, frame.lastActionParam(id)};
         });
+        server.setOperatorLogInfo(frame::operatorLogSnapshot);
         Thread t = new Thread(() -> {
             try { server.serveTcp(port); }
             catch (java.net.BindException e) { System.err.println("MCP TCP port " + port + " already in use (is another server running?). Skipping MCP TCP."); }

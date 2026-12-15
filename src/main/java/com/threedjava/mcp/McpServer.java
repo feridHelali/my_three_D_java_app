@@ -41,12 +41,16 @@ public final class McpServer {
     private java.util.function.Supplier<java.util.List<String[]>> actionList = java.util.List::of;
     private java.util.function.Function<String, Boolean> actionRun = id -> false;
     private java.util.function.Supplier<String[]> lastActionInfo = () -> new String[]{"","",""};
+    private java.util.function.Supplier<java.util.List<String>> operatorLogInfo = java.util.List::of;
     public void setActionBridge(java.util.function.Supplier<java.util.List<String[]>> list, java.util.function.Function<String, Boolean> run) {
         this.actionList = list == null ? java.util.List::of : list;
         this.actionRun = run == null ? id -> false : run;
     }
     public void setLastActionInfo(java.util.function.Supplier<String[]> lastActionInfo) {
         this.lastActionInfo = lastActionInfo == null ? () -> new String[]{"","",""} : lastActionInfo;
+    }
+    public void setOperatorLogInfo(java.util.function.Supplier<java.util.List<String>> operatorLogInfo) {
+        this.operatorLogInfo = operatorLogInfo == null ? java.util.List::of : operatorLogInfo;
     }
 
     public McpServer() {
@@ -376,6 +380,7 @@ public final class McpServer {
         tools.add(tool("list_actions", "List available UI/operator action IDs and labels", schema(Map.of())));
         tools.add(tool("run_action", "Run a UI/operator action by stable ID", schema(Map.of("id", prop("string","action id")))));
         tools.add(tool("last_action", "Get last action name/id/params (GUI bridge)", schema(Map.of())));
+        tools.add(tool("operator_log", "Get recent operator log entries (GUI bridge)", schema(Map.of("limit", prop("integer","max entries (default 20)")))));
         return new Json.Obj(Map.of("tools", new Json.Arr(tools)));
     }
 
@@ -1211,6 +1216,17 @@ public final class McpServer {
                     m.put("id", new Json.Str(info.length > 1 && info[1] != null ? info[1] : ""));
                     m.put("params", new Json.Str(info.length > 2 && info[2] != null ? info[2] : ""));
                     yield textContent(Json.write(new Json.Obj(m)));
+                }
+                case "operator_log" -> {
+                    int limit = (int) a.getNumber("limit", 20);
+                    if (limit < 0) limit = 0;
+                    java.util.List<Json> arr = new ArrayList<>();
+                    int i = 0;
+                    for (String e : operatorLogInfo.get()) {
+                        if (i++ >= limit) break;
+                        arr.add(new Json.Str(e == null ? "" : e));
+                    }
+                    yield textContent(Json.write(new Json.Arr(arr)));
                 }
                 default -> toolError("unknown tool: " + name);
             };

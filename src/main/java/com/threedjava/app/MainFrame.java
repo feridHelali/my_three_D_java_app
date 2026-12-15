@@ -793,6 +793,7 @@ public final class MainFrame extends JFrame {
     String lastActionName() { return lastActionName; }
     String lastActionId() { return lastActionId; }
     String lastActionParam(String id) { return id == null ? null : lastActionParams.get(id); }
+    java.util.List<String> operatorLogSnapshot() { return new java.util.ArrayList<>(operatorLog); }
     void recordOperator(String name, String id) {
         lastActionName = name;
         lastActionId = id;
