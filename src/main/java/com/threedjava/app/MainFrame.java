@@ -1098,7 +1098,7 @@ public final class MainFrame extends JFrame {
         viewportPanel.repaint(); refreshProps();
     }
 
-    private void executeCommandWithAutoKey(com.threedjava.edit.Command cmd, SceneObject o) {
+    void executeCommandWithAutoKey(com.threedjava.edit.Command cmd, SceneObject o) {
         if (cmd == null) return;
         if (scene.autoKey() && o != null) {
             com.threedjava.edit.InsertKeyframeCommand kcmd = com.threedjava.edit.InsertKeyframeCommand.captureFromObject(
@@ -1302,76 +1302,8 @@ public final class MainFrame extends JFrame {
         } catch (Exception ignored) {}
     }
 
-    private void applyTransformActive(boolean loc, boolean rot, boolean scl) {
-        SceneObject o = scene.active();
-        if (o == null) return;
-        final com.threedjava.math.Vec3 oldPos = o.transform.position;
-        final com.threedjava.math.Vec3 oldRot = o.transform.rotation;
-        final com.threedjava.math.Vec3 oldScale = o.transform.scale;
-        final com.threedjava.mesh.Mesh before = o.mesh.copy();
-        com.threedjava.edit.Command cmd = new com.threedjava.edit.Command() {
-            public String name(){ return "Apply Transform"; }
-            public void execute() {
-                com.threedjava.math.Mat4 m = new com.threedjava.scene.Transform(
-                        loc ? oldPos : com.threedjava.math.Vec3.ZERO,
-                        rot ? oldRot : com.threedjava.math.Vec3.ZERO,
-                        scl ? oldScale : new com.threedjava.math.Vec3(1,1,1)).toMatrix();
-                // apply only selected components to mesh
-                for (int i=0;i<o.mesh.vertexCount();i++) {
-                    com.threedjava.math.Vec3 p = m.transformPoint(o.mesh.vertex(i).position);
-                    o.mesh.vertex(i).position = p;
-                }
-                o.mesh.rebuild();
-                if (loc) o.transform.position = com.threedjava.math.Vec3.ZERO;
-                if (rot) o.transform.rotation = com.threedjava.math.Vec3.ZERO;
-                if (scl) o.transform.scale = new com.threedjava.math.Vec3(1,1,1);
-                refreshOutliner(); viewportPanel.repaint();
-            }
-            public void undo() {
-                o.mesh = before.copy();
-                o.transform.position = oldPos; o.transform.rotation = oldRot; o.transform.scale = oldScale;
-                o.mesh.rebuild(); refreshOutliner(); viewportPanel.repaint();
-            }
-        };
-        executeCommandWithAutoKey(cmd, o);
-    }
-
-    void booleanOp(com.threedjava.mesh.MeshOps.BooleanOp op) {
-        SceneObject a = scene.active();
-        SceneObject b = null;
-        for (SceneObject o : scene.selectedObjects()) if (o != a) { b = o; break; }
-        if (a == null || b == null) { JOptionPane.showMessageDialog(this, "Select active object (A) and one other object (B)."); return; }
-        final SceneObject aa=a, bb=b;
-        final com.threedjava.mesh.Mesh before = a.mesh.copy();
-        final com.threedjava.scene.Transform beforeT = a.transform.copy();
-        commandStack.execute(new com.threedjava.edit.Command() {
-            public String name(){ return "Boolean " + op; }
-            public void execute() {
-                try {
-                    com.threedjava.mesh.Mesh ma = aa.mesh.copy(); com.threedjava.mesh.MeshOps.applyTransform(ma, aa.modelMatrix());
-                    com.threedjava.mesh.Mesh mb = bb.mesh.copy(); com.threedjava.mesh.MeshOps.applyTransform(mb, bb.modelMatrix());
-                    com.threedjava.mesh.Mesh out = com.threedjava.mesh.MeshOps.booleanOp(ma, mb, op);
-                    if (out == null || out.faceCount() == 0) {
-                        JOptionPane.showMessageDialog(MainFrame.this, "Boolean produced empty result (MVP limitation). Mesh unchanged.");
-                        aa.mesh = before.copy(); aa.transform.copyFrom(beforeT); aa.mesh.rebuild();
-                        refreshOutliner(); viewportPanel.repaint();
-                        return;
-                    }
-                    aa.mesh = out;
-                    aa.transform.position = new com.threedjava.math.Vec3(0,0,0);
-                    aa.transform.rotation = new com.threedjava.math.Vec3(0,0,0);
-                    aa.transform.scale = new com.threedjava.math.Vec3(1,1,1);
-                    aa.mesh.rebuild();
-                    refreshOutliner(); viewportPanel.repaint();
-                } catch (Exception ex) {
-                    JOptionPane.showMessageDialog(MainFrame.this, "Boolean failed: " + ex.getMessage());
-                    aa.mesh = before.copy(); aa.transform.copyFrom(beforeT); aa.mesh.rebuild();
-                    refreshOutliner(); viewportPanel.repaint();
-                }
-            }
-            public void undo() { aa.mesh = before.copy(); aa.transform.copyFrom(beforeT); aa.mesh.rebuild(); refreshOutliner(); viewportPanel.repaint(); }
-        });
-    }
+    void applyTransformActive(boolean loc, boolean rot, boolean scl) { objectCommands.applyTransformActive(loc, rot, scl); }
+    void booleanOp(com.threedjava.mesh.MeshOps.BooleanOp op) { objectCommands.booleanOp(op); }
 
     void setParentToActive(boolean keepWorld) {
         SceneObject active = scene.active();
