@@ -1231,12 +1231,7 @@ public final class MainFrame extends JFrame {
         m.show(viewportPanel, viewportPanel.getWidth()/2, viewportPanel.getHeight()/2);
     }
 
-    private void addPrimitive(PrimitiveType type) {
-        String name = type.label() + "_" + (scene.objects().size() + 1);
-        viewportPanel.execute(new AddPrimitiveCommand(scene, type, name));
-        viewportPanel.frameSelected();
-        viewportPanel.repaint();
-    }
+    void addPrimitive(PrimitiveType type) { objectCommands.addPrimitive(type); }
 
     void applyMeshOp(String name, java.util.function.Consumer<com.threedjava.mesh.Mesh> op) {
         SceneObject obj = scene.active();
@@ -1250,17 +1245,8 @@ public final class MainFrame extends JFrame {
     void renameSelected() { objectCommands.renameSelected(); }
     void duplicateSelected() { objectCommands.duplicateSelected(); }
 
-    private void addModifierToActive(java.util.function.Supplier<com.threedjava.mesh.Modifier> sup, String name) {
-        SceneObject o = scene.active(); if (o == null) return;
-        final com.threedjava.mesh.Modifier mod = sup.get();
-        commandStack.execute(new com.threedjava.edit.Command() {
-            public String name(){ return "Add " + name; }
-            public void execute(){ o.modifiers.add(mod); viewportPanel.repaint(); refreshOutliner(); refreshProps(); }
-            public void undo(){ o.modifiers.remove(mod); viewportPanel.repaint(); refreshOutliner(); refreshProps(); }
-        });
-    }
-
-    private static void setModifierEnabled(com.threedjava.mesh.Modifier m, boolean enabled) {
+    void addModifierToActive(java.util.function.Supplier<com.threedjava.mesh.Modifier> sup, String name) { objectCommands.addModifierToActive(sup, name); }
+    static void setModifierEnabled(com.threedjava.mesh.Modifier m, boolean enabled) {
         try {
             java.lang.reflect.Field f = m.getClass().getField("enabled");
             f.setBoolean(m, enabled);
@@ -1268,54 +1254,9 @@ public final class MainFrame extends JFrame {
             // fallback: no-op
         }
     }
+    void manageModifiers() { objectCommands.manageModifiers(); }
 
-    private void manageModifiers() {
-        SceneObject o = scene.active();
-        if (o == null) return;
-        if (o.modifiers.isEmpty()) { JOptionPane.showMessageDialog(this, "No modifiers on " + o.name); return; }
-        String[] names = new String[o.modifiers.size()];
-        for (int i=0;i<o.modifiers.size();i++) names[i] = (i+1) + ". " + o.modifiers.get(i).name() + (o.modifiers.get(i).enabled()?"":" (off)");
-        String sel = (String) JOptionPane.showInputDialog(this, "Select modifier to toggle/remove:", "Modifiers",
-                JOptionPane.PLAIN_MESSAGE, null, names, names[0]);
-        if (sel == null) return;
-        int idx = 0; try { idx = Integer.parseInt(sel.substring(0, sel.indexOf('.'))) - 1; } catch (Exception ignored) {}
-        if (idx < 0 || idx >= o.modifiers.size()) return;
-        String[] actions = {"Toggle Enable", "Edit Params", "Remove", "Move Up", "Move Down", "Cancel"};
-        int a = JOptionPane.showOptionDialog(this, "Action for " + o.modifiers.get(idx).name(), "Modifier",
-                JOptionPane.DEFAULT_OPTION, JOptionPane.PLAIN_MESSAGE, null, actions, actions[0]);
-        if (a == 1) {
-            final byte[] before = snapshotState();
-            editModifierParams(o.modifiers.get(idx));
-            final byte[] after = snapshotState();
-            if (!java.util.Arrays.equals(before, after)) {
-                restoreState(before);
-                commandStack.execute(new com.threedjava.edit.Command() {
-                    public void execute(){ restoreState(after); }
-                    public void undo(){ restoreState(before); }
-                    public String name(){ return "Edit Modifier"; }
-                });
-            }
-            viewportPanel.repaint(); refreshOutliner(); refreshProps(); return;
-        }
-        final byte[] before = snapshotState();
-        boolean changed = false;
-        if (a == 0) { try { java.lang.reflect.Field f = o.modifiers.get(idx).getClass().getField("enabled"); f.setBoolean(o.modifiers.get(idx), !f.getBoolean(o.modifiers.get(idx))); changed = true; } catch (Exception ignored) {} }
-        else if (a == 2) { o.modifiers.remove(idx); changed = true; }
-        else if (a == 3 && idx > 0) { o.modifiers.add(idx-1, o.modifiers.remove(idx)); changed = true; }
-        else if (a == 4 && idx < o.modifiers.size()-1) { o.modifiers.add(idx+1, o.modifiers.remove(idx)); changed = true; }
-        if (changed) {
-            final byte[] after = snapshotState();
-            restoreState(before);
-            commandStack.execute(new com.threedjava.edit.Command() {
-                public void execute(){ restoreState(after); }
-                public void undo(){ restoreState(before); }
-                public String name(){ return "Edit Modifier"; }
-            });
-        }
-        viewportPanel.repaint(); refreshOutliner(); refreshProps();
-    }
-
-    private void editModifierParams(com.threedjava.mesh.Modifier m) {
+    void editModifierParams(com.threedjava.mesh.Modifier m) {
         try {
             if (m instanceof com.threedjava.mesh.ArrayModifier am) {
                 String s = JOptionPane.showInputDialog(this, "count,dx,dy,dz:", am.count + "," + am.offset.x + "," + am.offset.y + "," + am.offset.z);

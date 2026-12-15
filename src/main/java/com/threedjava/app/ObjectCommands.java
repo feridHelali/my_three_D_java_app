@@ -225,4 +225,66 @@ final class ObjectCommands {
         });
     }
 
+    void addPrimitive(com.threedjava.mesh.PrimitiveType type) {
+        String name = type.label() + "_" + (frame.scene.objects().size() + 1);
+        frame.viewportPanel.execute(new com.threedjava.edit.AddPrimitiveCommand(frame.scene, type, name));
+        frame.viewportPanel.frameSelected();
+        frame.viewportPanel.repaint();
+    }
+
+    void addModifierToActive(java.util.function.Supplier<com.threedjava.mesh.Modifier> sup, String name) {
+        SceneObject o = frame.scene.active(); if (o == null) return;
+        final com.threedjava.mesh.Modifier mod = sup.get();
+        frame.commandStack.execute(new com.threedjava.edit.Command() {
+            public String name(){ return "Add " + name; }
+            public void execute(){ o.modifiers.add(mod); frame.viewportPanel.repaint(); frame.refreshOutliner(); frame.refreshProps(); }
+            public void undo(){ o.modifiers.remove(mod); frame.viewportPanel.repaint(); frame.refreshOutliner(); frame.refreshProps(); }
+        });
+    }
+
+    void manageModifiers() {
+        SceneObject o = frame.scene.active();
+        if (o == null) return;
+        if (o.modifiers.isEmpty()) { javax.swing.JOptionPane.showMessageDialog(frame, "No modifiers on " + o.name); return; }
+        String[] names = new String[o.modifiers.size()];
+        for (int i=0;i<o.modifiers.size();i++) names[i] = (i+1) + ". " + o.modifiers.get(i).name() + (o.modifiers.get(i).enabled()?"":" (off)");
+        String sel = (String) javax.swing.JOptionPane.showInputDialog(frame, "Select modifier to toggle/remove:", "Modifiers",
+                javax.swing.JOptionPane.PLAIN_MESSAGE, null, names, names[0]);
+        if (sel == null) return;
+        int idx = 0; try { idx = Integer.parseInt(sel.substring(0, sel.indexOf('.'))) - 1; } catch (Exception ignored) {}
+        if (idx < 0 || idx >= o.modifiers.size()) return;
+        String[] actions = {"Toggle Enable", "Edit Params", "Remove", "Move Up", "Move Down", "Cancel"};
+        int a = javax.swing.JOptionPane.showOptionDialog(frame, "Action for " + o.modifiers.get(idx).name(), "Modifier",
+                javax.swing.JOptionPane.DEFAULT_OPTION, javax.swing.JOptionPane.PLAIN_MESSAGE, null, actions, actions[0]);
+        if (a == 1) {
+            final byte[] before = frame.snapshotState();
+            frame.editModifierParams(o.modifiers.get(idx));
+            final byte[] after = frame.snapshotState();
+            if (!java.util.Arrays.equals(before, after)) {
+                frame.restoreState(before);
+                frame.commandStack.execute(new com.threedjava.edit.Command() {
+                    public void execute(){ frame.restoreState(after); }
+                    public void undo(){ frame.restoreState(before); }
+                    public String name(){ return "Edit Modifier"; }
+                });
+            }
+            frame.viewportPanel.repaint(); frame.refreshOutliner(); frame.refreshProps(); return;
+        }
+        final byte[] before = frame.snapshotState();
+        boolean changed = false;
+        if (a == 0) { try { java.lang.reflect.Field f = o.modifiers.get(idx).getClass().getField("enabled"); f.setBoolean(o.modifiers.get(idx), !f.getBoolean(o.modifiers.get(idx))); changed = true; } catch (Exception ignored) {} }
+        else if (a == 2) { o.modifiers.remove(idx); changed = true; }
+        else if (a == 3 && idx > 0) { o.modifiers.add(idx-1, o.modifiers.remove(idx)); changed = true; }
+        else if (a == 4 && idx < o.modifiers.size()-1) { o.modifiers.add(idx+1, o.modifiers.remove(idx)); changed = true; }
+        if (changed) {
+            final byte[] after = frame.snapshotState();
+            frame.restoreState(before);
+            frame.commandStack.execute(new com.threedjava.edit.Command() {
+                public void execute(){ frame.restoreState(after); }
+                public void undo(){ frame.restoreState(before); }
+                public String name(){ return "Edit Modifier"; }
+            });
+        }
+        frame.viewportPanel.repaint(); frame.refreshOutliner(); frame.refreshProps();
+    }
 }

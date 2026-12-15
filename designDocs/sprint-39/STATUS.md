@@ -12,6 +12,7 @@
 - **S39.1c:** extracted scene load/save + OBJ/STL/glTF import/export actions into `ImportExportController` (MainFrame delegates). glTF scene import now reapplies parent links by name.
 - **S39.1d:** extracted hide/rename/duplicate object actions into `ObjectCommands` (MainFrame delegates).
 - **S39.1e:** extracted join/separate/delete-selected object commands into `ObjectCommands` (MainFrame delegates).
+- **S39.1f:** extracted add-primitive + modifier add/manage actions into `ObjectCommands` (MainFrame delegates).
 - **S39.2a:** extracted viewport HUD/overlay painting from `ViewportPanel` into `ViewportOverlay` (no behavior change; package-private field access for now).
 - **S39.2b:** extracted transform drag policy/state application into `ViewportTransformController` (Shift precision / Ctrl snap toggle) with `DragState`; `ViewportPanel` delegates.
 - **S39.2c:** extracted box/circle/lasso selection logic into `ViewportSelectionController` (delegators in `ViewportPanel`).
