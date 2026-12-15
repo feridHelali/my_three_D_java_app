@@ -27,7 +27,8 @@ final class PropertiesController {
         if (!frame.propSX.isFocusOwner()) frame.propSX.setText(fmt.apply(o.transform.scale.x));
         if (!frame.propSY.isFocusOwner()) frame.propSY.setText(fmt.apply(o.transform.scale.y));
         if (!frame.propSZ.isFocusOwner()) frame.propSZ.setText(fmt.apply(o.transform.scale.z));
-        frame.propVerts.setText("V:" + o.mesh.vertexCount() + " E:" + o.mesh.edgeCount() + " F:" + o.mesh.faceCount());
+        String empty = (o.mesh.vertexCount() == 0 && o.mesh.faceCount() == 0) ? " (Empty)" : "";
+        frame.propVerts.setText("V:" + o.mesh.vertexCount() + " E:" + o.mesh.edgeCount() + " F:" + o.mesh.faceCount() + empty);
         com.threedjava.math.Vec3 a = o.material.albedo;
         frame.propMat.setText(String.format("Material RGB: %.2f %.2f %.2f  M:%.2f R:%.2f", a.x, a.y, a.z, o.material.metallic, o.material.roughness));
         frame.propTex.setText("Texture: " + (o.material.texturePath == null ? "(none)" : o.material.texturePath));
