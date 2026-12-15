@@ -37,7 +37,8 @@ Sprints 1–2 done + committed; **Sprint 3 is next.**
 | S41 | Operator properties & registry reuse (run-by-id, adjustable params) | 🔨 in progress (S41.1-S41.3 slices landed) |
 | S42 | Blender parity & polish (gizmo/outliner/operators/decomposition) | 🔨 in progress (S42.1-S42.3 slices landed) |
 | S43 | Blender parity (next) | 🔨 in progress (S43.1-S43.3 slices landed) |
-| S44 | Blender parity (operator/UI polish) | 📋 planned |
+| S44 | Blender parity (operator/UI polish) | 🔨 in progress (S44.1-S44.3 slices landed) |
+| S45 | Blender parity (operator/outliner polish) | 📋 planned |
 
 ---
 
