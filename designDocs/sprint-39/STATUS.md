@@ -13,6 +13,7 @@
 - **S39.2a:** extracted viewport HUD/overlay painting from `ViewportPanel` into `ViewportOverlay` (no behavior change; package-private field access for now).
 - **S39.3a (started):** extracted selection ops (`growSelection`/`shrinkSelection`/`selectLinked`) into `MeshSelectionOps` with `MeshOps` delegators.
 - **S39.3b (started):** extracted `booleanOp` entry point into `MeshBoolean` (delegator in `MeshOps`); boolean helper methods made package-private for staged extraction.
+- **S39.3c:** moved boolean classification/ray helpers (`PointClass`, classify/pointInside/ray/edge distance) into `MeshBoolean`; split helpers remain in `MeshOps` for next slice.
 - **S39.4a (started):** command-action registry helper (`buildCommandActions`) reused by command search; added **Repeat Last Action (F9)** MVP and menu/binding.
 
 ## Verification
