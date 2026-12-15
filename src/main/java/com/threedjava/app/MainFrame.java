@@ -1451,7 +1451,7 @@ public final class MainFrame extends JFrame {
         HierarchyActions.selectHierarchy(scene, () -> { refreshOutliner(); viewportPanel.repaint(); });
     }
 
-    private void selectChildrenOnly() {
+    void selectChildrenOnly() {
         HierarchyActions.selectChildrenOnly(scene, () -> { refreshOutliner(); viewportPanel.repaint(); });
     }
 

@@ -129,6 +129,7 @@ final class OutlinerController {
         menu.addSeparator();
         menu.add(new javax.swing.JMenuItem(new javax.swing.AbstractAction("Select All") { public void actionPerformed(java.awt.event.ActionEvent e){ frame.selectAllContext(); }}));
         menu.add(new javax.swing.JMenuItem(new javax.swing.AbstractAction("Invert Selection") { public void actionPerformed(java.awt.event.ActionEvent e){ frame.invertSelectionContext(); }}));
+        menu.add(new javax.swing.JMenuItem(new javax.swing.AbstractAction("Select Children") { public void actionPerformed(java.awt.event.ActionEvent e){ SceneObject o=target[0]; if(o==null) return; frame.scene.clearSelection(); o.selected=true; frame.scene.setActive(o); frame.selectChildrenOnly(); }}));
         menu.addSeparator();
         menu.add(miFrame);
         miParentToThis.addActionListener(e -> { SceneObject o=target[0]; if(o==null) return; frame.scene.setActive(o); frame.setParentToActive(true); });
