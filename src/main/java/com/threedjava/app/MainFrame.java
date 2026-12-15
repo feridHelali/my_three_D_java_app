@@ -804,6 +804,7 @@ public final class MainFrame extends JFrame {
 
     void repeatLastAction() {
         if (lastAction == null) { updateStatusBar(); JOptionPane.showMessageDialog(this, "No last action to repeat."); return; }
+        recordOperator("Repeat: " + (lastActionName == null ? "(last)" : lastActionName), lastActionId);
         lastAction.run();
         updateStatusBar();
     }
@@ -920,8 +921,7 @@ public final class MainFrame extends JFrame {
             return;
         }
         // fallback: repeat
-        lastAction.run();
-        updateStatusBar();
+        repeatLastAction();
     }
 
     java.util.List<AppAction> buildCommandActions() { return AppActions.build(this); }
