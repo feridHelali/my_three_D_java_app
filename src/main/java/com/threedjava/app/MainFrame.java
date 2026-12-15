@@ -1238,7 +1238,7 @@ public final class MainFrame extends JFrame {
         viewportPanel.repaint();
     }
 
-    private void applyMeshOp(String name, java.util.function.Consumer<com.threedjava.mesh.Mesh> op) {
+    void applyMeshOp(String name, java.util.function.Consumer<com.threedjava.mesh.Mesh> op) {
         SceneObject obj = scene.active();
         if (obj == null) return;
         viewportPanel.execute(new MeshEditCommand(obj, name, op));
@@ -1384,7 +1384,7 @@ public final class MainFrame extends JFrame {
         executeCommandWithAutoKey(cmd, o);
     }
 
-    private void booleanOp(com.threedjava.mesh.MeshOps.BooleanOp op) {
+    void booleanOp(com.threedjava.mesh.MeshOps.BooleanOp op) {
         SceneObject a = scene.active();
         SceneObject b = null;
         for (SceneObject o : scene.selectedObjects()) if (o != a) { b = o; break; }
@@ -1537,154 +1537,10 @@ public final class MainFrame extends JFrame {
         } else scene.invertSelection();
     }
 
-    private void joinSelected() {
-        java.util.List<SceneObject> sel = scene.selectedObjects();
-        if (sel.size() < 2) return;
-        SceneObject target = scene.active() != null && sel.contains(scene.active()) ? scene.active() : sel.get(0);
-        // bake transforms into meshes then merge
-        com.threedjava.mesh.Mesh merged = new com.threedjava.mesh.Mesh();
-        java.util.List<SceneObject> others = new java.util.ArrayList<>();
-        for (SceneObject o : sel) {
-            com.threedjava.mesh.Mesh copy = o.mesh.copy();
-            MeshOps.applyTransform(copy, o.modelMatrix());
-            MeshOps.merge(merged, copy);
-            if (o != target) others.add(o);
-        }
-        // simple non-undoable compound (apply via command)
-        final com.threedjava.mesh.Mesh before = target.mesh.copy();
-        final com.threedjava.math.Vec3 posBefore = target.transform.position;
-        final com.threedjava.math.Vec3 rotBefore = target.transform.rotation;
-        final com.threedjava.math.Vec3 sclBefore = target.transform.scale;
-        final com.threedjava.mesh.Mesh after = merged.copy();
-        commandStack.execute(new com.threedjava.edit.Command() {
-            private boolean first = true;
-            @Override public void execute() {
-                if (first) { first = false;
-                    target.mesh = after.copy();
-                    target.transform.position = new com.threedjava.math.Vec3(0,0,0);
-                    target.transform.rotation = new com.threedjava.math.Vec3(0,0,0);
-                    target.transform.scale = new com.threedjava.math.Vec3(1,1,1);
-                    for (SceneObject o : others) scene.remove(o);
-                    return;
-                }
-                target.mesh = after.copy();
-                target.transform.position = new com.threedjava.math.Vec3(0,0,0);
-                target.transform.rotation = new com.threedjava.math.Vec3(0,0,0);
-                target.transform.scale = new com.threedjava.math.Vec3(1,1,1);
-                for (SceneObject o : others) if (scene.objects().contains(o)) scene.remove(o);
-                refreshOutliner(); viewportPanel.repaint();
-            }
-            @Override public void undo() {
-                target.mesh = before.copy();
-                target.transform.position = posBefore; target.transform.rotation = rotBefore; target.transform.scale = sclBefore;
-                for (SceneObject o : others) if (!scene.objects().contains(o)) scene.add(o);
-                refreshOutliner(); viewportPanel.repaint();
-            }
-            @Override public String name() { return "Join"; }
-        });
-        refreshOutliner(); viewportPanel.repaint();
-    }
-
-    private void separateLooseParts() {
-        SceneObject obj = scene.active();
-        if (obj == null) return;
-        final com.threedjava.mesh.Mesh before = obj.mesh.copy();
-        java.util.List<com.threedjava.mesh.Mesh> parts = com.threedjava.mesh.MeshOps.separateLooseParts(obj.mesh.copy());
-        if (parts.size() <= 1) return;
-        final java.util.List<com.threedjava.mesh.Mesh> finalParts = parts;
-        final java.util.List<SceneObject> added = new java.util.ArrayList<>();
-        commandStack.execute(new com.threedjava.edit.Command() {
-            @Override public void execute() {
-                obj.mesh = finalParts.get(0).copy(); obj.mesh.rebuild();
-                if (added.isEmpty()) {
-                    for (int i=1;i<finalParts.size();i++) added.add(scene.addMesh(obj.name + "_part" + i, finalParts.get(i).copy()));
-                } else {
-                    for (SceneObject o : added) if (!scene.objects().contains(o)) scene.add(o);
-                }
-                refreshOutliner(); viewportPanel.repaint();
-            }
-            @Override public void undo() {
-                for (SceneObject o : added) scene.remove(o);
-                obj.mesh = before.copy(); obj.mesh.rebuild();
-                refreshOutliner(); viewportPanel.repaint();
-            }
-            @Override public String name() { return "Separate Loose Parts"; }
-        });
-    }
-
-    private void separateSelected() {
-        SceneObject obj = scene.active();
-        if (obj == null) return;
-        final com.threedjava.mesh.Mesh before = obj.mesh.copy();
-        com.threedjava.mesh.Mesh probe = obj.mesh.copy();
-        com.threedjava.mesh.Mesh part = MeshOps.separateSelectedFaces(probe);
-        if (part.faceCount() == 0) return;
-        final com.threedjava.mesh.Mesh afterSrc = probe.copy();
-        final com.threedjava.mesh.Mesh afterPart = part.copy();
-        final SceneObject[] added = new SceneObject[1];
-        commandStack.execute(new com.threedjava.edit.Command() {
-            @Override public void execute() {
-                obj.mesh = afterSrc.copy(); obj.mesh.rebuild();
-                if (added[0] == null) added[0] = scene.addMesh(obj.name + "_part", afterPart.copy());
-                else { added[0].mesh = afterPart.copy(); if (!scene.objects().contains(added[0])) scene.add(added[0]); }
-                refreshOutliner(); viewportPanel.repaint();
-            }
-            @Override public void undo() {
-                if (added[0] != null) scene.remove(added[0]);
-                obj.mesh = before.copy(); obj.mesh.rebuild();
-                refreshOutliner(); viewportPanel.repaint();
-            }
-            @Override public String name() { return "Separate"; }
-        });
-    }
-
-    void deleteSelected() {
-        SceneObject obj = scene.active();
-        if (obj == null) return;
-        if (scene.editMode() == com.threedjava.scene.EditMode.EDIT) {
-            boolean hasSel = false;
-            for (com.threedjava.mesh.Vertex v : obj.mesh.vertices()) if (v.selected) { hasSel = true; break; }
-            if (!hasSel) for (com.threedjava.mesh.Face f : obj.mesh.faces()) if (f.selected) { hasSel = true; break; }
-            if (!hasSel) for (com.threedjava.mesh.Edge e : obj.mesh.edges()) if (e.selected) { hasSel = true; break; }
-            if (hasSel) {
-                com.threedjava.scene.ElementMode em = scene.elementMode();
-                if (em == com.threedjava.scene.ElementMode.VERTEX) {
-                    applyMeshOp("Delete Vertices", MeshOps::deleteSelectedVertices);
-                } else if (em == com.threedjava.scene.ElementMode.FACE) {
-                    applyMeshOp("Delete Faces", MeshOps::deleteSelectedFaces);
-                } else {
-                    // EDGE mode: remove faces touching selected edges
-                    applyMeshOp("Delete Edges", m -> {
-                        java.util.Set<Long> edgeKeys = new java.util.HashSet<>();
-                        for (com.threedjava.mesh.Edge ed : m.edges()) if (ed.selected) edgeKeys.add(((long)Math.min(ed.a,ed.b)<<32) | (long)Math.max(ed.a,ed.b));
-                        boolean anyEdge = !edgeKeys.isEmpty();
-                        if (!anyEdge) { MeshOps.deleteSelectedFaces(m); return; }
-                        java.util.List<int[]> keep = new java.util.ArrayList<>();
-                        for (com.threedjava.mesh.Face f : m.faces()) {
-                            boolean drop=false; int[] v=f.verts; int n=v.length;
-                            for (int i=0;i<n;i++){ int a=v[i],b=v[(i+1)%n]; long k=((long)Math.min(a,b)<<32)|(long)Math.max(a,b); if(edgeKeys.contains(k)){drop=true;break;} }
-                            if(!drop) keep.add(v.clone());
-                        }
-                        m.clearFaces(); for(int[] fv:keep) m.addFace(fv); m.rebuild();
-                    });
-                }
-                return;
-            }
-        }
-        java.util.List<SceneObject> targets = scene.selectedObjects();
-        if (targets.isEmpty() && obj != null) targets = java.util.List.of(obj);
-        if (targets.isEmpty()) return;
-        if (targets.size() == 1) {
-            viewportPanel.execute(new RemoveObjectCommand(scene, targets.get(0)));
-            return;
-        }
-        final java.util.List<SceneObject> toDelete = new java.util.ArrayList<>(targets);
-        viewportPanel.execute(new com.threedjava.edit.Command() {
-            public String name(){ return "Delete Objects"; }
-            public void execute(){ for (SceneObject o : toDelete) scene.remove(o); refreshOutliner(); }
-            public void undo(){ for (SceneObject o : toDelete) if (!scene.objects().contains(o)) scene.add(o); refreshOutliner(); }
-        });
-    }
+    private void joinSelected() { objectCommands.joinSelected(); }
+    private void separateLooseParts() { objectCommands.separateLooseParts(); }
+    private void separateSelected() { objectCommands.separateSelected(); }
+    void deleteSelected() { objectCommands.deleteSelected(); }
 
     private static int firstFace(com.threedjava.mesh.Mesh m) {
         return m.faceCount() == 0 ? 0 : 0;
