@@ -2223,7 +2223,7 @@ public final class MainFrame extends JFrame {
             for (com.threedjava.mesh.Face f : a.mesh.faces()) if (f.selected) sf++;
             elemSel = " | V/E/F sel: " + sv + "/" + se + "/" + sf;
         }
-        String last = (lastActionName == null || lastActionName.isEmpty()) ? "" : " | Last: " + lastActionName + " (F9)";
+        String last = (lastActionName == null || lastActionName.isEmpty()) ? "" : " | Last: " + lastActionName + (lastActionId == null ? "" : " [" + lastActionId + "]") + " (F9/Shift+F9)";
         statusBar.setText("Mode: " + mode + em + " | Orient: " + scene.orientation().label() + " | Pivot: " + scene.pivot() + " | PE: " + pe + " | AutoKey: " + ak + " | Active: " + name + parent + hidden + " | Sel: " + selCount + "/" + objCount + elemSel + " | Snap: " + snap + " | Wire: " + overlay + " | " + hint + last);
         syncViewportHeader();
     }
