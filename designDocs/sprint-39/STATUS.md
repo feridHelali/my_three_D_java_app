@@ -19,6 +19,7 @@
 - **S39.3b (started):** extracted `booleanOp` entry point into `MeshBoolean` (delegator in `MeshOps`); boolean helper methods made package-private for staged extraction.
 - **S39.3c:** moved boolean classification/ray helpers (`PointClass`, classify/pointInside/ray/edge distance) into `MeshBoolean`.
 - **S39.3d:** moved remaining boolean split helpers (`pointInTri`, seg-plane intersect, tri split, pair/plane split passes) into `MeshBoolean`. `MeshOps` keeps API delegator/enum.
+- **S39.3e (started):** split first IO/render test block into `SelfTestIoRender` (SelfTest remains runner/entrypoint; helpers package-private).
 - **S39.4a (started):** command-action registry helper (`buildCommandActions`) reused by command search; added **Repeat Last Action (F9)** MVP and menu/binding.
 - **S39.4b:** added `AppAction` (id/label/run) and converted command registry to id-backed actions; F3 search matches label/id; added a few common actions (undo/redo/repeat/hide).
 
