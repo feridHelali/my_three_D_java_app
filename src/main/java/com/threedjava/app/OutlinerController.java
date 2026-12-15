@@ -15,6 +15,10 @@ final class OutlinerController {
     }
 
     void refresh() {
+        java.util.Set<SceneObject> selected = java.util.Collections.newSetFromMap(new java.util.IdentityHashMap<>());
+        for (SceneObject o : frame.scene.objects()) if (o.selected) selected.add(o);
+        SceneObject active = frame.scene.active();
+
         frame.outlinerRoot.removeAllChildren();
         java.util.Set<SceneObject> seen = java.util.Collections.newSetFromMap(new java.util.IdentityHashMap<>());
         for (SceneObject o : frame.scene.objects()) {
@@ -26,6 +30,23 @@ final class OutlinerController {
         }
         frame.outlinerTreeModel.reload();
         for (int i = 0; i < frame.outliner.getRowCount(); i++) frame.outliner.expandRow(i);
+
+        // restore selection without clearing scene selection
+        javax.swing.tree.TreePath lead = null;
+        java.util.List<javax.swing.tree.TreePath> paths = new java.util.ArrayList<>();
+        for (int i = 0; i < frame.outliner.getRowCount(); i++) {
+            javax.swing.tree.TreePath p = frame.outliner.getPathForRow(i);
+            if (p == null) continue;
+            Object u = ((javax.swing.tree.DefaultMutableTreeNode)p.getLastPathComponent()).getUserObject();
+            if (u instanceof SceneObject o && selected.contains(o)) {
+                paths.add(p);
+                if (o == active) lead = p;
+            }
+        }
+        if (!paths.isEmpty()) {
+            frame.outliner.setSelectionPaths(paths.toArray(new javax.swing.tree.TreePath[0]));
+            if (lead != null) frame.outliner.setLeadSelectionPath(lead);
+        }
     }
 
     private void addObjectNode(javax.swing.tree.DefaultMutableTreeNode parentNode, SceneObject o, java.util.Set<SceneObject> seen) {
