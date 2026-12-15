@@ -18,6 +18,7 @@
 - **S39.3c:** moved boolean classification/ray helpers (`PointClass`, classify/pointInside/ray/edge distance) into `MeshBoolean`.
 - **S39.3d:** moved remaining boolean split helpers (`pointInTri`, seg-plane intersect, tri split, pair/plane split passes) into `MeshBoolean`. `MeshOps` keeps API delegator/enum.
 - **S39.4a (started):** command-action registry helper (`buildCommandActions`) reused by command search; added **Repeat Last Action (F9)** MVP and menu/binding.
+- **S39.4b:** added `AppAction` (id/label/run) and converted command registry to id-backed actions; F3 search matches label/id; added a few common actions (undo/redo/repeat/hide).
 
 ## Verification
 - `./build.sh` green (`ALL SELF-TESTS PASSED`, 470 passed / 0 failed).
