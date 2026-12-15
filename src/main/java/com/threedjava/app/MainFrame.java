@@ -227,6 +227,7 @@ public final class MainFrame extends JFrame {
         bind(im, am, "helpHotkeys", java.awt.event.KeyEvent.VK_F1, 0, () -> showHotkeys());
         bind(im, am, "commandSearch", java.awt.event.KeyEvent.VK_F3, 0, () -> showCommandSearch());
         bind(im, am, "repeatLast", java.awt.event.KeyEvent.VK_F9, 0, () -> repeatLastAction());
+        bind(im, am, "adjustLast", java.awt.event.KeyEvent.VK_F9, java.awt.event.InputEvent.SHIFT_DOWN_MASK, () -> adjustLastAction());
         bindKeymap(im, am, "save", "kmSave", () -> saveScene());
         bindKeymap(im, am, "editMode", "kmEditMode", () -> { scene.setEditMode(scene.editMode() == com.threedjava.scene.EditMode.OBJECT ? com.threedjava.scene.EditMode.EDIT : com.threedjava.scene.EditMode.OBJECT); refreshOutliner(); viewportPanel.repaint(); });
         bindKeymap(im, am, "delete", "kmDelete", () -> deleteSelected());
@@ -765,6 +766,7 @@ public final class MainFrame extends JFrame {
         JMenu help = new JMenu("Help");
         help.add(item("Command Search (F3)...", 0, 0, e -> showCommandSearch()));
         help.add(item("Repeat Last Action (F9)", 0, 0, e -> repeatLastAction()));
+        help.add(item("Adjust Last Action (Shift+F9)...", 0, 0, e -> adjustLastAction()));
         help.add(item("Keymap...", 0, 0, e -> showKeymapDialog()));
         help.add(item("Hotkeys...", 0, 0, e -> showHotkeys()));
         bar.add(help);
@@ -773,10 +775,39 @@ public final class MainFrame extends JFrame {
     }
 
     private String lastActionName = null;
+    private String lastActionId = null;
     private Runnable lastAction = null;
 
     void repeatLastAction() {
         if (lastAction == null) { updateStatusBar(); JOptionPane.showMessageDialog(this, "No last action to repeat."); return; }
+        lastAction.run();
+        updateStatusBar();
+    }
+
+    void adjustLastAction() {
+        if (lastAction == null) {
+            JOptionPane.showMessageDialog(this, "No last action to adjust.");
+            return;
+        }
+        if (lastActionId != null && lastActionId.startsWith("add.")) {
+            // S40.2a MVP: re-open primitive picker for add actions
+            Object choice = JOptionPane.showInputDialog(this, "Adjust/re-run add primitive:", "Adjust Last Action",
+                    JOptionPane.PLAIN_MESSAGE, null,
+                    new String[]{"Cube","UV Sphere","Cylinder","Plane"}, "Cube");
+            if (choice == null) return;
+            switch (String.valueOf(choice)) {
+                case "Cube" -> addPrimitive(com.threedjava.mesh.PrimitiveType.CUBE);
+                case "UV Sphere" -> addPrimitive(com.threedjava.mesh.PrimitiveType.UV_SPHERE);
+                case "Cylinder" -> addPrimitive(com.threedjava.mesh.PrimitiveType.CYLINDER);
+                case "Plane" -> addPrimitive(com.threedjava.mesh.PrimitiveType.PLANE);
+                default -> { }
+            }
+            lastActionName = "Add: " + choice;
+            lastActionId = "add." + String.valueOf(choice).toLowerCase().replace(' ', '.');
+            updateStatusBar();
+            return;
+        }
+        // fallback: repeat
         lastAction.run();
         updateStatusBar();
     }
@@ -809,7 +840,7 @@ public final class MainFrame extends JFrame {
         if (r == JOptionPane.OK_OPTION) {
             String sel = list.getSelectedValue();
             AppAction a = sel == null ? null : byDisplay.get(sel);
-            if (a != null) { lastActionName = a.label; lastAction = a.run; a.run.run(); updateStatusBar(); }
+            if (a != null) { lastActionName = a.label; lastActionId = a.id; lastAction = a.run; a.run.run(); updateStatusBar(); }
         }
     }
 
