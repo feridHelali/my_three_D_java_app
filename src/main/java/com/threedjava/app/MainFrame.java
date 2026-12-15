@@ -767,6 +767,7 @@ public final class MainFrame extends JFrame {
         help.add(item("Command Search (F3)...", 0, 0, e -> showCommandSearch()));
         help.add(item("Repeat Last Action (F9)", 0, 0, e -> repeatLastAction()));
         help.add(item("Adjust Last Action (Shift+F9)...", 0, 0, e -> adjustLastAction()));
+        help.add(item("List Action IDs...", 0, 0, e -> showActionIdsDialog()));
         help.add(item("Keymap...", 0, 0, e -> showKeymapDialog()));
         help.add(item("Hotkeys...", 0, 0, e -> showHotkeys()));
         bar.add(help);
@@ -827,6 +828,19 @@ public final class MainFrame extends JFrame {
     }
 
     java.util.List<AppAction> buildCommandActions() { return AppActions.build(this); }
+
+    void showActionIdsDialog() {
+        java.util.List<AppAction> actions = buildCommandActions();
+        StringBuilder sb = new StringBuilder();
+        for (AppAction a : actions) sb.append(a.id).append("\t").append(a.label).append("\n");
+        javax.swing.JTextArea ta = new javax.swing.JTextArea(sb.toString(), 24, 60);
+        ta.setEditable(false);
+        ta.setCaretPosition(0);
+        javax.swing.JPanel p = new javax.swing.JPanel(new java.awt.BorderLayout(4,4));
+        p.add(new javax.swing.JLabel("Action IDs (tab-separated: id\tlabel)"), java.awt.BorderLayout.NORTH);
+        p.add(new javax.swing.JScrollPane(ta), java.awt.BorderLayout.CENTER);
+        JOptionPane.showMessageDialog(this, p, "Action IDs", JOptionPane.PLAIN_MESSAGE);
+    }
 
     private void showCommandSearch() {
         java.util.List<AppAction> actions = buildCommandActions();
