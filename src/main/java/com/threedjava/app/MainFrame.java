@@ -423,9 +423,13 @@ public final class MainFrame extends JFrame {
         meshTools.add(meshItem("Inset Face", "Inset Face", m -> MeshOps.insetFace(m, firstFace(m), 0.15)));
         meshTools.add(item("Inset...", 0, 0, e -> viewportPanel.insetSelectedFaces()));
         meshTools.add(item("Bevel Selected Faces...", 0, 0, e -> {
-            double amount = askDouble("Bevel amount", 0.1);
-            double height = askDouble("Bevel height", 0.05);
-            applyMeshOp("Bevel", m -> MeshOps.bevelSelectedFaces(m, amount, height));
+            String def = lastActionParams.getOrDefault("mesh.bevel", "0.1,0.05");
+            String[] d = def.split(",");
+            double da=0.1, dh=0.05; try{ if(d.length>0) da=Double.parseDouble(d[0].trim()); if(d.length>1) dh=Double.parseDouble(d[1].trim()); } catch(Exception ignored){}
+            double amount = askDouble("Bevel amount", da);
+            double height = askDouble("Bevel height", dh);
+            lastActionParams.put("mesh.bevel", amount+","+height);
+            applyMeshOp("mesh.bevel", "Bevel", m -> MeshOps.bevelSelectedFaces(m, amount, height));
         }));
         meshTools.add(item("Bevel...", 0, 0, e -> viewportPanel.bevelSelected()));
         meshTools.addSeparator();
@@ -477,8 +481,8 @@ public final class MainFrame extends JFrame {
 
         JMenu meshCleanup = new JMenu("Cleanup / Merge");
         meshCleanup.add(meshItem("Merge Selected Vertices", "Merge Vertices", MeshOps::mergeSelectedVertices));
-        meshCleanup.add(meshItem("Merge by Distance", "Merge by Distance", m -> MeshOps.mergeVerticesByDistance(m, 1e-4)));
-        meshCleanup.add(item("Weld by Distance...", 0, 0, e -> { SceneObject o=scene.active(); if(o==null) return; String sv=JOptionPane.showInputDialog(this,"Weld distance epsilon:","0.0001"); if(sv!=null){ try{ final double eps=Double.parseDouble(sv.trim()); applyMeshOp("Weld", m -> com.threedjava.mesh.MeshOps.weldByDistance(m, eps)); } catch(Exception ignored){} } }));
+        meshCleanup.add(item("Merge by Distance...", 0, 0, e -> promptMergeByDistance()));
+        meshCleanup.add(item("Weld by Distance...", 0, 0, e -> { SceneObject o=scene.active(); if(o==null) return; String sv=JOptionPane.showInputDialog(this,"Weld distance epsilon:", lastActionParams.getOrDefault("mesh.weld","0.0001")); if(sv!=null){ try{ final double eps=Double.parseDouble(sv.trim()); lastActionParams.put("mesh.weld", String.valueOf(eps)); applyMeshOp("mesh.weld", "Weld", m -> com.threedjava.mesh.MeshOps.weldByDistance(m, eps)); } catch(Exception ignored){} } }));
         meshCleanup.add(meshItem("Delete Loose Vertices", "Delete Loose", m -> com.threedjava.mesh.MeshOps.deleteLooseVertices(m)));
         meshCleanup.add(meshItem("Clean Degenerate", "Clean Degenerate", com.threedjava.mesh.MeshOps::cleanDegenerate));
         JMenu del = new JMenu("Delete Selected");
@@ -508,9 +512,9 @@ public final class MainFrame extends JFrame {
         meshUtil.add(meshItem("Mirror Y", "Mirror Y", m -> MeshOps.mirror(m, Axis.Y, true)));
         meshUtil.add(meshItem("Mirror Z", "Mirror Z", m -> MeshOps.mirror(m, Axis.Z, true)));
         meshUtil.addSeparator();
-        meshUtil.add(item("Smooth Vertices...", 0, 0, e -> { SceneObject o=scene.active(); if(o==null) return; String sv=JOptionPane.showInputDialog(this,"Smooth iterations,factor:","1,0.5"); if(sv!=null){ try{ String[] p=sv.split(","); final int it=Integer.parseInt(p[0].trim()); final double f=p.length>1?Double.parseDouble(p[1].trim()):0.5; applyMeshOp("Smooth Vertices", m -> com.threedjava.mesh.MeshOps.smoothVertices(m,it,f)); } catch(Exception ignored){} } }));
-        meshUtil.add(item("Shrink/Fatten...", 0, 0, e -> { SceneObject o=scene.active(); if(o==null) return; String sv=JOptionPane.showInputDialog(this,"Shrink/Fatten amount:","0.1"); if(sv!=null){ try{ final double a=Double.parseDouble(sv.trim()); applyMeshOp("Shrink/Fatten", m -> com.threedjava.mesh.MeshOps.shrinkFatten(m,a)); } catch(Exception ignored){} } }));
-        meshUtil.add(item("Decimate...", 0, 0, e -> { SceneObject o=scene.active(); if(o==null) return; String sv=JOptionPane.showInputDialog(this,"Decimate ratio (0.1..1):","0.5"); if(sv!=null){ try{ final double r=Double.parseDouble(sv.trim()); applyMeshOp("Decimate", m -> com.threedjava.mesh.MeshOps.decimate(m,r)); } catch(Exception ignored){} } }));
+        meshUtil.add(item("Smooth Vertices...", 0, 0, e -> { SceneObject o=scene.active(); if(o==null) return; String sv=JOptionPane.showInputDialog(this,"Smooth iterations,factor:", lastActionParams.getOrDefault("mesh.smooth","1,0.5")); if(sv!=null){ try{ String[] p=sv.split(","); final int it=Integer.parseInt(p[0].trim()); final double f=p.length>1?Double.parseDouble(p[1].trim()):0.5; lastActionParams.put("mesh.smooth", it+","+f); applyMeshOp("mesh.smooth", "Smooth Vertices", m -> com.threedjava.mesh.MeshOps.smoothVertices(m,it,f)); } catch(Exception ignored){} } }));
+        meshUtil.add(item("Shrink/Fatten...", 0, 0, e -> { SceneObject o=scene.active(); if(o==null) return; String sv=JOptionPane.showInputDialog(this,"Shrink/Fatten amount:", lastActionParams.getOrDefault("mesh.shrink_fatten","0.1")); if(sv!=null){ try{ final double a=Double.parseDouble(sv.trim()); lastActionParams.put("mesh.shrink_fatten", String.valueOf(a)); applyMeshOp("mesh.shrink_fatten", "Shrink/Fatten", m -> com.threedjava.mesh.MeshOps.shrinkFatten(m,a)); } catch(Exception ignored){} } }));
+        meshUtil.add(item("Decimate...", 0, 0, e -> { SceneObject o=scene.active(); if(o==null) return; String sv=JOptionPane.showInputDialog(this,"Decimate ratio (0.1..1):", lastActionParams.getOrDefault("mesh.decimate","0.5")); if(sv!=null){ try{ final double r=Double.parseDouble(sv.trim()); lastActionParams.put("mesh.decimate", String.valueOf(r)); applyMeshOp("mesh.decimate", "Decimate", m -> com.threedjava.mesh.MeshOps.decimate(m,r)); } catch(Exception ignored){} } }));
         meshUtil.add(item("Edge/Vertex Slide...", 0, 0, e -> { SceneObject o=scene.active(); if(o==null) return; String sv=JOptionPane.showInputDialog(this,"Slide factor (-1..1):","0.1"); if(sv!=null){ try{ final double f=Double.parseDouble(sv.trim()); applyMeshOp("Edge Slide", m -> com.threedjava.mesh.MeshOps.edgeSlideSelected(m,f)); } catch(Exception ignored){} } }));
         meshUtil.addSeparator();
         JMenu uv = new JMenu("UV");
