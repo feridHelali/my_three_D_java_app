@@ -1747,6 +1747,20 @@ public final class MainFrame extends JFrame {
             timelinePanel.syncUi();
             viewportPanel.repaint();
         }));
+        server.setActionBridge(
+                () -> {
+                    java.util.List<String[]> out = new java.util.ArrayList<>();
+                    for (AppAction a : buildCommandActions()) out.add(new String[]{a.id, a.label});
+                    return out;
+                },
+                id -> {
+                    final boolean[] ok = {false};
+                    try {
+                        javax.swing.SwingUtilities.invokeAndWait(() -> ok[0] = runActionById(id));
+                    } catch (Exception e) { return false; }
+                    return ok[0];
+                }
+        );
         Thread t = new Thread(() -> {
             try { server.serveTcp(port); }
             catch (java.net.BindException e) { System.err.println("MCP TCP port " + port + " already in use (is another server running?). Skipping MCP TCP."); }

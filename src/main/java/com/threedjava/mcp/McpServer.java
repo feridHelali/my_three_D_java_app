@@ -38,6 +38,12 @@ public final class McpServer {
     private java.util.function.Consumer<java.util.List<com.threedjava.demo.SolarSystemDemo.Body>> onSolarBodies = l -> {};
     private com.threedjava.edit.CommandStack commandStack;
     private java.util.function.Consumer<Runnable> uiExec;
+    private java.util.function.Supplier<java.util.List<String[]>> actionList = java.util.List::of;
+    private java.util.function.Function<String, Boolean> actionRun = id -> false;
+    public void setActionBridge(java.util.function.Supplier<java.util.List<String[]>> list, java.util.function.Function<String, Boolean> run) {
+        this.actionList = list == null ? java.util.List::of : list;
+        this.actionRun = run == null ? id -> false : run;
+    }
 
     public McpServer() {
         this(new Scene(), new com.threedjava.animation.Animation());
@@ -363,6 +369,8 @@ public final class McpServer {
         tools.add(tool("undo", "Undo last command in the live app session", schema(Map.of())));
         tools.add(tool("redo", "Redo last undone command in the live app session", schema(Map.of())));
         tools.add(tool("submit_feedback", "Report issue", schema(Map.of("summary", prop("string", ""), "details", prop("string", "")))));
+        tools.add(tool("list_actions", "List available UI/operator action IDs and labels", schema(Map.of())));
+        tools.add(tool("run_action", "Run a UI/operator action by stable ID", schema(Map.of("id", prop("string","action id")))));
         return new Json.Obj(Map.of("tools", new Json.Arr(tools)));
     }
 
@@ -1173,6 +1181,24 @@ public final class McpServer {
                     }
                 }
                 case "submit_feedback" -> textContent("feedback received");
+                case "list_actions" -> {
+                    java.util.List<Json> arr = new ArrayList<>();
+                    for (String[] it : actionList.get()) {
+                        if (it == null || it.length < 2) continue;
+                        Map<String, Json> m = new LinkedHashMap<>();
+                        m.put("id", new Json.Str(it[0]));
+                        m.put("label", new Json.Str(it[1]));
+                        arr.add(new Json.Obj(m));
+                    }
+                    yield textContent(Json.write(new Json.Arr(arr)));
+                }
+                case "run_action" -> {
+                    String aid = a.getString("id", "").trim();
+                    if (aid.isEmpty()) yield toolError("id required");
+                    final boolean[] ok = {false};
+                    runUi(() -> ok[0] = Boolean.TRUE.equals(actionRun.apply(aid)));
+                    yield ok[0] ? textContent("ok") : toolError("unknown action id: " + aid);
+                }
                 default -> toolError("unknown tool: " + name);
             };
             if (isMutatingTool(name)) onChange.run();
