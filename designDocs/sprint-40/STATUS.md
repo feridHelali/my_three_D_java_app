@@ -13,6 +13,7 @@
 - **S40.2b:** adjust-last supports more action families (`transform.proportional.radius`, snap grid/toggle, `animation.add.marker`); added `view.set.snap.grid` action.
 - **S40.3a:** extracted `applyTransformActive` and `booleanOp` into `ObjectCommands` (MainFrame delegates).
 - **S40.3b (cont.):** split half-edge/CSG self-tests into `SelfTestGeometry` (SelfTest runner unchanged).
+- **S40.3c:** removed duplicate `joinSelectedObjects` implementation from MainFrame; Ctrl+J now delegates to `ObjectCommands.joinSelected()`.
 
 ## Verification
 - `./build.sh` green (`ALL SELF-TESTS PASSED`, 470 passed / 0 failed).
