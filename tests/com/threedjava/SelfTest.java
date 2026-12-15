@@ -612,36 +612,9 @@ public final class SelfTest {
         check(!stack.canRedo(), "new command clears redo");
     }
 
-    private static void testProjection() {
-        Camera cam = new Camera();
-        cam.target = Vec3.ZERO;
-        cam.distance = 5;
-        cam.yaw = 0; cam.pitch = 0; // eye at (+X)
-        Viewport vp = new Viewport(200, 200, cam);
-        // project the target (origin): should land at screen center
-        ScreenPoint center = vp.projectToScreen(Vec3.ZERO, vp.viewProjection());
-        check(!center.behindCamera(), "origin not behind camera");
-        check(approx(center.x, 100, 1.0) && approx(center.y, 100, 1.0),
-                "origin projects to center (got " + center.x + "," + center.y + ")");
-    }
-
-    private static void testSolidOverlayDefault() {
-        com.threedjava.render.RenderStyle st = new com.threedjava.render.RenderStyle();
-        check(st.solidWireOverlay == com.threedjava.render.RenderStyle.SolidWireOverlay.OFF, "solid wire overlay default OFF");
-    }
-
-    private static void testPicking() {
-        Scene scene = new Scene();
-        scene.addPrimitive(PrimitiveType.CUBE, "Cube");
-        scene.frameAll();
-        Viewport vp = new Viewport(400, 400, scene.camera());
-        // pick at center of screen -> should hit the cube
-        SceneObject hit = Picker.pickObject(scene, vp, 200, 200);
-        check(hit != null, "pick center hits cube");
-        // empty scene -> nothing picked
-        Scene empty = new Scene();
-        check(Picker.pickObject(empty, vp, 200, 200) == null, "pick empty scene returns null");
-    }
+    private static void testProjection() { SelfTestScene.testProjection(); }
+    private static void testSolidOverlayDefault() { SelfTestScene.testSolidOverlayDefault(); }
+    private static void testPicking() { SelfTestScene.testPicking(); }
 
     private static void testCopy() {
         Mesh cube = PrimitiveFactory.cube(2.0);
