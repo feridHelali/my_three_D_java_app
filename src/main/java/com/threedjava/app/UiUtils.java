@@ -27,4 +27,10 @@ final class UiUtils {
         scroll.setPreferredSize(new java.awt.Dimension(700, 300));
         JOptionPane.showMessageDialog(parent, scroll, title, JOptionPane.ERROR_MESSAGE);
     }
+
+    static double askDouble(java.awt.Component parent, String label, double def) {
+        String s = JOptionPane.showInputDialog(parent, label, String.valueOf(def));
+        if (s == null || s.isBlank()) return def;
+        try { return Double.parseDouble(s.trim()); } catch (Exception e) { return def; }
+    }
 }

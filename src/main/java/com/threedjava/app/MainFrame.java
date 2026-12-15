@@ -427,8 +427,8 @@ public final class MainFrame extends JFrame {
             String def = lastActionParams.getOrDefault("mesh.bevel", "0.1,0.05");
             String[] d = def.split(",");
             double da=0.1, dh=0.05; try{ if(d.length>0) da=Double.parseDouble(d[0].trim()); if(d.length>1) dh=Double.parseDouble(d[1].trim()); } catch(Exception ignored){}
-            double amount = askDouble("Bevel amount", da);
-            double height = askDouble("Bevel height", dh);
+            double amount = UiUtils.askDouble(this, "Bevel amount", da);
+            double height = UiUtils.askDouble(this, "Bevel height", dh);
             lastActionParams.put("mesh.bevel", amount+","+height);
             applyMeshOp("mesh.bevel", "Bevel", m -> MeshOps.bevelSelectedFaces(m, amount, height));
         }));
@@ -443,7 +443,7 @@ public final class MainFrame extends JFrame {
             });
         }));
         meshTools.add(item("Loop Cut (selected edge, slide)...", 0, 0, e -> {
-            double t = askDouble("Slide (0..1)", 0.5);
+            double t = UiUtils.askDouble(this, "Slide (0..1)", 0.5);
             final double tt = t;
             applyMeshOp("Loop Cut", m -> {
                 int seed=-1; for (com.threedjava.mesh.Edge ed:m.edges()) if(ed.selected){seed=ed.id;break;}
@@ -454,7 +454,7 @@ public final class MainFrame extends JFrame {
         meshTools.add(item("Knife Cut (Plane)...", 0, 0, e -> {
             String axis = JOptionPane.showInputDialog(this, "Axis (X/Y/Z)", "X");
             if (axis == null) return;
-            double offset = askDouble("Plane offset", 0.0);
+            double offset = UiUtils.askDouble(this, "Plane offset", 0.0);
             com.threedjava.math.Vec3 n = "Y".equalsIgnoreCase(axis) ? new com.threedjava.math.Vec3(0,1,0) : "Z".equalsIgnoreCase(axis) ? new com.threedjava.math.Vec3(0,0,1) : new com.threedjava.math.Vec3(1,0,0);
             com.threedjava.math.Vec3 p = n.mul(offset);
             applyMeshOp("Knife Cut", m -> MeshOps.knifePlane(m, p, n));
@@ -1193,7 +1193,7 @@ public final class MainFrame extends JFrame {
         bar.add(iconButton("knife", "Knife (Plane)", e -> {
             String axis = JOptionPane.showInputDialog(this, "Axis (X/Y/Z)", "X");
             if (axis == null) return;
-            double offset = askDouble("Plane offset", 0.0);
+            double offset = UiUtils.askDouble(this, "Plane offset", 0.0);
             com.threedjava.math.Vec3 n = "Y".equalsIgnoreCase(axis) ? new com.threedjava.math.Vec3(0,1,0) : "Z".equalsIgnoreCase(axis) ? new com.threedjava.math.Vec3(0,0,1) : new com.threedjava.math.Vec3(1,0,0);
             applyMeshOp("Knife Cut", m -> MeshOps.knifePlane(m, n.mul(offset), n));
         }));
@@ -1763,11 +1763,6 @@ public final class MainFrame extends JFrame {
         return m.length() > 180 ? m.substring(0, 180) + "..." : m;
     }
 
-    private double askDouble(String label, double def) {
-        String s = JOptionPane.showInputDialog(this, label, String.valueOf(def));
-        if (s == null || s.isBlank()) return def;
-        try { return Double.parseDouble(s.trim()); } catch (Exception e) { return def; }
-    }
 
 
 
