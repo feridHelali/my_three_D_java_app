@@ -65,6 +65,7 @@ final class AppActions {
         actions.add(new AppAction("select.invert", "Select: Invert", () -> { frame.invertSelectionContext(); frame.viewportPanel.repaint(); frame.refreshOutliner(); }));
         actions.add(new AppAction("select.clear", "Select: Clear", () -> { frame.clearSelectionContext(); frame.viewportPanel.repaint(); frame.refreshOutliner(); }));
         actions.add(new AppAction("view.toggle.snap", "View: Toggle Snap", () -> { frame.viewportPanel.toggleSnap(); frame.updateStatusBar(); }));
+        actions.add(new AppAction("view.set.snap.grid", "View: Set Snap Grid...", () -> { String v = JOptionPane.showInputDialog(frame, "Snap grid:", String.valueOf(frame.viewportPanel.snapGrid())); if(v!=null){ try{ frame.viewportPanel.setSnapGrid(Double.parseDouble(v.trim())); frame.updateStatusBar(); } catch(Exception ignored){} } }));
         actions.add(new AppAction("frame.scene.frame.all", "Scene: Frame All", () -> { frame.viewportPanel.frameAll(); }));
         return actions;
     }

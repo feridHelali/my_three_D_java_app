@@ -790,7 +790,6 @@ public final class MainFrame extends JFrame {
             return;
         }
         if (lastActionId != null && lastActionId.startsWith("add.")) {
-            // S40.2a MVP: re-open primitive picker for add actions
             Object choice = JOptionPane.showInputDialog(this, "Adjust/re-run add primitive:", "Adjust Last Action",
                     JOptionPane.PLAIN_MESSAGE, null,
                     new String[]{"Cube","UV Sphere","Cylinder","Plane"}, "Cube");
@@ -805,6 +804,21 @@ public final class MainFrame extends JFrame {
             lastActionName = "Add: " + choice;
             lastActionId = "add." + String.valueOf(choice).toLowerCase().replace(' ', '.');
             updateStatusBar();
+            return;
+        }
+        if ("transform.proportional.radius".equals(lastActionId)) {
+            String v = JOptionPane.showInputDialog(this, "Proportional radius:", String.valueOf(scene.proportionalRadius()));
+            if (v != null) { try { scene.setProportionalRadius(Double.parseDouble(v.trim())); updateStatusBar(); } catch (Exception ignored) {} }
+            return;
+        }
+        if ("view.set.snap.grid".equals(lastActionId) || "view.toggle.snap".equals(lastActionId)) {
+            String v = JOptionPane.showInputDialog(this, "Snap grid:", String.valueOf(viewportPanel.snapGrid()));
+            if (v != null) { try { viewportPanel.setSnapGrid(Double.parseDouble(v.trim())); updateStatusBar(); } catch (Exception ignored) {} }
+            return;
+        }
+        if ("animation.add.marker".equals(lastActionId)) {
+            String n = JOptionPane.showInputDialog(this, "Marker name:", "Marker");
+            if (n != null) { timelinePanel.animation.addMarker(timelinePanel.animation.currentFrame, n.trim().isEmpty()?"Marker":n.trim()); timelinePanel.syncUi(); updateStatusBar(); }
             return;
         }
         // fallback: repeat
