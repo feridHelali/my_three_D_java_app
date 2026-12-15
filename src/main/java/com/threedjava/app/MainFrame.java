@@ -2061,7 +2061,7 @@ public final class MainFrame extends JFrame {
         SceneObject o = scene.active();
         if (o == null) { propName.setText("Name: -"); propParent.setText("Parent: -"); propTransform.setText("Transform: -"); propPX.setText(""); propPY.setText(""); propPZ.setText(""); propRX.setText(""); propRY.setText(""); propRZ.setText(""); propSX.setText(""); propSY.setText(""); propSZ.setText(""); propVerts.setText("Verts: -"); propMat.setText("Material: -"); propTex.setText("Texture: -"); propShade.setText("Shading: -"); propMods.setText("Modifiers: -"); refreshModifierList.run(); return; }
         propName.setText("Name: " + o.name);
-        propParent.setText("Parent: " + (o.parent == null ? "(none)" : o.parent.name));
+        propParent.setText("Parent: " + (o.parent == null ? "(none)" : o.parent.name) + "  |  Children: " + o.children.size());
         propTransform.setText(String.format(java.util.Locale.ROOT,
                 "Loc: %.2f %.2f %.2f  Rot: %.2f %.2f %.2f  Scl: %.2f %.2f %.2f",
                 o.transform.position.x, o.transform.position.y, o.transform.position.z,
