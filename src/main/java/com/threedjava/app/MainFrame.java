@@ -1696,14 +1696,14 @@ public final class MainFrame extends JFrame {
                     if (err != null) {
                         status.setText("Failed: " + shortMsg(err));
                         progress.setString("Failed");
-                        showErrorDialog(dlg, "Render failed", err);
+                        UiUtils.showErrorDialog(dlg, "Render failed", err);
                     } else {
                         progress.setValue(100);
                         progress.setString("Done 100%");
                         status.setText("Done.");
                         Object[] opts = {"Open Folder", "Close"};
                         int choice = JOptionPane.showOptionDialog(dlg, result, "Render Complete", JOptionPane.DEFAULT_OPTION, JOptionPane.INFORMATION_MESSAGE, null, opts, opts[0]);
-                        if (choice == 0) openContainingFolder(out);
+                        if (choice == 0) UiUtils.openContainingFolder(out);
                         dlg.dispose();
                     }
                 }
@@ -1776,28 +1776,6 @@ public final class MainFrame extends JFrame {
         refreshOutliner();
     }
 
-    private void openContainingFolder(String path) {
-        try {
-            java.io.File f = new java.io.File(path);
-            java.io.File dir = f.isDirectory() ? f : f.getParentFile();
-            if (dir == null) return;
-            if (java.awt.Desktop.isDesktopSupported()) java.awt.Desktop.getDesktop().open(dir);
-        } catch (Exception ignored) { }
-    }
-
-    private void showErrorDialog(java.awt.Component parent, String title, Throwable t) {
-        String msg = t.getMessage() == null ? t.toString() : t.getMessage();
-        // keep dialog small; put full detail in scroll area
-        if (msg.length() > 4000) msg = msg.substring(0, 4000) + "\n... (truncated)";
-        javax.swing.JTextArea area = new javax.swing.JTextArea(msg, 12, 60);
-        area.setEditable(false);
-        area.setLineWrap(true);
-        area.setWrapStyleWord(true);
-        area.setCaretPosition(0);
-        javax.swing.JScrollPane scroll = new javax.swing.JScrollPane(area);
-        scroll.setPreferredSize(new java.awt.Dimension(700, 300));
-        JOptionPane.showMessageDialog(parent, scroll, title, JOptionPane.ERROR_MESSAGE);
-    }
 
     java.util.List<com.threedjava.animation.Atom> atoms = new java.util.ArrayList<>();
     java.util.List<com.threedjava.demo.SolarSystemDemo.Body> solarBodies = new java.util.ArrayList<>();
