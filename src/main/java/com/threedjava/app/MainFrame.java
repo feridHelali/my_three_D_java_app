@@ -1033,7 +1033,7 @@ public final class MainFrame extends JFrame {
         if (r == JOptionPane.OK_OPTION) {
             String sel = list.getSelectedValue();
             AppAction a = sel == null ? null : byDisplay.get(sel);
-            if (a != null) { lastActionName = a.label; lastActionId = a.id; lastAction = a.run; a.run.run(); updateStatusBar(); }
+            if (a != null) { runActionById(a.id); }
         }
     }
 
