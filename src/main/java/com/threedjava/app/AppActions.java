@@ -69,6 +69,7 @@ final class AppActions {
         actions.add(new AppAction("select.invert", "Select: Invert", () -> { frame.invertSelectionContext(); frame.viewportPanel.repaint(); frame.refreshOutliner(); }));
         actions.add(new AppAction("select.clear", "Select: Clear", () -> { frame.clearSelectionContext(); frame.viewportPanel.repaint(); frame.refreshOutliner(); }));
         actions.add(new AppAction("view.toggle.snap", "View: Toggle Snap", () -> { frame.viewportPanel.toggleSnap(); frame.updateStatusBar(); }));
+        actions.add(new AppAction("view.toggle.orbit.lines", "View: Toggle Orbit Lines", () -> { new DemoActions(frame).toggleOrbitLines(); frame.viewportPanel.repaint(); frame.updateStatusBar(); }));
         actions.add(new AppAction("view.set.snap.grid", "View: Set Snap Grid...", frame::promptSnapGrid));
         actions.add(new AppAction("frame.scene.frame.all", "Scene: Frame All", () -> { frame.viewportPanel.frameAll(); }));
         return actions;
