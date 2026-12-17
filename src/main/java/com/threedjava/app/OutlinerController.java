@@ -141,7 +141,7 @@ final class OutlinerController {
         miRename.addActionListener(e -> { SceneObject o=target[0]; if(o==null) return; frame.scene.clearSelection(); o.selected=true; frame.scene.setActive(o); frame.renameSelected(); });
         miDuplicate.addActionListener(e -> { SceneObject o=target[0]; if(o==null) return; frame.scene.clearSelection(); o.selected=true; frame.scene.setActive(o); frame.duplicateSelected(); });
         miDelete.addActionListener(e -> { SceneObject o=target[0]; if(o==null) return; frame.scene.clearSelection(); o.selected=true; frame.scene.setActive(o); frame.deleteSelected(); });
-        miHide.addActionListener(e -> { SceneObject o=target[0]; if(o==null) return; o.visible = !o.visible; frame.refreshOutliner(); frame.viewportPanel.repaint(); frame.refreshProps(); });
+        miHide.addActionListener(e -> { SceneObject o=target[0]; if(o==null) return; o.visible = !o.visible; frame.refreshOutliner(); frame.viewportPanel.repaint(); frame.refreshProps(); frame.updateStatusBar(); });
         miFrame.addActionListener(e -> { SceneObject o=target[0]; if(o==null) return; frame.scene.clearSelection(); o.selected=true; frame.scene.setActive(o); frame.viewportPanel.frameSelected(); frame.viewportPanel.repaint(); frame.refreshOutliner(); });
 
         javax.swing.InputMap oim = frame.outliner.getInputMap(javax.swing.JComponent.WHEN_FOCUSED);
