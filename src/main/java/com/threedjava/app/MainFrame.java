@@ -1363,15 +1363,7 @@ public final class MainFrame extends JFrame {
 
     private void setTransformDialog() { propertiesController.setTransformDialog(); }
 
-    private void showQuickAddMenu() {
-        javax.swing.JPopupMenu m = new javax.swing.JPopupMenu("Add");
-        for (PrimitiveType t : PrimitiveType.values()) {
-            javax.swing.JMenuItem mi = new javax.swing.JMenuItem(t.label());
-            mi.addActionListener(e -> addPrimitive(t));
-            m.add(mi);
-        }
-        m.show(viewportPanel, viewportPanel.getWidth()/2, viewportPanel.getHeight()/2);
-    }
+    private void showQuickAddMenu() { objectCommands.showQuickAddMenu(); }
 
     void addPrimitive(PrimitiveType type) { objectCommands.addPrimitive(type); }
 

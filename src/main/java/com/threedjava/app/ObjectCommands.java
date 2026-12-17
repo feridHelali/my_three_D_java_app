@@ -232,6 +232,16 @@ final class ObjectCommands {
         frame.viewportPanel.repaint();
     }
 
+    void showQuickAddMenu() {
+        javax.swing.JPopupMenu m = new javax.swing.JPopupMenu("Add");
+        for (com.threedjava.mesh.PrimitiveType t : com.threedjava.mesh.PrimitiveType.values()) {
+            javax.swing.JMenuItem mi = new javax.swing.JMenuItem(t.label());
+            mi.addActionListener(e -> frame.addPrimitive(t));
+            m.add(mi);
+        }
+        m.show(frame.viewportPanel, frame.viewportPanel.getWidth()/2, frame.viewportPanel.getHeight()/2);
+    }
+
     void addModifierToActive(java.util.function.Supplier<com.threedjava.mesh.Modifier> sup, String name) {
         SceneObject o = frame.scene.active(); if (o == null) return;
         final com.threedjava.mesh.Modifier mod = sup.get();
