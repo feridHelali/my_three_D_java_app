@@ -44,7 +44,8 @@ Sprints 1–2 done + committed; **Sprint 3 is next.**
 | S48 | Blender parity (operator UX) | 🔨 in progress (S48.1-S48.3 slices landed) |
 | S49 | Blender parity (workflow polish) | 🔨 in progress (S49.1-S49.3 slices landed) |
 | S50 | Blender parity (workflow polish) | 🔨 in progress (S50.1-S50.3 slices landed) |
-| S51 | Blender parity (workflow polish) | 📋 planned |
+| S51 | Blender parity (workflow polish) | 🔨 in progress (S51.1-S51.3 slices landed) |
+| S52 | Blender parity (workflow polish) | 📋 planned |
 
 ---
 
