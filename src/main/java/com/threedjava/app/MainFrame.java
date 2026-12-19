@@ -1661,7 +1661,7 @@ public final class MainFrame extends JFrame {
                                 publish(100);
                                 result = "Rendered MP4:\n" + outMp4.toAbsolutePath();
                             } finally {
-                                cleanupFrames(dir, start, end);
+                                UiUtils.cleanupFrames(dir, start, end);
                             }
                         } else {
                             java.nio.file.Path dir = java.nio.file.Path.of(out);
@@ -1687,7 +1687,7 @@ public final class MainFrame extends JFrame {
                         return;
                     }
                     if (err != null) {
-                        status.setText("Failed: " + shortMsg(err));
+                        status.setText("Failed: " + UiUtils.shortMsg(err));
                         progress.setString("Failed");
                         UiUtils.showErrorDialog(dlg, "Render failed", err);
                     } else {
@@ -1741,19 +1741,6 @@ public final class MainFrame extends JFrame {
         }
     }
 
-    private void cleanupFrames(java.nio.file.Path dir, int start, int end) {
-        for (int f = start; f <= end; f++) {
-            try { java.nio.file.Files.deleteIfExists(dir.resolve(String.format("frame_%05d.png", f))); } catch (Exception ignored) {}
-        }
-        try { java.nio.file.Files.deleteIfExists(dir); } catch (Exception ignored) {}
-    }
-
-    private static String shortMsg(Throwable t) {
-        String m = t.getMessage();
-        if (m == null) return t.getClass().getSimpleName();
-        m = m.replaceAll("\\s+", " ").trim();
-        return m.length() > 180 ? m.substring(0, 180) + "..." : m;
-    }
 
 
 

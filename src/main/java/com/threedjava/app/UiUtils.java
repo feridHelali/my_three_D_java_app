@@ -33,4 +33,18 @@ final class UiUtils {
         if (s == null || s.isBlank()) return def;
         try { return Double.parseDouble(s.trim()); } catch (Exception e) { return def; }
     }
+
+    static void cleanupFrames(java.nio.file.Path dir, int start, int end) {
+        for (int f = start; f <= end; f++) {
+            try { java.nio.file.Files.deleteIfExists(dir.resolve(String.format("frame_%05d.png", f))); } catch (Exception ignored) {}
+        }
+        try { java.nio.file.Files.deleteIfExists(dir); } catch (Exception ignored) {}
+    }
+
+    static String shortMsg(Throwable t) {
+        String m = t.getMessage();
+        if (m == null) return t.getClass().getSimpleName();
+        m = m.replaceAll("\\s+", " ").trim();
+        return m.length() > 180 ? m.substring(0, 180) + "..." : m;
+    }
 }
